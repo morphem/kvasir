@@ -97,12 +97,14 @@ Intelligence Index is versioned, and a new version is a re-baseline:
 
 ## Retired: AI Stupid Level — `https://aistupidlevel.info/`
 
-**Not polled since 2026-11-26.** On that day `GET /api/v1/models` started to answer 402
+**Not polled since 2026-12-01.** On 2026-11-26 `GET /api/v1/models` started to answer 402
 `plan_required`: the free key tier is retired, and the Data API needs a paid plan. The site's
-terms forbid scraping, and showing its data on a public page needs its permission, so Kvasir
-stopped reading it (owner's decision, 2026-12-01). `/api/dashboard/history/{id}` still answers
-200, but with `"data": []` — a success that returns nothing, so do not mistake it for a live
-source. The last good reading is 2026-11-26T17:11:28Z.
+terms forbid collecting its data "with bots or scrapers… instead of using the Data API with a
+key", and showing it on a public page needs its permission, so Kvasir stopped reading it
+(owner's decision, 2026-12-01). The dashboard's own `/api/dashboard/history/{id}` still served
+per-run scores without a key until then — that is why the run-history series reaches
+2026-12-01 — but reading it is the collection the terms forbid. Do not turn it back on. The last
+dashboard reading is 2026-11-26T17:11:28Z.
 
 What stays: the snapshots and both drift series are in the archive and readable through
 `/api/history?source=stupidlevel` and `/api/drift/{model_key}`. The Drift tab shows the last
