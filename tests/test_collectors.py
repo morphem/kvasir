@@ -276,3 +276,14 @@ def test_a_model_we_can_buy_is_read_from_its_page_when_the_table_drops_it():
     rows = [{"model_key": "opus-5.5"}]
     sold = {"gemini-3.8-flash", "opus-5.5", "never-scored"}
     assert artificialanalysis.off_board(rows, sold, archived) == {"gemini-3.8-flash": "gemini-3-8-flash"}
+
+
+def test_artificialanalysis_reads_terminal_bench_4_1_and_never_4_0():
+    """Index v5.0.2 replaced Terminal-Bench 4.0 with 4.1. A 4.0-only entry gets no score:
+    the two versions differ by up to 2.5 points, so a mix of them is not comparable."""
+    both = {"name": "A", "scores": {"terminalbench-4-0": 0.5, "terminalbench-4-1": 0.52}}
+    only_new = {"name": "B", "scores": {"terminalbench-4-1": 0.4}}
+    only_old = {"name": "C", "scores": {"terminalbench-4-0": 0.6}}
+    assert artificialanalysis._measured(both)["terminal_bench"] == 52.0
+    assert artificialanalysis._measured(only_new)["terminal_bench"] == 40.0
+    assert artificialanalysis._measured(only_old)["terminal_bench"] is None

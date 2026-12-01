@@ -5,9 +5,9 @@ What each one is, how it is read, and what it must never be used for.
 ## Artificial Analysis — `https://artificialanalysis.ai/models`
 
 Independent evaluation on their own hardware. For every model **at every effort setting** it
-publishes the **Intelligence Index** (ten evaluations: AA-Briefcase, GDPval-AA, AutomationBench-AA,
-Terminal-Bench 4.0, SciCode, Humanity's Last Exam, GDP-PDF, CritPt, AA-Omniscience and long-context
-reasoning — v4.3 in September 2026), the **cost of one index task**, the output tokens it took, how
+publishes the **Intelligence Index** (v5.0.2 since 24 November 2026: nine evaluations —
+AA-Briefcase, AutomationBench-AA, GDP-PDF, FrontierCode-AA 2.0, Terminal-Bench 4.1, AA-Omniscience,
+HLE-Diamond, CritPt v2 and Terminal-Bench-Science; v4.3 in September 2026 had ten), the **cost of one index task**, the output tokens it took, how
 fast the model types, **how long one task takes** and how long you wait before the first answer
 token. Quality, price and
 time from the same runs — which is why this is the source the board is scored by, since
@@ -67,9 +67,9 @@ What each field means, and how it is used:
 | `timeToFirstAnswerToken.total` | "Seconds to first answer token received · Accounts for reasoning model 'thinking' time" | when a loop starts; shown, never decides |
 | `timescaleData.medianOutputSpeed` | "Output tokens per second" | how fast it types; shown, never decides |
 | `endToEndResponseTime.total` | "Seconds to output 500 tokens, including reasoning model 'thinking' time" | one exchange; shown |
-| `terminalBench40` | Terminal-Bench 4.0 | a coding cross-check; shown, never decides |
+| `terminalBench41` (`scores["terminalbench-4-1"]` in the table) | Terminal-Bench 4.1 (4.0 until index v5.0.2) | half of the subagent's agentic score; never mixed with 4.0 |
 
-**The unit is an Intelligence Index task**, a weighted average over ten evaluations — some of
+**The unit is an Intelligence Index task**, a weighted average over nine evaluations (ten before v5.0) — some of
 them agentic and long, some a single hard question. It is not a CursorBench task, and credits per
 task before and after 2026-09-22 are not the same measurement (see `docs/credits.md`).
 

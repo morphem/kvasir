@@ -17,6 +17,20 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.16",
+        "date": "2026-12-01",
+        "title": "Terminal-Bench 4.1",
+        "items": [
+            {
+                "text": "The subagent's agentic score now uses Terminal-Bench 4.1, which Artificial "
+                "Analysis put in place of 4.0 on 24 November: the same tasks with new checks, up to "
+                "2.5 points apart for one model. New models are scored on 4.1 only, so with 4.0 "
+                "they could never take the subagent's seat. The two versions are never mixed.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.15",
         "date": "2026-11-19",
         "title": "Room for the whole table",

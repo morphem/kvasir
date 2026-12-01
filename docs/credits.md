@@ -53,7 +53,7 @@ own result (`kvasir/budget.py`):
 | Budget split | 35% architect · 65% worker | planning is the smallest slice of tasks and the largest slice of value; until 2026-11-19 35/45/20 with a scout |
 
 A "task" is one **Artificial Analysis Intelligence Index task**: the weighted average of one task
-across the index's ten evaluations — some agentic and long (AA-Briefcase, Terminal-Bench,
+across the index's evaluations (nine in v5.0, ten before) — some agentic and long (AA-Briefcase, Terminal-Bench,
 AutomationBench), some a single hard question. That is a heavier unit than a chat question, which
 is why the overhead factor exists rather than a second made-up task type.
 
@@ -95,7 +95,7 @@ were not re-derived — treat that as an open question, not as a tuned result.
 - **Subagent** (since 2026-11-19) — the agent the architect delegates to. Within the worker's
   patience, from the cheapest variant at **75% of the agentic leader**, climbing while an agentic
   point costs at most $0.75; the agentic score is the mean of AutomationBench-AA and
-  Terminal-Bench 4.0. Not bound by a share: its runs are what the spare allowance buys. In v2.12
+  Terminal-Bench 4.1. Not bound by a share: its runs are what the spare allowance buys. In v2.12
   it took the cheapest over the bar and stopped, which seated GPT-6.1 Sol · Medium (55 points,
   36 credits) over GPT-6.2 Sol · Medium (63, 41).
 - **Throughput** (since 2026-11-19, replacing the surplus walk) — a tier is credits ÷ 20 working

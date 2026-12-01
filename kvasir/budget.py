@@ -50,7 +50,7 @@ BARGAIN_USD_PER_PP = 0.15
 
 # The subagent: the model the architect hands a sub-task to and does not watch. Chosen on the
 # agentic evaluations, not the Intelligence Index — AutomationBench-AA (multi-step work across
-# tools and APIs) and Terminal-Bench 4.0 (agentic coding in a terminal), averaged. It starts at
+# tools and APIs) and Terminal-Bench 4.1 (agentic coding in a terminal), averaged. It starts at
 # the cheapest variant within the worker's patience that reaches this share of the agentic
 # leader, and climbs while an agentic point costs at most FAIR_USD_PER_PP. A share of the
 # leader, not a score: the evaluations are re-based and the market climbs. Three quarters, set
@@ -214,7 +214,7 @@ def _cheapest(candidates: list[dict]):
 
 
 def agentic_score(candidate: dict) -> float | None:
-    """AutomationBench-AA and Terminal-Bench 4.0, averaged; None unless both were run."""
+    """AutomationBench-AA and Terminal-Bench 4.1, averaged; None unless both were run."""
     automation, terminal = candidate.get("automation_bench"), candidate.get("terminal_bench")
     if automation is None or terminal is None:
         return None

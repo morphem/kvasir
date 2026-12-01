@@ -130,7 +130,7 @@ def _row(record: dict) -> dict:
     cost = _num(((record.get("intelligenceIndexCostPerTask") or {}).get("cost") or {}).get("total"))
     tokens = _num((record.get("intelligenceIndexOutputTokensPerTask") or {}).get("output"))
     first_answer = record.get("timeToFirstAnswerToken") or {}
-    terminal = _num(record.get("terminalBench40"))
+    terminal = _num(record.get("terminalBench41"))
     automation = _num(record.get("automationBenchPartialScore"))
     # "Weighted average decode time per task; excludes TTFT and overhead time" — in seconds in
     # the record (their chart shows minutes). Measured in the same runs as the score and the
@@ -170,12 +170,15 @@ def _measured(entry: dict) -> dict:
     figures to the last rounded digit.
     """
     # Two spellings of the same figures: until 14 November 2026 (and in the saved fixture) the
-    # table used the "median…" names and a flat terminalBench40; since then outputSpeed,
+    # table used the "median…" names and flat benchmark fields; since then outputSpeed,
     # timeToFirstAnswerToken and a "scores" map. Neither carries the other's.
     cost = _num(entry.get("intelligenceIndexCostPerTask"))
-    terminal = _num(entry.get("terminalBench40"))
+    # Terminal-Bench 4.1 only (index v5.0.2, 24 November 2026): the same tasks as 4.0 with new
+    # verifiers, so the two differ by up to 2.5 points for one model. Never fall back to 4.0 —
+    # a mix of versions is not comparable, and new models (Step 5) carry only 4.1.
+    terminal = _num(entry.get("terminalBench41"))
     if terminal is None:
-        terminal = _num((entry.get("scores") or {}).get("terminalbench-4-0"))
+        terminal = _num((entry.get("scores") or {}).get("terminalbench-4-1"))
     # Multi-step work across tools and APIs: the closest measure of a delegated subagent.
     automation = _num((entry.get("scores") or {}).get("automationbench-aa"))
     measured = {

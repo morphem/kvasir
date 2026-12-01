@@ -940,7 +940,7 @@ const MAPS = {
     split: () => ({ x: 1, label: "$1 a task" }),
     corner: "better agent, cheaper",
     sub: () =>
-      "The subagent's chart: the mean of AutomationBench and Terminal-Bench 4.0 — multi-step work " +
+      "The subagent's chart: the mean of AutomationBench and Terminal-Bench 4.1 — multi-step work " +
       "across tools and a terminal — against what one index task costs. Only variants scored on both " +
       "appear. Each half of the cost axis has its own scale, so $1 sits in the middle.",
   },
@@ -1828,7 +1828,7 @@ function renderModels(view) {
       `Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
       `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
       `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
-      `Terminal-Bench 4.0 — what the subagent is chosen on.` +
+      `Terminal-Bench 4.1 — what the subagent is chosen on.` +
       (state.showAll ? "" : " Models switched off for us, or never scored, appear with the full board.");
   }
   makeSortable("models", { index: 1, dir: -1 });
@@ -1861,7 +1861,7 @@ function renderMethod(view) {
       throughput: more runs, not dearer models.</div>
     <div>The subagent is what the architect hands a sub-task to and does not watch. It is chosen on
       Artificial Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench
-      (multi-step work across tools and APIs) and Terminal-Bench 4.0 (agentic coding in a terminal),
+      (multi-step work across tools and APIs) and Terminal-Bench 4.1 (agentic coding in a terminal),
       averaged. It starts at the cheapest model that reaches
       ${Math.round(assumptions.subagent_bar * 100)}% of the agentic leader and climbs while an agentic
       point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}. Both evaluations run in
