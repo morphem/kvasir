@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from kvasir import db
 from kvasir.api import app
-from kvasir.collectors import artificialanalysis, copilot, stupidlevel
+from kvasir.collectors import aa_agents, artificialanalysis, copilot, livenerf, stupidlevel
 from kvasir.config import settings
 
 
@@ -16,6 +16,8 @@ def seed():
         (artificialanalysis, None),
         (copilot, "copilot-models-and-pricing.html"),
         (stupidlevel, "stupidlevel-scores.json"),
+        (aa_agents, "artificialanalysis-coding-agents.html"),
+        (livenerf, "livenerf-readme.md"),
     ):
         rows, meta = module.parse(fixture(name)) if name else september_board()
         started = db.now_iso()
@@ -35,7 +37,8 @@ def test_health_reports_every_source():
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
-    assert set(body["sources"]) == {"artificialanalysis", "copilot"}  # AI Stupid Level is retired
+    # AI Stupid Level is retired; the coding agent index and LiveNerf are polled like the others.
+    assert set(body["sources"]) == {"artificialanalysis", "copilot", "aa-agents", "livenerf"}
 
 
 def test_view_is_one_consistent_payload():
@@ -281,3 +284,4 @@ def test_the_changelog_names_the_version_and_only_real_places():
             if where:
                 assert where["panel"] in panels
                 assert where.get("map", "cost") in changelog.MAPS
+

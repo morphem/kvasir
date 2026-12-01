@@ -7,7 +7,7 @@ and the parser keeps returning plausible-looking numbers.
 import pytest
 from conftest import fixture
 
-from kvasir.collectors import artificialanalysis, copilot, stupidlevel
+from kvasir.collectors import aa_agents, artificialanalysis, copilot, livenerf, stupidlevel
 
 AA_BOARD = "artificialanalysis-leaderboard.html"
 AA_VARIANT = "artificialanalysis-variant-page.html"
@@ -287,3 +287,118 @@ def test_artificialanalysis_reads_terminal_bench_4_1_and_never_4_0():
     assert artificialanalysis._measured(both)["terminal_bench"] == 52.0
     assert artificialanalysis._measured(only_new)["terminal_bench"] == 40.0
     assert artificialanalysis._measured(only_old)["terminal_bench"] is None
+
+
+# ---- Artificial Analysis Coding Agent Index ----
+
+AA_AGENTS = "artificialanalysis-coding-agents.html"
+
+
+def _agents_page(entries: list, version: str = "2.1") -> str:
+    """A page with the given table in its RSC stream, shaped as the real one is."""
+    import json
+
+    chunk = "68:" + json.dumps(["$", "div", None, {"benchmarkRows": entries}], separators=(",", ":")) + "\n"
+    version_text = f"Artificial Analysis Coding Agent Index v{version} · Higher is better" if version else ""
+    return (
+        f"<html><body><div>{version_text}</div>"
+        f"<script>self.__next_f.push([1,{json.dumps(chunk)}])</script></body></html>"
+    )
+
+
+def _agent_entries() -> list[dict]:
+    import json
+
+    stream = artificialanalysis._payload(fixture(AA_AGENTS))
+    start = stream.find('"benchmarkRows":[') + len('"benchmarkRows":')
+    table, _ = json.JSONDecoder().raw_decode(stream, start)
+    return [aa_agents._resolve(stream, entry) for entry in table]
+
+
+def test_aa_agents_reads_the_whole_table():
+    rows, meta = aa_agents.parse(fixture(AA_AGENTS))
+    assert meta["benchmark_version"] == "2.1"
+    assert meta["row_count"] == len(rows) == 68  # eight of them by RSC reference to the cards
+    assert sum(1 for r in rows if r["identified"]) == 62
+    assert meta["named_count"] == 61  # named, priced and timed
+    assert [c["key"] for c in meta["components"]] == ["frontiercode", "swe_atlas_qna", "terminal_bench"]
+    assert meta["as_of"].startswith("2026-12-01")
+
+    sol = next(r for r in rows if (r["model_key"], r["effort"], r["harness"]) == ("gpt-6.2-sol", "high", "codex"))
+    assert (sol["score"], sol["cost_uusd"], sol["wall_seconds"], sol["steps"]) == (47.5, 763844, 635.4, 42)
+    assert sol["components"] == {"frontiercode": 38.3, "swe_atlas_qna": 50.5, "terminal_bench": 53.5}
+    assert isinstance(sol["cost_uusd"], int)  # money stays integer micro-dollars
+
+    copilot_rows = {(r["model_key"], r["effort"]) for r in rows if r["copilot_harness"]}
+    assert copilot_rows == {("gpt-6-luna", "max"), ("glm-5.3-flash", "max")}
+    # One harness, two spellings on the site: one label.
+    assert {r["harness_label"] for r in rows if r["harness"] == "copilot-cli"} == {"Copilot CLI"}
+    assert {r["harness_label"] for r in rows if r["harness"] == "opencode"} == {"OpenCode"}
+
+    opus = next(r for r in rows if r["model_key"] == "opus-5.5")
+    assert (opus["effort"], opus["harness"], opus["score"]) == ("max", "claude-code", 58.2)
+    assert 0.07 < opus["fallback_rate"] < 0.09  # Claude Code's default fallback, 77 of 966
+
+
+def test_aa_agents_never_names_a_row_without_one_model_and_one_effort():
+    rows, _ = aa_agents.parse(fixture(AA_AGENTS))
+    unnamed = sorted(r["source_name"] for r in rows if not r["identified"])
+    assert unnamed == [
+        "Claude Code - Qwen3.8 Max",
+        "Claude Code - Step 5 Preview",
+        "Devin CLI - GLM-5.3-Flash",
+        "Devin CLI - GPT-6 Luna (Max)",  # "Max" is only in its display name
+        "Devin Fusion CLI - Claude Opus 5.5 Max + GPT-6 Luna High",  # a router: two models
+        "Mirror - Beam 1.0",
+    ]
+    for row in rows:
+        if not row["identified"]:
+            assert row["effort"] == "default" and row["model_key"] == ""
+
+
+def test_aa_agents_refuses_a_half_read_page():
+    entries = _agent_entries()
+    with pytest.raises(ValueError, match="rows"):
+        aa_agents.parse(_agents_page(entries[: aa_agents.MIN_ROWS - 1]))
+    # Enough rows, but too few that name a model at an effort with a cost and a time.
+    blanked = [{**e, "model": None} for e in entries[:30]] + entries[30:]
+    with pytest.raises(ValueError, match="named rows"):
+        aa_agents.parse(_agents_page(blanked))
+    assert aa_agents.parse(_agents_page(entries))[1]["row_count"] == 68
+
+
+def test_aa_agents_refuses_a_page_without_its_index_version():
+    with pytest.raises(ValueError, match="version"):
+        aa_agents.parse(_agents_page(_agent_entries(), version=""))
+
+
+def test_aa_agents_refuses_rows_whose_components_differ():
+    entries = _agent_entries()
+    entries[5] = {**entries[5], "evals": entries[5]["evals"][:2]}
+    with pytest.raises(ValueError, match="components"):
+        aa_agents.parse(_agents_page(entries))
+
+
+# ---- LiveNerf ----
+
+
+def test_livenerf_reads_its_results_table():
+    rows, meta = livenerf.parse(fixture("livenerf-readme.md"))
+    assert meta["model"] == "Claude Opus 5.5" and meta["license"] == "MIT"
+    assert [r["window"] for r in rows] == [0, 1, 2, 3, 4, 5]
+    assert rows[0]["baseline"] and rows[0]["delta"] is None
+    latest = rows[-1]
+    assert (latest["delta"], latest["delta_se"], latest["decision"]) == (0.031, 0.024, "no change")
+    assert (latest["days"], latest["starts"], latest["ends"]) == ([51, 60], "2026-11-13", "2026-11-22")
+    assert rows[2]["delta"] == -0.015
+    assert all(r["model_key"] == "opus-5.5" for r in rows)
+
+
+def test_livenerf_refuses_a_table_without_a_decision_or_with_one_row():
+    readme = fixture("livenerf-readme.md")
+    with pytest.raises(ValueError, match="decision"):
+        livenerf.parse(readme.replace("| decision |", "| verdict |"))
+    lines = readme.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith("| 0 |"))
+    with pytest.raises(ValueError, match="windows"):
+        livenerf.parse("\n".join(lines[: at + 1]))

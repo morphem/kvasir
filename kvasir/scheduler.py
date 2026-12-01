@@ -34,6 +34,8 @@ def interval_minutes(source: str) -> int:
         "stupidlevel": settings.interval_stupidlevel,
         "artificialanalysis": settings.interval_aa,
         "copilot": settings.interval_copilot,
+        "aa-agents": settings.interval_aa_agents,
+        "livenerf": settings.interval_livenerf,
         BACKFILL_SOURCE: settings.interval_backfill,
     }.get(source, 720)
 

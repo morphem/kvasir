@@ -1,0 +1,248 @@
+"""Artificial Analysis Coding Agent Index — a model inside a coding agent, working a task alone.
+
+The Intelligence Index runs a model in Artificial Analysis's own harness. This page runs it
+inside real coding agents (Codex, Claude Code, Antigravity CLI, Copilot CLI, ...) on three
+agentic evaluations, and publishes one row per harness + model + effort: the index score, the
+three component scores, cost and wall time per run, steps, tokens and safety counts, all from
+the same runs. It is context for the role cards, never a score a role is chosen on.
+
+Where the numbers are. As on the leaderboard, in the RSC stream of the page: the full table is
+the value of `"benchmarkRows":[…]` (68 rows on 2026-12-01). A second array, `"rows"`, holds the
+headline cards only and is ignored. The index version ("Coding Agent Index v2.1") is only in
+the server-rendered HTML, never in the stream.
+
+Identity is by rule, never by display name: `model_key(model.release.shortName)` plus
+`model.effort.slug`. A row with no model, a router (two models in one row) or a reasoning row
+with no effort has no single model at a named effort: it is archived with `identified: false`
+and never shown with numbers. The harness is keyed on `agentSlug` — the display names have two
+spellings for one harness ("Copilot CLI" / "GitHub Copilot CLI").
+
+The stream is the site's implementation detail, not an API, so the parser refuses a half-read
+page: fewer than MIN_ROWS rows, fewer than MIN_NAMED identified rows with a cost and a wall
+time, a row whose components differ from the first row's, or no index version. A reading
+without its version cannot be compared with anything — the index changed version about once a
+month in 2026 — so it is refused, and the last good reading stays.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+
+from ..htmlparse import usd_to_uusd
+from ..naming import model_key, vendor_of
+from .artificialanalysis import _effort, _payload
+
+SOURCE = "aa-agents"
+URL = os.environ.get(
+    "KVASIR_AA_AGENTS_URL", "https://artificialanalysis.ai/agents/coding-agents"
+)
+SITE_URL = "https://artificialanalysis.ai/agents/coding-agents"
+METHOD_URL = "https://artificialanalysis.ai/methodology/coding-agents-benchmarking"
+LABEL = "AA Coding Agent Index"
+
+MIN_ROWS = 50
+MIN_NAMED = 40
+
+_ROWS_KEY = '"benchmarkRows":['
+_VERSION = re.compile(r"Coding Agent Index v(\d+(?:\.\d+)*)")
+# "frontiercode-v2.0" -> "frontiercode", "terminal-bench-v4" -> "terminal_bench": a component
+# keeps its key across its own version bumps; the version is in meta.
+_COMPONENT_VERSION = re.compile(r"-v\d+(?:\.\d+)*$")
+# The harness maker that sells it: a row run in GitHub's own harness is a setup Copilot users
+# can run as it is.
+COPILOT_CREATOR = "github"
+
+
+def component_key(dataset_index_name: str) -> str:
+    return _COMPONENT_VERSION.sub("", dataset_index_name or "").replace("-", "_")
+
+
+def _num(value) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _pct(value: float | None) -> float | None:
+    return None if value is None else round(value * 100, 1)
+
+
+def _share(part, whole) -> float | None:
+    part, whole = _num(part), _num(whole)
+    return round(part / whole, 4) if part is not None and whole else None
+
+
+def _components(entry: dict) -> list[str]:
+    return sorted(component_key(e.get("datasetIndexName", "")) for e in entry.get("evals") or [])
+
+
+def _identity(entry: dict) -> tuple[str, str] | None:
+    """(model key, effort) when the row names one model at one effort, otherwise None."""
+    model = entry.get("model")
+    if not isinstance(model, dict) or entry.get("isRouter"):
+        return None
+    name = (model.get("release") or {}).get("shortName")
+    effort = _effort(model)
+    if not name or effort == "default":
+        return None
+    return model_key(name), effort
+
+
+def _row(entry: dict) -> dict:
+    identity = _identity(entry)
+    mean = entry.get("mean") or {}
+    safety = entry.get("safety") or {}
+    cost = None if entry.get("isUnavailable") else _num(mean.get("costUsd"))
+    wall = _num(mean.get("agentWallTimeSec"))
+    steps = _num(mean.get("steps"))
+    key, effort = identity or ("", "default")
+    return {
+        "model_key": key,
+        "effort": effort,
+        "identified": identity is not None,
+        "vendor": vendor_of(key) if key else "",
+        "source_id": entry.get("id"),
+        "source_name": entry.get("displayLabel") or "",
+        "harness": entry.get("agentSlug") or "",
+        "harness_name": entry.get("agentName") or "",
+        "copilot_harness": (entry.get("agentCreator") or {}).get("slug") == COPILOT_CREATOR,
+        "unavailable": bool(entry.get("isUnavailable")),
+        "score": _pct(_num(entry.get("indexScore"))),
+        "cost_uusd": usd_to_uusd(cost) if cost is not None else None,
+        "components": {
+            component_key(e.get("datasetIndexName", "")): _pct(_num((e.get("mean") or {}).get("reward")))
+            for e in entry.get("evals") or []
+        },
+        "wall_seconds": round(wall, 1) if wall is not None else None,
+        "steps": round(steps) if steps is not None else None,
+        "tokens_in": _int(mean.get("inputTokens")),
+        "tokens_out": _int(mean.get("outputTokens")),
+        "tokens_cached": _int(mean.get("cacheTokens")),
+        "tokens_total": _int(mean.get("totalTokens")),
+        "cache_hit_rate": _round(_num(mean.get("cacheHitRate")), 3),
+        "refusal_rate": _round(_num(safety.get("rate")), 4),
+        "fallback_rate": _share(safety.get("fallbackAttemptCount"), safety.get("attemptCount")),
+        "reward_hacking": {
+            component_key(e.get("datasetIndexName", "")): _round(
+                _num((e.get("rewardHacking") or {}).get("rate")), 4
+            )
+            for e in entry.get("evals") or []
+        },
+    }
+
+
+def _int(value) -> int | None:
+    number = _num(value)
+    return round(number) if number is not None else None
+
+
+def _round(value: float | None, places: int) -> float | None:
+    return None if value is None else round(value, places)
+
+
+def _as_of(table: list[dict]) -> str:
+    stamps = [
+        (e.get("rewardHacking") or {}).get("materializedAt") or ""
+        for entry in table
+        for e in entry.get("evals") or []
+    ]
+    return max(stamps, default="")
+
+
+def _resolve(stream: str, value):
+    """Follow an RSC reference such as "$67:props:children:props:rows:0" to its value.
+
+    The rows the page also shows as headline cards are sent once, in the cards' element, and the
+    table refers to them by path: eight of the 68 rows on 2026-12-01. "props" is the fourth item
+    of an element array ["$", type, key, props]. Anything that is not a reference comes back as
+    it is; a reference that does not resolve comes back as None, and the row guards count it.
+    """
+    if not (isinstance(value, str) and re.fullmatch(r"\$[0-9a-f]+(?::[^:]+)+", value)):
+        return value
+    target, *path = value[1:].split(":")
+    found = re.search(rf"(?:^|\n){target}:", stream)
+    if not found:
+        return None
+    try:
+        node, _ = json.JSONDecoder().raw_decode(stream, found.end())
+    except json.JSONDecodeError:
+        return None
+    for step in path:
+        if isinstance(node, list) and step == "props" and len(node) == 4 and node[0] == "$":
+            node = node[3]
+        elif isinstance(node, list) and step.isdigit() and int(step) < len(node):
+            node = node[int(step)]
+        elif isinstance(node, dict) and step in node:
+            node = node[step]
+        else:
+            return None
+    return node
+
+
+def parse(raw: str) -> tuple[list[dict], dict]:
+    version = _VERSION.search(raw)
+    if not version:
+        raise ValueError("aa-agents: no Coding Agent Index version on the page — refused")
+
+    stream = _payload(raw)
+    start = stream.find(_ROWS_KEY)
+    table: list = []
+    if start >= 0:
+        try:
+            table, _ = json.JSONDecoder().raw_decode(stream, start + len(_ROWS_KEY) - 1)
+        except json.JSONDecodeError:
+            table = []
+    table = [_resolve(stream, entry) for entry in table]
+    table = [entry for entry in table if isinstance(entry, dict) and entry.get("id")]
+    if len(table) < MIN_ROWS:
+        raise ValueError(f"aa-agents: read {len(table)} rows — page shape changed")
+
+    expected = _components(table[0])
+    if len(expected) != 3 or len(set(expected)) != 3:
+        raise ValueError(f"aa-agents: first row has components {expected} — page shape changed")
+    for entry in table:
+        if _components(entry) != expected:
+            raise ValueError(
+                f"aa-agents: {entry.get('displayLabel')} has components {_components(entry)}, "
+                f"not {expected} — page shape changed"
+            )
+
+    rows = [_row(entry) for entry in table]
+    named = sum(
+        1
+        for row in rows
+        if row["identified"] and row["cost_uusd"] is not None and row["wall_seconds"] is not None
+    )
+    if named < MIN_NAMED:
+        raise ValueError(f"aa-agents: {named} named rows with cost and time — page shape changed")
+
+    # Each harness slug under one name, whichever spelling the site used on which row.
+    names: dict[str, set[str]] = {}
+    for row in rows:
+        if row["harness"] and row["harness_name"]:
+            names.setdefault(row["harness"], set()).add(row["harness_name"])
+    harnesses = {slug: min(spellings, key=lambda n: (len(n), n)) for slug, spellings in names.items()}
+    for row in rows:
+        row["harness_label"] = harnesses.get(row["harness"], row["harness"])
+
+    first = table[0]
+    return rows, {
+        "benchmark_version": version.group(1),
+        "components": [
+            {
+                "key": component_key(e.get("datasetIndexName", "")),
+                "name": e.get("evaluationDatasetSlug") or e.get("datasetIndexName"),
+                "dataset": e.get("refDatasetName") or "",
+            }
+            for e in sorted(first.get("evals") or [], key=lambda e: component_key(e.get("datasetIndexName", "")))
+        ],
+        "row_count": len(rows),
+        "named_count": named,
+        "as_of": _as_of(table),
+    }
+
+
+async def fetch(client) -> tuple[list[dict], dict]:
+    response = await client.get(URL, follow_redirects=True)
+    response.raise_for_status()
+    return parse(response.text)

@@ -86,6 +86,9 @@ class Settings:
     # morning rather than up to half a day late, and is still only eight page reads a day.
     interval_aa: int = _int("KVASIR_INTERVAL_AA", 180)
     interval_copilot: int = _int("KVASIR_INTERVAL_COPILOT", 720)
+    # The coding agent page changes about once a day at most; LiveNerf adds one window in ten days.
+    interval_aa_agents: int = _int("KVASIR_INTERVAL_AA_AGENTS", 720)
+    interval_livenerf: int = _int("KVASIR_INTERVAL_LIVENERF", 1440)
     # AI Stupid Level's published run history, which draws the sparklines. Daily was too
     # slow: the headline score moves hourly, so the chart beside it was up to a day behind.
     interval_backfill: int = _int("KVASIR_INTERVAL_BACKFILL", 360)

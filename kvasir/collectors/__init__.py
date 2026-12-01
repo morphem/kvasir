@@ -14,16 +14,19 @@ tests/fixtures/, which is the only defence against a source silently changing sh
 
 from __future__ import annotations
 
-from . import artificialanalysis, copilot, stupidlevel
+from . import aa_agents, artificialanalysis, copilot, livenerf, stupidlevel
 
 # The sources that are polled. AI Stupid Level is not one of them any more (see RETIRED_SOURCES);
-# its module stays for its parser and its fixture test.
-MODULES = {m.SOURCE: m for m in (artificialanalysis, copilot)}
+# its module stays for its parser and its fixture test. The coding agent index and LiveNerf are
+# context on the page, never an input to a pick: a failure there leaves the verdict untouched.
+MODULES = {m.SOURCE: m for m in (artificialanalysis, copilot, aa_agents, livenerf)}
 
 SOURCE_LABELS = {
     "artificialanalysis": "Artificial Analysis",
     "stupidlevel": "AI Stupid Level",
     "copilot": "GitHub Copilot",
+    "aa-agents": "AA Coding Agents",
+    "livenerf": "LiveNerf",
 }
 
 # Sources that are no longer polled but whose readings stay in the archive. CursorBench scored
@@ -50,10 +53,12 @@ ARCHIVED_ON_PAGE = {
 
 __all__ = [
     "ARCHIVED_ON_PAGE",
+    "aa_agents",
     "MODULES",
     "RETIRED_SOURCES",
     "SOURCE_LABELS",
     "artificialanalysis",
     "copilot",
+    "livenerf",
     "stupidlevel",
 ]
