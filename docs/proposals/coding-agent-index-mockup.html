@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Coding agents tab — Kvasir proposal</title>
+<meta name="color-scheme" content="dark light">
+<!-- Static mockup for docs/proposals/coding-agent-index.md. Real rows from the Artificial
+     Analysis Coding Agent Index v2.1 page as saved on 2026-12-01; availability from the live
+     /api/view of the same day. Uses the page's own stylesheet; only the few rules below are new. -->
+<link rel="stylesheet" href="../../web/style.css">
+<style>
+  /* New rules a real implementation would add to style.css. */
+  .proposal-banner { margin: 1.2rem 0 0; padding: .6rem .9rem; border: 1px dashed var(--amber);
+    border-radius: 10px; color: var(--amber); font-size: .82rem; }
+  .harness-line { margin: .9rem 0 0; font-size: .88rem; color: var(--dim); max-width: 92ch; }
+  .harness-line b { color: var(--text); font-weight: 600; }
+  #agents caption { caption-side: top; text-align: start; padding: .7rem .85rem; font-size: .8rem; color: var(--dim); }
+  #agents tbody th { text-align: start; font-weight: 600; white-space: nowrap; }
+  #agents tbody th .reason { font-weight: 400; font-size: .8rem; }
+  #agents:not(.every) tr.extra { display: none; }
+  #agents tr.off td, #agents tr.off th { color: var(--dim); }
+  .agent-run { margin: 0; font-size: .82rem; color: var(--dim);
+    border-left: 2px dashed color-mix(in srgb, var(--sky) 60%, transparent); padding-left: .6rem; }
+  .agent-run b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+  .mock-cards { grid-template-columns: repeat(auto-fit, minmax(280px, 380px)); }
+  .new-mark { outline: 2px dashed var(--amber); outline-offset: 4px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="proposal-banner">Mockup of a proposal, not the page. Dashed amber outlines mark what is new.
+    Data: AA Coding Agent Index v2.1, saved 2026-12-01. "Power" tier.</p>
+
+  <section>
+    <div class="section-head tight">
+      <div>
+        <div class="eyebrow">Today's verdict — subagent card only (Balanced, then Any pace)</div>
+      </div>
+    </div>
+    <div class="verdicts mock-cards">
+      <article class="card subagent">
+        <div class="role-band">
+          <span class="role-name">Subagent<span class="role-mode">delegated</span></span>
+          <span class="role-line">Runs what the architect hands off</span>
+        </div>
+        <div class="pick-name">GPT-6.2 Sol<em class="pick-effort">High</em></div>
+        <div class="clock"><div class="clock-head"><b>5.5<small>min</small></b><span>a task — limit 6 min</span></div>
+          <div class="clock-track"><i class="clock-bar" style="--to:58.6%"></i></div></div>
+        <div class="metrics">
+          <div class="metric"><b>64.2</b><span>Agentic</span></div>
+          <div class="metric"><b>56</b><span>credits / task</span></div>
+          <div class="metric"><b>141</b><span>runs / day spare</span></div>
+        </div>
+        <p class="use-for"><b>Use it for</b> delegated multi-step work</p>
+        <div class="card-text">
+          <p class="why">From 75% of the agentic leader (53.6), climbs while an agentic point costs at most $0.75. Lands at 56 cr/task.</p>
+          <p class="agent-run new-mark">As a coding agent (Codex, Coding Agent Index v2.1): <b>47.5</b> ·
+            <b>76</b> credits · <b>10.6</b> min a run — about 2× the loop above.</p>
+        </div>
+      </article>
+      <article class="card subagent">
+        <div class="role-band">
+          <span class="role-name">Subagent<span class="role-mode">delegated</span></span>
+          <span class="role-line">Runs what the architect hands off</span>
+        </div>
+        <div class="pick-name">Gemini 4 Neon<em class="pick-effort">High</em></div>
+        <div class="clock"><div class="clock-head"><b>15<small>min</small></b><span>a task — no limit set</span></div>
+          <div class="clock-track"><i class="clock-bar" style="--to:97.8%"></i></div></div>
+        <div class="metrics">
+          <div class="metric"><b>70.4</b><span>Agentic</span></div>
+          <div class="metric"><b>374</b><span>credits / task</span></div>
+          <div class="metric"><b>20</b><span>runs / day spare</span></div>
+        </div>
+        <p class="use-for"><b>Use it for</b> delegated multi-step work</p>
+        <div class="card-text">
+          <p class="why">From 75% of the agentic leader (53.6), climbs while an agentic point costs at most $0.75. Lands at 374 cr/task.</p>
+          <p class="agent-run new-mark">Not run as a coding agent at High. Nearest: Extra High (Antigravity CLI) —
+            <b>58.6</b> · <b>686</b> credits · <b>30.5</b> min a run.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">Where to use what</button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">A day on this tier</button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">Value ladder</button>
+    <button class="tab new-mark" role="tab" aria-selected="true" tabindex="0">Coding agents</button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">All models</button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">Drift</button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1">Method</button>
+  </nav>
+
+  <section data-panel="agents" role="tabpanel" aria-labelledby="agents-title">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Artificial Analysis · Coding Agent Index v2.1 · read 3 h ago</div>
+        <h2 id="agents-title">Delegated runs in a real harness</h2>
+        <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
+          A model inside a coding agent — Codex, Claude Code, Antigravity CLI, Copilot CLI — working a
+          whole task alone: FrontierCode-AA 2.0, Terminal-Bench 4.1 and SWE-Atlas-QnA-AA, equal
+          weight, three attempts each. A row is harness + model + effort. Credits and minutes are for
+          one run, measured in the same runs as the score. Minutes are wall time, a longer clock than the
+          loop the patience setting uses, so the two are never compared.
+        </p>
+      </div>
+      <div class="controls">
+        <button class="toggle" id="toggle-every" aria-pressed="false">Show models we cannot run</button>
+      </div>
+    </div>
+    <p class="note">Index v2.1 since November 2026: FrontierCode-AA 2.0 replaced FrontierCode 1.1. Do not compare with v2.0 scores.</p>
+    <p class="harness-line">Harness matters: <b>GPT-6 Luna · Max</b> scores 17.2–25.9 across 14 harnesses at
+      the same effort; <b>Copilot CLI</b> is 10th at 21.1. Only the Copilot CLI rows are a setup you can run
+      as it is; the others show what the model does in its maker's harness.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="agents-caption">
+      <table id="agents">
+        <caption id="agents-caption">17 rows: for each model and effort we can start, its best harness and any Copilot CLI row (62 with every model).</caption>
+        <thead><tr>
+          <th>Model · effort</th><th>Harness</th>
+          <th class="num" title="Coding Agent Index v2.1, equal-weight mean of the three">Agent index</th>
+          <th class="num" title="FrontierCode-AA 2.0: changes a maintainer would merge">FrontierCode</th>
+          <th class="num" title="Terminal-Bench 4.1, run in the harness">Terminal</th>
+          <th class="num" title="SWE-Atlas-QnA-AA: questions about a repository">Repo Q&amp;A</th>
+          <th class="num" title="AI credits for one run, from AA's pay-per-token cost at $0.01 a credit">Credits / run</th>
+          <th class="num" title="Agent wall time per task, in minutes">Min / run</th>
+          <th class="num" title="Agent steps per task">Steps</th>
+          <th class="num" title="Attempts a safety refusal handed to another model (fallback), or stopped">Fallback</th>
+        </tr></thead>
+        <tbody>
+<tr class=""><th scope="row" class="pick-cell">Gemini 4 Neon<em>Extra High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Antigravity CLI</span></td><td class="num"><b>58.6</b></td><td class="num">43.0</td><td class="num">65.2</td><td class="num">67.7</td><td class="num" title="$6.86 per run at $0.01 a credit">686</td><td class="num">30.5</td><td class="num">177</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.2<em>Extra High</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>58.5</b></td><td class="num">49.2</td><td class="num">64.1</td><td class="num">62.1</td><td class="num" title="$15.47 per run at $0.01 a credit">1,547</td><td class="num">53.3</td><td class="num">95</td><td class="num">5.7%</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.2<em>High</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>58.2</b></td><td class="num">48.7</td><td class="num">64.1</td><td class="num">61.8</td><td class="num" title="$7.51 per run at $0.01 a credit">751</td><td class="num">31.3</td><td class="num">55</td><td class="num">5.3%</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Opus 5.5<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>58.2</b></td><td class="num">44.0</td><td class="num">64.6</td><td class="num">65.9</td><td class="num" title="$12.61 per run at $0.01 a credit">1,261</td><td class="num">65.3</td><td class="num">159</td><td class="num">8.0%</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Sonnet 5.5<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>56.3</b></td><td class="num">39.1</td><td class="num">65.7</td><td class="num">64.2</td><td class="num" title="$11.40 per run at $0.01 a credit">1,140</td><td class="num">86.8</td><td class="num">249</td><td class="num">4.7%</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.2<em>Max</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>55.7</b></td><td class="num">43.6</td><td class="num">63.1</td><td class="num">60.5</td><td class="num" title="$44.22 per run at $0.01 a credit">4,422</td><td class="num">129.5</td><td class="num">214</td><td class="num">6.5%</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Gemini 4 Carbon<em>High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Antigravity CLI</span></td><td class="num"><b>55.5</b></td><td class="num">38.0</td><td class="num">64.6</td><td class="num">63.7</td><td class="num" title="$9.75 per run at $0.01 a credit">975</td><td class="num">33.6</td><td class="num">186</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Muse Wonder Full<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>54.5</b></td><td class="num">35.0</td><td class="num">59.6</td><td class="num">68.8</td><td class="num" title="unpriced per run at $0.01 a credit">—</td><td class="num">33.7</td><td class="num">202</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6.2 Astra<em>Max</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>53.5</b></td><td class="num">41.7</td><td class="num">63.6</td><td class="num">55.1</td><td class="num" title="$5.12 per run at $0.01 a credit">512</td><td class="num">25.1</td><td class="num">51</td><td class="num">0.7% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6.2 Astra<em>Extra High</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>53.1</b></td><td class="num">43.5</td><td class="num">62.1</td><td class="num">53.8</td><td class="num" title="$3.20 per run at $0.01 a credit">320</td><td class="num">16.5</td><td class="num">45</td><td class="num">0.5% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6 Astra<em>Max</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>53.1</b></td><td class="num">42.6</td><td class="num">57.6</td><td class="num">59.1</td><td class="num" title="$7.63 per run at $0.01 a credit">763</td><td class="num">26.0</td><td class="num">41</td><td class="num">1.2% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.2<em>Medium</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>53.0</b></td><td class="num">35.8</td><td class="num">59.6</td><td class="num">63.7</td><td class="num" title="$2.89 per run at $0.01 a credit">289</td><td class="num">15.1</td><td class="num">26</td><td class="num">4.6%</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.1<em>Max</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>52.5</b></td><td class="num">33.0</td><td class="num">58.1</td><td class="num">66.4</td><td class="num" title="$11.70 per run at $0.01 a credit">1,170</td><td class="num">36.3</td><td class="num">44</td><td class="num">8.2%</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Gemini 4 Hydrogen<em>Extra High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Antigravity CLI</span></td><td class="num"><b>52.3</b></td><td class="num">36.6</td><td class="num">60.1</td><td class="num">60.2</td><td class="num" title="$4.45 per run at $0.01 a credit">445</td><td class="num">32.1</td><td class="num">405</td><td class="num">1.0% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6.2 Astra<em>High</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>52.3</b></td><td class="num">42.2</td><td class="num">60.1</td><td class="num">54.6</td><td class="num" title="$2.37 per run at $0.01 a credit">237</td><td class="num">15.8</td><td class="num">40</td><td class="num">0.5% stopped</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.1 Sol<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>52.2</b></td><td class="num">42.5</td><td class="num">54.0</td><td class="num">59.9</td><td class="num" title="$1.51 per run at $0.01 a credit">151</td><td class="num">21.9</td><td class="num">43</td><td class="num">1.3% stopped</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.2 Sol<em>Extra High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>49.8</b></td><td class="num">40.4</td><td class="num">57.6</td><td class="num">51.3</td><td class="num" title="$0.90 per run at $0.01 a credit">90</td><td class="num">12.6</td><td class="num">43</td><td class="num">2.0% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6.2 Astra<em>Medium</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>49.1</b></td><td class="num">39.9</td><td class="num">53.5</td><td class="num">53.8</td><td class="num" title="$1.20 per run at $0.01 a credit">120</td><td class="num">11.6</td><td class="num">30</td><td class="num">0.5% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Kimi K3.1 Pro<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Kimi Code CLI</span></td><td class="num"><b>48.6</b></td><td class="num">22.0</td><td class="num">67.2</td><td class="num">56.7</td><td class="num" title="$2.94 per run at $0.01 a credit">294</td><td class="num">41.8</td><td class="num">185</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.1 Terra<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>48.6</b></td><td class="num">41.4</td><td class="num">50.5</td><td class="num">54.0</td><td class="num" title="$1.53 per run at $0.01 a credit">153</td><td class="num">28.1</td><td class="num">105</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.2 Sol<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>48.6</b></td><td class="num">41.5</td><td class="num">58.1</td><td class="num">46.2</td><td class="num" title="$1.22 per run at $0.01 a credit">122</td><td class="num">17.5</td><td class="num">45</td><td class="num">2.2% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Fable 5.2<em>Low</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>48.0</b></td><td class="num">30.9</td><td class="num">53.0</td><td class="num">59.9</td><td class="num" title="$2.49 per run at $0.01 a credit">249</td><td class="num">13.4</td><td class="num">22</td><td class="num">4.7%</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.2 Sol<em>High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>47.5</b></td><td class="num">38.3</td><td class="num">53.5</td><td class="num">50.5</td><td class="num" title="$0.76 per run at $0.01 a credit">76</td><td class="num">10.6</td><td class="num">42</td><td class="num">1.3% stopped</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Gemini 4 Argon<em>High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Antigravity CLI</span></td><td class="num"><b>45.5</b></td><td class="num">24.8</td><td class="num">56.6</td><td class="num">55.1</td><td class="num" title="$9.46 per run at $0.01 a credit">946</td><td class="num">37.7</td><td class="num">171</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.2 Sol<em>Medium</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>45.4</b></td><td class="num">36.3</td><td class="num">49.5</td><td class="num">50.3</td><td class="num" title="$0.57 per run at $0.01 a credit">57</td><td class="num">8.4</td><td class="num">40</td><td class="num">1.2% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Muse Wonder<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>44.5</b></td><td class="num">24.4</td><td class="num">47.5</td><td class="num">61.6</td><td class="num" title="$7.59 per run at $0.01 a credit">759</td><td class="num">27.2</td><td class="num">201</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Grok 4.7<em>Extra High</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Grok Build</span></td><td class="num"><b>41.6</b></td><td class="num">29.7</td><td class="num">32.3</td><td class="num">62.9</td><td class="num" title="$15.35 per run at $0.01 a credit">1,535</td><td class="num">36.6</td><td class="num">174</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Mistral Large 4<em>High</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Mistral Vibe</span></td><td class="num"><b>40.6</b></td><td class="num">20.5</td><td class="num">42.4</td><td class="num">58.9</td><td class="num" title="$1.34 per run at $0.01 a credit">134</td><td class="num">49.0</td><td class="num">107</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">OpenCode</span></td><td class="num"><b>40.1</b></td><td class="num">21.3</td><td class="num">40.4</td><td class="num">58.6</td><td class="num" title="$5.41 per run at $0.01 a credit">541</td><td class="num">52.8</td><td class="num">114</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Muse Ember<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>39.7</b></td><td class="num">20.8</td><td class="num">43.4</td><td class="num">54.8</td><td class="num" title="$0.22 per run at $0.01 a credit">22</td><td class="num">19.9</td><td class="num">225</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>38.9</b></td><td class="num">18.8</td><td class="num">42.4</td><td class="num">55.6</td><td class="num" title="$0.58 per run at $0.01 a credit">58</td><td class="num">67.8</td><td class="num">170</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">OpenCode</span></td><td class="num"><b>38.5</b></td><td class="num">19.3</td><td class="num">40.9</td><td class="num">55.4</td><td class="num" title="$0.60 per run at $0.01 a credit">60</td><td class="num">72.6</td><td class="num">117</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">mini-swe-agent</span></td><td class="num"><b>37.9</b></td><td class="num">16.0</td><td class="num">40.9</td><td class="num">56.7</td><td class="num" title="$0.65 per run at $0.01 a credit">65</td><td class="num">95.6</td><td class="num">136</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Kimi Code CLI</span></td><td class="num"><b>37.5</b></td><td class="num">18.6</td><td class="num">37.9</td><td class="num">55.9</td><td class="num" title="$0.56 per run at $0.01 a credit">56</td><td class="num">74.5</td><td class="num">265</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">DeepSeek Harness</span></td><td class="num"><b>37.4</b></td><td class="num">18.0</td><td class="num">36.9</td><td class="num">57.3</td><td class="num" title="$0.70 per run at $0.01 a credit">70</td><td class="num">64.2</td><td class="num">135</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6.2 Sol<em>Low</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>37.2</b></td><td class="num">28.1</td><td class="num">40.9</td><td class="num">42.5</td><td class="num" title="$0.33 per run at $0.01 a credit">33</td><td class="num">7.2</td><td class="num">34</td><td class="num">0.5% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">ZCode</span></td><td class="num"><b>36.8</b></td><td class="num">17.5</td><td class="num">38.4</td><td class="num">54.6</td><td class="num" title="$0.54 per run at $0.01 a credit">54</td><td class="num">45.6</td><td class="num">105</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Mistral Vibe</span></td><td class="num"><b>36.8</b></td><td class="num">18.8</td><td class="num">34.3</td><td class="num">57.3</td><td class="num" title="$0.38 per run at $0.01 a credit">38</td><td class="num">100.5</td><td class="num">104</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Deepseek V4.1 Flash 1017<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">DeepSeek Harness</span></td><td class="num"><b>36.8</b></td><td class="num">20.7</td><td class="num">28.3</td><td class="num">61.6</td><td class="num" title="$0.32 per run at $0.01 a credit">32</td><td class="num">31.4</td><td class="num">99</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Muse Spark 1.3<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>36.8</b></td><td class="num">21.9</td><td class="num">29.8</td><td class="num">58.6</td><td class="num" title="$4.34 per run at $0.01 a credit">434</td><td class="num">24.4</td><td class="num">215</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GPT-6.2 Astra<em>Low</em><span class="dim reason"> · not enabled for us</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>35.6</b></td><td class="num">26.5</td><td class="num">43.9</td><td class="num">36.3</td><td class="num" title="$0.70 per run at $0.01 a credit">70</td><td class="num">7.8</td><td class="num">24</td><td class="num">0.5% stopped</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Grok Build</span></td><td class="num"><b>35.4</b></td><td class="num">16.5</td><td class="num">33.3</td><td class="num">56.5</td><td class="num" title="$0.59 per run at $0.01 a credit">59</td><td class="num">118.9</td><td class="num">143</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip cyan" title="Made by GitHub: this exact setup runs in Copilot">Copilot CLI</span></td><td class="num"><b>35.2</b></td><td class="num">15.2</td><td class="num">35.9</td><td class="num">54.6</td><td class="num" title="$0.47 per run at $0.01 a credit">47</td><td class="num">79.4</td><td class="num">229</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Qwen Code</span></td><td class="num"><b>34.7</b></td><td class="num">16.9</td><td class="num">32.8</td><td class="num">54.6</td><td class="num" title="$0.54 per run at $0.01 a credit">54</td><td class="num">87.8</td><td class="num">108</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>32.4</b></td><td class="num">17.5</td><td class="num">28.8</td><td class="num">51.1</td><td class="num" title="$0.80 per run at $0.01 a credit">80</td><td class="num">85.7</td><td class="num">246</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Pi</span></td><td class="num"><b>29.8</b></td><td class="num">15.5</td><td class="num">26.8</td><td class="num">47.3</td><td class="num" title="$0.41 per run at $0.01 a credit">41</td><td class="num">57.5</td><td class="num">106</td><td class="num">—</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">Mistral Large 4<em>Medium</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Mistral Vibe</span></td><td class="num"><b>29.6</b></td><td class="num">17.9</td><td class="num">26.3</td><td class="num">44.6</td><td class="num" title="$1.02 per run at $0.01 a credit">102</td><td class="num">43.1</td><td class="num">96</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">Haiku 5.5<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>29.6</b></td><td class="num">23.1</td><td class="num">31.8</td><td class="num">33.9</td><td class="num" title="$2.25 per run at $0.01 a credit">225</td><td class="num">77.4</td><td class="num">109</td><td class="num">0.3%</td></tr>
+<tr class="extra off"><th scope="row" class="pick-cell">GLM 5.3 Flash<em>Max</em><span class="dim reason"> · not in Copilot</span></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>27.8</b></td><td class="num">15.1</td><td class="num">21.7</td><td class="num">46.5</td><td class="num" title="$0.59 per run at $0.01 a credit">59</td><td class="num">91.8</td><td class="num">134</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Codex</span></td><td class="num"><b>25.9</b></td><td class="num">24.1</td><td class="num">15.2</td><td class="num">38.4</td><td class="num" title="$0.19 per run at $0.01 a credit">19</td><td class="num">23.5</td><td class="num">89</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">mini-swe-agent</span></td><td class="num"><b>25.1</b></td><td class="num">23.9</td><td class="num">14.1</td><td class="num">37.1</td><td class="num" title="$0.16 per run at $0.01 a credit">16</td><td class="num">23.9</td><td class="num">72</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Grok Build</span></td><td class="num"><b>24.8</b></td><td class="num">20.8</td><td class="num">16.7</td><td class="num">36.8</td><td class="num" title="$0.28 per run at $0.01 a credit">28</td><td class="num">26.5</td><td class="num">195</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Muse Code</span></td><td class="num"><b>23.2</b></td><td class="num">17.5</td><td class="num">12.6</td><td class="num">39.5</td><td class="num" title="$0.62 per run at $0.01 a credit">62</td><td class="num">70.6</td><td class="num">259</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">OpenCode</span></td><td class="num"><b>22.9</b></td><td class="num">22.4</td><td class="num">12.6</td><td class="num">33.6</td><td class="num" title="$0.16 per run at $0.01 a credit">16</td><td class="num">20.4</td><td class="num">65</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Claude Code</span></td><td class="num"><b>22.2</b></td><td class="num">22.1</td><td class="num">10.1</td><td class="num">34.4</td><td class="num" title="$0.18 per run at $0.01 a credit">18</td><td class="num">23.0</td><td class="num">84</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">DeepSeek Harness</span></td><td class="num"><b>21.9</b></td><td class="num">22.4</td><td class="num">11.1</td><td class="num">32.3</td><td class="num" title="$0.35 per run at $0.01 a credit">35</td><td class="num">25.0</td><td class="num">104</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Mistral Vibe</span></td><td class="num"><b>21.4</b></td><td class="num">17.8</td><td class="num">15.7</td><td class="num">30.6</td><td class="num" title="$0.23 per run at $0.01 a credit">23</td><td class="num">32.6</td><td class="num">96</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Pi</span></td><td class="num"><b>21.2</b></td><td class="num">19.2</td><td class="num">8.1</td><td class="num">36.3</td><td class="num" title="$0.11 per run at $0.01 a credit">11</td><td class="num">18.9</td><td class="num">59</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">ZCode</span></td><td class="num"><b>21.1</b></td><td class="num">21.1</td><td class="num">8.1</td><td class="num">34.1</td><td class="num" title="$0.97 per run at $0.01 a credit">97</td><td class="num">75.7</td><td class="num">210</td><td class="num">—</td></tr>
+<tr class=""><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip cyan" title="Made by GitHub: this exact setup runs in Copilot">Copilot CLI</span></td><td class="num"><b>21.1</b></td><td class="num">20.8</td><td class="num">11.1</td><td class="num">31.5</td><td class="num" title="$0.16 per run at $0.01 a credit">16</td><td class="num">26.6</td><td class="num">220</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Kimi Code CLI</span></td><td class="num"><b>20.4</b></td><td class="num">22.3</td><td class="num">14.6</td><td class="num">24.2</td><td class="num" title="$0.34 per run at $0.01 a credit">34</td><td class="num">44.6</td><td class="num">184</td><td class="num">—</td></tr>
+<tr class="extra"><th scope="row" class="pick-cell">GPT-6 Luna<em>Max</em></th><td><span class="tier-chip dim" title="Context: Copilot does not run this harness">Qwen Code</span></td><td class="num"><b>17.2</b></td><td class="num">17.5</td><td class="num">11.6</td><td class="num">22.3</td><td class="num" title="$0.17 per run at $0.01 a credit">17</td><td class="num">30.7</td><td class="num">61</td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="dim" style="margin:1rem 0 0;font-size:.85rem">Not shown, because the source names no single
+      model with an effort: Mirror - Beam 1.0, Devin CLI - GPT-6 Luna (Max), Devin CLI - GLM-5.3-Flash, Claude Code - Qwen3.8 Max, Claude Code - Step 5 Preview, Devin Fusion CLI - Claude Opus 5.5 Max + GPT-6 Luna High. Archived all the same.</p>
+  </section>
+</div>
+<script>
+  // Mockup only: the real page re-uses its global "Show models we cannot run" toggle.
+  document.getElementById("toggle-every").addEventListener("click", (event) => {
+    const on = event.currentTarget.getAttribute("aria-pressed") !== "true";
+    event.currentTarget.setAttribute("aria-pressed", String(on));
+    document.getElementById("agents").classList.toggle("every", on);
+  });
+</script>
+</body>
+</html>
