@@ -1,6 +1,8 @@
-# The three sources
+# The sources
 
-What each one is, how it is read, and what it must never be used for.
+What each one is, how it is read, and what it must never be used for. Two sources are live:
+Artificial Analysis and GitHub Copilot. AI Stupid Level is retired since 2026-11-26; the page
+shows its last reading as an archive.
 
 ## Artificial Analysis — `https://artificialanalysis.ai/models`
 
@@ -93,7 +95,23 @@ it — GPT-6 Luna and Sol were timed but unpriced on their release day, 2026-09-
 Intelligence Index is versioned, and a new version is a re-baseline:
 `db.benchmark_versions()` keeps the timeline and the page says so for six weeks after a change.
 
-## AI Stupid Level — `https://aistupidlevel.info/`
+## Retired: AI Stupid Level — `https://aistupidlevel.info/`
+
+**Not polled since 2026-11-26.** On that day `GET /api/v1/models` started to answer 402
+`plan_required`: the free key tier is retired, and the Data API needs a paid plan. The site's
+terms forbid scraping, and showing its data on a public page needs its permission, so Kvasir
+stopped reading it (owner's decision, 2026-12-01). `/api/dashboard/history/{id}` still answers
+200, but with `"data": []` — a success that returns nothing, so do not mistake it for a live
+source. The last good reading is 2026-11-26T17:11:28Z.
+
+What stays: the snapshots and both drift series are in the archive and readable through
+`/api/history?source=stupidlevel` and `/api/drift/{model_key}`. The Drift tab shows the last
+reading with its date, and its seven-day window ends at the last run-history point, not today.
+The source chip says *archived*, not *failing*. The drift veto is off (`recommend.DRIFT_LIVE`),
+so no drift score moves a pick. The collector module stays for its parser test. A replacement
+is a separate decision.
+
+What follows describes the source as it was read until then.
 
 Continuously re-benchmarks models and publishes a 0-100 score with a trend, a confidence interval
 and a staleness flag. This is the drift signal: the answer to "Sonnet felt fine last week and feels

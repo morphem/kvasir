@@ -241,7 +241,8 @@ def _pair(drift_a, drift_b):
     return rows, ai, sold("favourite", "rival")
 
 
-def test_drift_veto_prefers_a_stable_model():
+def test_drift_veto_prefers_a_stable_model(monkeypatch):
+    monkeypatch.setattr(recommend, "DRIFT_LIVE", True)  # the veto, as it works with a live source
     fresh = datetime.now(timezone.utc).isoformat()
     rows, ai, cp = _pair(
         {"model_key": "favourite", "score": 70, "trend": "down", "status": "good",
@@ -256,8 +257,9 @@ def test_drift_veto_prefers_a_stable_model():
     assert view["drift_trusted"] is True
 
 
-def test_an_unmeasured_model_never_wins_a_drift_veto():
+def test_an_unmeasured_model_never_wins_a_drift_veto(monkeypatch):
     """Absence of a drift record is not evidence of stability — it beat every measured model."""
+    monkeypatch.setattr(recommend, "DRIFT_LIVE", True)
     fresh = datetime.now(timezone.utc).isoformat()
     rows, ai, cp = _pair(
         {"model_key": "favourite", "score": 70, "trend": "down", "status": "good",
@@ -270,8 +272,26 @@ def test_an_unmeasured_model_never_wins_a_drift_veto():
     assert architect["drift_replaced"] is None
 
 
-def test_a_frozen_drift_signal_stops_vetoing():
+def test_a_retired_drift_source_never_vetoes():
+    """AI Stupid Level is retired: even a reading stamped now must not move a pick."""
+    assert recommend.DRIFT_LIVE is False
+    fresh = datetime.now(timezone.utc).isoformat()
+    rows, ai, cp = _pair(
+        {"model_key": "favourite", "score": 70, "trend": "down", "status": "good",
+         "is_stale": False, "last_updated": fresh},
+        {"model_key": "rival", "score": 72, "trend": "stable", "status": "good",
+         "is_stale": False, "last_updated": fresh},
+    )
+    view = recommend.build(rows, ai, cp, Settings(), [])
+    assert view["drift_trusted"] is False
+    architect = view["plans"]["heavy"]["balanced"]["roles"]["architect"]
+    assert architect["pick"]["key"] == "favourite"
+    assert architect["drift_replaced"] is None
+
+
+def test_a_frozen_drift_signal_stops_vetoing(monkeypatch):
     """A reading from four days ago kept vetoing the same model every hour."""
+    monkeypatch.setattr(recommend, "DRIFT_LIVE", True)  # frozen, not retired
     old = "2020-01-01T00:00:00+00:00"
     rows, ai, cp = _pair(
         {"model_key": "favourite", "score": 70, "trend": "down", "status": "good",

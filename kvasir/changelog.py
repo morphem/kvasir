@@ -17,6 +17,20 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.17",
+        "date": "2026-12-01",
+        "title": "AI Stupid Level is archived",
+        "items": [
+            {
+                "text": "AI Stupid Level made its data API paid-only on 26 November, so the page "
+                "stopped reading it. The Drift tab keeps its last reading, with the date it was taken, "
+                "and its source chip now says archived. Drift no longer changes any pick: the roles are "
+                "chosen on score, cost and time.",
+                "where": {"panel": "drift"},
+            },
+        ],
+    },
+    {
         "version": "2.16",
         "date": "2026-12-01",
         "title": "Terminal-Bench 4.1",

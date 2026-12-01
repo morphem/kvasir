@@ -61,6 +61,21 @@ def test_drift_points_are_idempotent_and_summarised():
     assert summary["min"] == 67 and summary["max"] == 80
 
 
+def test_an_archived_drift_window_ends_at_its_last_point():
+    """A retired source's seven days stay where its data is, not seven days back from today."""
+    path = fresh_db()
+    points = [
+        {"captured_at": "2020-01-01T10:00:00Z", "score": 80},
+        {"captured_at": "2020-01-05T10:00:00Z", "score": 70},
+    ]
+    db.store_drift_points(path, "opus-4.6", "aisl-run", points)
+    last = db.drift_last(path, "aisl-run")
+    assert last == "2020-01-05T10:00:00Z"
+    assert db.drift_series(path, "opus-4.6", "aisl-run", days=7) == []
+    assert len(db.drift_series(path, "opus-4.6", "aisl-run", days=7, until=last)) == 2
+    assert db.drift_summary(path, days=7, until=last)["opus-4.6"]["delta"] == -10
+
+
 def test_a_failed_run_is_recorded_and_visible():
     path = fresh_db()
     db.log_run(path, "artificialanalysis", db.now_iso(), False, False, 0, "HTTPError: 503", None)

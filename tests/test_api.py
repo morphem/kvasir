@@ -35,7 +35,7 @@ def test_health_reports_every_source():
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
-    assert set(body["sources"]) == {"artificialanalysis", "stupidlevel", "copilot"}
+    assert set(body["sources"]) == {"artificialanalysis", "copilot"}  # AI Stupid Level is retired
 
 
 def test_view_is_one_consistent_payload():
@@ -48,8 +48,25 @@ def test_view_is_one_consistent_payload():
     assert body["archive"]["snapshots"] >= 3
     for source in body["sources"].values():
         assert source["url"].startswith("https://")
-        assert source["interval_minutes"] > 0
         assert source["failing"] is False  # the page reads health from the payload, not a guess
+        if not source.get("retired"):
+            assert source["interval_minutes"] > 0
+
+
+def test_a_retired_source_reads_as_archived_not_failing():
+    """AI Stupid Level went paid-only on 2026-11-26: the page keeps its last reading, says when
+    and why it stopped, and never shows it as a failing or due source."""
+    body = client().get("/api/view").json()
+    aisl = body["sources"]["stupidlevel"]
+    assert aisl["retired"] is True
+    assert aisl["retired_on"] == "2026-11-26"
+    assert "paid-only" in aisl["retired_reason"]
+    assert aisl["captured_at"]
+    assert aisl["failing"] is False
+    assert "next_run" not in aisl and "last_error" not in aisl
+    assert body["drift"]  # the archive stays readable
+    assert body["drift_trusted"] is False and body["drift_live"] is False
+    assert body["drift_history"]["retired"] is True
 
 
 def test_unavailable_models_can_be_shown_on_demand():
@@ -79,6 +96,8 @@ def test_view_says_when_each_source_is_due_again():
     """The page counts down instead of offering a button that hits three foreign sites."""
     body = client().get("/api/view").json()
     for source in body["sources"].values():
+        if source.get("retired"):
+            continue  # not polled, so never due
         assert source["next_run"] > source["last_run"]
 
 
@@ -202,7 +221,38 @@ def test_two_ticks_at_once_poll_each_source_once(monkeypatch):
         await asyncio.gather(scheduler.tick(), scheduler.tick())
 
     asyncio.run(both())
-    assert sorted(polled) == sorted([*MODULES, "backfill"])
+    assert sorted(polled) == sorted(MODULES)
+
+
+def test_a_retired_source_is_never_polled(monkeypatch):
+    """An empty archive makes every source due; a retired one, and its backfill, stay silent."""
+    import asyncio
+    import tempfile
+
+    from kvasir import scheduler
+    from kvasir.collect import BACKFILL_SOURCE
+    from kvasir.collectors import MODULES, RETIRED_SOURCES
+    from kvasir.config import Settings
+
+    assert "stupidlevel" in RETIRED_SOURCES and BACKFILL_SOURCE in RETIRED_SOURCES
+    assert not set(RETIRED_SOURCES) & set(MODULES)
+
+    local = Settings(data_dir=tempfile.mkdtemp(prefix="kvasir-retired-"))
+    db.init(local.db_path)
+    monkeypatch.setattr(scheduler, "settings", local)
+    polled = []
+
+    async def fake_collect(source, http):
+        polled.append(source)
+
+    async def fake_backfill(http):
+        polled.append(BACKFILL_SOURCE)
+
+    monkeypatch.setattr(scheduler, "collect_source", fake_collect)
+    monkeypatch.setattr(scheduler, "backfill_drift", fake_backfill)
+    monkeypatch.setattr(scheduler, "capture_recommendation", lambda: False)
+    asyncio.run(scheduler.tick())
+    assert polled and not set(polled) & set(RETIRED_SOURCES)
 
 
 def test_the_changelog_names_the_version_and_only_real_places():

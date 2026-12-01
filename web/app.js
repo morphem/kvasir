@@ -298,6 +298,16 @@ function until(iso) {
   return rest ? `next in ${hours} h ${rest} min` : `next in ${hours} h`;
 }
 
+/* AI Stupid Level is retired (its data API became paid-only on 2026-11-26). Its last reading
+   stays on the page, always with its date, and never reads as current. */
+function driftArchive() {
+  const source = state.view && state.view.sources && state.view.sources.stupidlevel;
+  return source && source.retired ? source : null;
+}
+
+const dayMonth = (iso) =>
+  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "?";
+
 function tag(html) {
   const wrapper = document.createElement("template");
   wrapper.innerHTML = html.trim();
@@ -315,6 +325,17 @@ function renderFreshness(sources) {
   const box = $("#freshness");
   box.innerHTML = "";
   Object.entries(sources).forEach(([id, source]) => {
+    if (source.retired) {
+      // Not polled, so it is neither due nor failing: an archive, and the chip says so in words.
+      box.append(
+        tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
+               title="${escapeHtml(source.label)} — retired: stopped on ${escapeHtml(source.retired_on)}, when ${escapeHtml(source.retired_reason)}. Last reading ${escapeHtml((source.captured_at || "").slice(0, 16).replace("T", " "))} UTC.">
+               <i class="dot retired"></i>${escapeHtml(source.label)}
+               <b class="dim" style="font-weight:400">archived · last read ${escapeHtml(dayMonth(source.captured_at))}</b>
+             </a>`)
+      );
+      return;
+    }
     const failing = Boolean(source.last_error);
     const overdue =
       source.last_run &&
@@ -411,6 +432,11 @@ function renderPatienceTabs(view) {
 function driftBadge(drift) {
   if (!drift || drift.score === null) return '<span class="badge">not on AI Stupid Level</span>';
   const arrow = drift.trend === "up" ? "↑" : drift.trend === "down" ? "↓" : "→";
+  const archive = driftArchive();
+  if (archive) {
+    // An old reading in a colour would read as a current warning.
+    return `<span class="badge">drift ${Math.round(drift.score)} ${arrow} · archived ${escapeHtml(dayMonth(archive.captured_at))}</span>`;
+  }
   const cls = drift.trend === "down" || drift.status === "critical" ? "bad" : drift.status === "warning" ? "warn" : "ok";
   return `<span class="badge ${cls}">drift ${Math.round(drift.score)} ${arrow}</span>`;
 }
@@ -755,6 +781,10 @@ function propertyRows(pick, view) {
       drift && drift.score !== null
         ? `${Math.round(drift.score)} · ${
             drift.trend === "up" ? "rising" : drift.trend === "down" ? "falling" : "steady"
+          }${
+            driftArchive()
+              ? ` <span class="dim">archived ${escapeHtml(dayMonth(driftArchive().captured_at))}</span>`
+              : ""
           }`
         : '<span class="dim">not tracked</span>',
       "",
@@ -1608,7 +1638,19 @@ function renderDrift(drift, history, source) {
   // since September they fail apart: scores went key-only, the run history stayed open. If
   // half the section is frozen, the section has to say which half.
   const stale = $("#drift-stale");
-  if (stale) {
+  const archive = source && source.retired ? source : null;
+  if (stale) stale.classList.toggle("archived", Boolean(archive));
+  if (stale && archive) {
+    const taken = (archive.captured_at || "").slice(0, 16).replace("T", " ");
+    const last = history && history.last_point ? dayMonth(history.last_point) : null;
+    stale.hidden = false;
+    stale.textContent =
+      `AI Stupid Level is retired. Its data API became paid-only on ${archive.retired_on}, so Kvasir ` +
+      `stopped reading it. The scores below are its last reading, taken ${taken} UTC` +
+      (last ? `; the sparklines, Δ7d and min–max cover the seven days up to ${last}` : "") +
+      ". The drift veto is off: no drift score moves a pick, and the verdict above is decided on " +
+      "score, cost and time alone.";
+  } else if (stale) {
     // Two separate conditions: the source failing its last poll, and the data being old
     // enough to stop deciding anything. Either is worth a banner; neither is worth one
     // once the source has recovered and the numbers are current again.
@@ -1634,7 +1676,9 @@ function renderDrift(drift, history, source) {
     }
   }
   const note = $("#drift-refreshed");
-  if (note) {
+  if (note && archive) {
+    note.textContent = "";
+  } else if (note) {
     const every =
       history && history.interval_minutes
         ? `every ${Math.round(history.interval_minutes / 60)} h`
@@ -1824,7 +1868,8 @@ function renderModels(view) {
     note.textContent =
       `${rows.length} variants${state.waitFilter === null ? "" : ` finish a task within ${state.waitFilter} min`}; ` +
       `${timed} of them with a measured time per task. Every number comes from Artificial Analysis, run ` +
-      `on their own hardware, except drift (AI Stupid Level, at each provider's default effort) and the ` +
+      `on their own hardware, except drift (AI Stupid Level, at each provider's default effort` +
+      `${driftArchive() ? `; archived, last read ${dayMonth(driftArchive().captured_at)}` : ""}) and the ` +
       `Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
       `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
       `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
@@ -1850,8 +1895,15 @@ function renderMethod(view) {
     <div>Quality, cost and time come from Artificial Analysis — Intelligence Index
       v${escapeHtml(view.benchmark_version || "?")}, the cost of one index task, and the time one task
       takes — always for the effort level named on the card, and all from the same runs.
-      Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
-      model on the way down loses to a comparable model that is holding steady.</div>
+      ${
+        driftArchive()
+          ? `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a
+      comparable model that held steady. AI Stupid Level stopped on
+      ${escapeHtml(driftArchive().retired_on)}, when ${escapeHtml(driftArchive().retired_reason)}; the
+      Drift tab keeps its last reading with its date, and the veto is off.`
+          : `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
+      model on the way down loses to a comparable model that is holding steady.`
+      }</div>
     <div>Three roles. The architect and the worker are sized on a small base day inside the tier,
       split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
       the architect takes the best model its share affords, the worker climbs the value ladder while

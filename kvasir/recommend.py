@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 from . import budget, db
 from .catalog import TASKS, TIER_BY_ID, TIERS
+from .collectors import RETIRED_SOURCES
 from .naming import EFFORT_LABELS, vendor_of
 from .naming import label as model_label
 
@@ -182,6 +183,9 @@ def merge(
 # A drift reading older than this is history, not a signal: it would keep vetoing the same
 # model for as long as the source stays down. Two days covers a weekend outage.
 DRIFT_TRUST_HOURS = 48
+# AI Stupid Level is retired (2026-11-26, paid-only API): its archived scores are shown but
+# never trusted, however their age is computed, so no stale drift score can move a pick.
+DRIFT_LIVE = "stupidlevel" not in RETIRED_SOURCES
 
 
 def drift_freshness(ai_rows: list[dict]) -> tuple[str | None, float | None]:
@@ -361,7 +365,7 @@ def capture(db_path: str, cfg) -> bool:
     aa_rows, _ = db.latest(db_path, "artificialanalysis")
     ai_rows, _ = db.latest(db_path, "stupidlevel")
     cp_rows, cp_meta = db.latest(db_path, "copilot")
-    if not (aa_rows and ai_rows and cp_rows):
+    if not (aa_rows and cp_rows):
         return False  # an incomplete board has no verdict worth writing down
     view = build(aa_rows, ai_rows, cp_rows, cfg, cfg.disabled_models, cp_meta.get("credit_usd"))
     _, changed = db.archive_recommendation(db_path, _decision(view))
@@ -411,7 +415,9 @@ def build(
         if c["key"] not in market or c["score"] > market[c["key"]]["score"]:
             market[c["key"]] = c
     drift_newest, drift_age_hours = drift_freshness(ai_rows)
-    drift_trusted = drift_age_hours is not None and drift_age_hours <= DRIFT_TRUST_HOURS
+    drift_trusted = (
+        DRIFT_LIVE and drift_age_hours is not None and drift_age_hours <= DRIFT_TRUST_HOURS
+    )
 
     rate = credit_usd or budget.CREDIT_USD_FALLBACK
     plans = budget.plans(cfg.tiers, priced, rate, drift_trusted=drift_trusted)
@@ -455,6 +461,7 @@ def build(
         ],
         "availability_known": availability_known,
         "drift_trusted": drift_trusted,
+        "drift_live": DRIFT_LIVE,
         "drift_age_hours": drift_age_hours,
         "drift_newest": drift_newest,
         "all_candidates_count": len(candidates),

@@ -4,15 +4,15 @@
 
 Built for internal use inside one organisation, where the model list is whatever its GitHub Copilot
 subscription enables and the budget is an AI-credit tier. Hosted on a personal domain so it is one
-link away; it carries no company data — every number comes from three public sources.
+link away; it carries no company data — every number comes from public sources.
 
-One page that merges three sources into one answer, and keeps the history behind it:
+One page that merges two live sources into one answer, and keeps the history behind it:
 
 | Source | What it contributes |
 |---|---|
 | [Artificial Analysis](https://artificialanalysis.ai/models) | Intelligence Index, cost per task and time per task — **always per effort level**, all from the same runs |
-| [AI Stupid Level](https://aistupidlevel.info/) | Drift: whether a model is quietly getting worse under the same name |
 | [GitHub Copilot docs](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing) | What our Copilot enables, and what a million tokens costs |
+| [AI Stupid Level](https://aistupidlevel.info/) — *archived* | Drift: whether a model is quietly getting worse under the same name. Retired on 2026-11-26, when its data API became paid-only; the page shows its last reading with its date, and drift no longer changes a pick |
 
 Three roles come out of it — **architect** (plans and decomposes), **worker** (does the typical
 job, and at a lower effort the mechanical one) and **subagent** (what the architect delegates to,
@@ -64,11 +64,9 @@ add the container from the template — updates then arrive the normal Unraid wa
 | Variable | Default | Meaning |
 |---|---|---|
 | `KVASIR_DATA_DIR` | `/data` | Where the SQLite archive lives |
-| `KVASIR_INTERVAL_STUPIDLEVEL` | `240` | Drift poll interval, minutes. The free API tier allows 10 calls a day |
 | `KVASIR_INTERVAL_AA` | `180` | Artificial Analysis poll interval, minutes |
 | `KVASIR_AA_BOARD_URL` | `…/leaderboards/models` | The Artificial Analysis leaderboard: every variant in one table. Each variant's own page (`/models/<slug>`) is read once for its identity and time per task |
 | `KVASIR_INTERVAL_COPILOT` | `720` | Copilot pricing poll interval, minutes |
-| `KVASIR_STUPIDLEVEL_API_KEY` | *(empty)* | Free key from aistupidlevel.info. Falls back to `secrets.env` or `stupidlevel_api_key.key` inside the data volume, which is what survives a container rebuild. Without a key the drift scores freeze at the last good reading |
 | `KVASIR_DISABLED_MODELS` | `grok-4.5,grok-4.6,fable,kimi-k2.7,gpt-6-astra,gpt-6.2-astra` | Model *families* Copilot sells but we cannot use. Models absent from Copilot are excluded automatically |
 | `KVASIR_AUTOSTART` | `1` | `0` serves the archive and never touches the network |
 | `KVASIR_TIERS` | `Basic:13000,Heavy:100000,Power:200000` | AI-credit tiers to report on, `Name:credits` |
@@ -81,8 +79,8 @@ add the container from the template — updates then arrive the normal Unraid wa
 |---|---|
 | `GET /api/view` | Everything the page renders, in one consistent reading (`?all=1` unhides models) |
 | `GET /api/health` | Per-source freshness and failure counts |
-| `GET /api/history?source=&model=&effort=&days=` | Archived readings for one model (retired sources `cursorbench` and `speed` stay readable) |
-| `GET /api/drift/{model_key}?days=` | Drift series (`aisl-run` by default) |
+| `GET /api/history?source=&model=&effort=&days=` | Archived readings for one model (retired sources `cursorbench`, `speed` and `stupidlevel` stay readable) |
+| `GET /api/drift/{model_key}?days=` | Archived drift series (`aisl-run` by default), in the window that ends at its last point |
 | `GET /api/changelog` | Every release, newest first — what the "What's new" window shows |
 | `POST /api/refresh` | Force a collection round now |
 

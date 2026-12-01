@@ -25,7 +25,7 @@ from .collect import (
     capture_recommendation,
     collect_all,
 )
-from .collectors import MODULES, RETIRED_SOURCES, SOURCE_LABELS
+from .collectors import ARCHIVED_ON_PAGE, MODULES, RETIRED_SOURCES, SOURCE_LABELS
 from .config import settings
 from .naming import display_name
 
@@ -53,10 +53,6 @@ WEB_DIR = os.environ.get("KVASIR_WEB_DIR") or os.path.join(
 async def lifespan(app: FastAPI):
     db.init(settings.db_path)
     log.info("kvasir %s — data dir %s", __version__, settings.data_dir)
-    log.info(
-        "AI Stupid Level key: %s",
-        "present" if settings.stupidlevel_api_key else "absent — drift scores will freeze",
-    )
 
     # The verdict log must not wait for a poll: after a restart the page already has an
     # answer, so it goes to the archive now. Dedup makes a no-op free. Collection itself is the
@@ -111,17 +107,43 @@ def _sources_block() -> dict:
             "last_error": entry.get("last_error"),
             "meta": {k: v for k, v in meta.items() if k not in {"payload_hash", "snapshot_id"}},
         }
+    # A retired source the page still quotes keeps its chip, as archived rather than failing:
+    # it is not polled, so it has no next run and no error to show, only its last reading.
+    for source, retired in ARCHIVED_ON_PAGE.items():
+        _, meta = db.latest(settings.db_path, source)
+        if not meta:
+            continue
+        entry = status.get(source, {})
+        out[source] = {
+            "label": SOURCE_LABELS.get(source, RETIRED_SOURCES.get(source, source)),
+            "url": retired["url"],
+            "retired": True,
+            "retired_on": retired["retired_on"],
+            "retired_reason": retired["reason"],
+            "captured_at": meta.get("captured_at"),
+            "last_change": entry.get("last_change"),
+            "snapshots": entry.get("snapshots", 0),
+            "failing": False,
+        }
     return out
+
+
+def _drift_until() -> str | None:
+    """Where the drift window ends: now while the source is polled, its last point once retired."""
+    if "stupidlevel" in RETIRED_SOURCES:
+        return db.drift_last(settings.db_path, DRIFT_SERIES)
+    return None
 
 
 def _drift_block(ai_rows: list[dict]) -> list[dict]:
     """AI Stupid Level, enriched with what our own archive has seen move."""
-    summary = db.drift_summary(settings.db_path, days=7)
+    until = _drift_until()
+    summary = db.drift_summary(settings.db_path, days=7, until=until)
     out = []
     for row in sorted(ai_rows, key=lambda r: -(r.get("score") or 0)):
         key = row["model_key"]
         moved = summary.get(key, {})
-        series = db.drift_series(settings.db_path, key, DRIFT_SERIES, days=7)
+        series = db.drift_series(settings.db_path, key, DRIFT_SERIES, days=7, until=until)
         out.append(
             {
                 "key": key,
@@ -182,8 +204,11 @@ def view(all: bool = Query(False, description="include models hidden by configur
             "drift_history": {
                 **(db.source_status(settings.db_path).get(BACKFILL_SOURCE) or {}),
                 "interval_minutes": scheduler.interval_minutes(BACKFILL_SOURCE),
+                "retired": BACKFILL_SOURCE in RETIRED_SOURCES,
+                "last_point": db.drift_last(settings.db_path, DRIFT_SERIES),
             },
-            "ready": bool(aa_rows and ai_rows and cp_rows),
+            # Only the polled sources decide readiness: a retired one never arrives again.
+            "ready": bool(aa_rows and cp_rows),
         }
     )
     return payload
@@ -202,7 +227,7 @@ def drift(model_key: str, days: int = Query(14, ge=1, le=365), series: str = DRI
     return {
         "model_key": model_key,
         "series": series,
-        "points": db.drift_series(settings.db_path, model_key, series, days),
+        "points": db.drift_series(settings.db_path, model_key, series, days, until=_drift_until()),
     }
 
 

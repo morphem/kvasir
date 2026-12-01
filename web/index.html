@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kvasir — which agent to start</title>
-<meta name="description" content="Which AI agent to start for a task, against your GitHub Copilot AI-credit tier: quality, cost and waiting time per effort (Artificial Analysis), quality drift (AI Stupid Level) and Copilot pricing in one place.">
+<meta name="description" content="Which AI agent to start for a task, against your GitHub Copilot AI-credit tier: quality, cost and waiting time per effort (Artificial Analysis), quality drift (AI Stupid Level, archived) and Copilot pricing in one place.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0e14">
 <!-- Applied before the first paint, so a stored theme never flashes the other one. Same key and
@@ -139,11 +139,11 @@
   </section>
 
   <section data-panel="drift" hidden="until-found">
-    <div class="eyebrow">AI Stupid Level</div>
+    <div class="eyebrow">AI Stupid Level · archived</div>
     <h2>Model drift over time</h2>
     <p class="dim" style="margin:.5rem 0 0;max-width:70ch">
       The same model under the same name can simply get worse. The sparkline shows individual
-      benchmark runs from the last 7 days — thin line raw, thick line smoothed. Single runs swing
+      benchmark runs from the last 7 days of readings — thin line raw, thick line smoothed. Single runs swing
       hard, so Δ7d compares the average of the first fifth of the window with the average of the
       last fifth. Effort is not published here — these runs use each provider's default setting.
       <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span>
@@ -189,7 +189,7 @@
           <th data-nosort></th>
           <th class="num" title="Seconds to the first answer token, thinking time included">First answer</th>
           <th class="num" title="Output tokens per second">Types</th>
-          <th class="num" title="AI Stupid Level score, measured at the provider's default effort">Drift</th>
+          <th class="num" title="AI Stupid Level score, measured at the provider's default effort — archived: the last reading, from 26 November 2026">Drift</th>
           <th class="num" title="Copilot price per million input / output tokens">Copilot $ / 1M</th>
         </tr></thead>
         <tbody></tbody>

@@ -16,7 +16,9 @@ from __future__ import annotations
 
 from . import artificialanalysis, copilot, stupidlevel
 
-MODULES = {m.SOURCE: m for m in (artificialanalysis, stupidlevel, copilot)}
+# The sources that are polled. AI Stupid Level is not one of them any more (see RETIRED_SOURCES);
+# its module stays for its parser and its fixture test.
+MODULES = {m.SOURCE: m for m in (artificialanalysis, copilot)}
 
 SOURCE_LABELS = {
     "artificialanalysis": "Artificial Analysis",
@@ -27,6 +29,31 @@ SOURCE_LABELS = {
 # Sources that are no longer polled but whose readings stay in the archive. CursorBench scored
 # the board until 2026-09-22 and the old speed reader timed it; their snapshots remain readable
 # through /api/history, because a number the page once showed must stay findable.
-RETIRED_SOURCES = {"cursorbench": "CursorBench", "speed": "Artificial Analysis (JSON-LD speed)"}
+# AI Stupid Level stopped on 2026-11-26: its data API became paid-only (402 plan_required), and
+# its terms forbid scraping. Its run-history backfill stopped with it.
+RETIRED_SOURCES = {
+    "cursorbench": "CursorBench",
+    "speed": "Artificial Analysis (JSON-LD speed)",
+    "stupidlevel": "AI Stupid Level",
+    "stupidlevel-history": "AI Stupid Level (run history)",
+}
 
-__all__ = ["MODULES", "RETIRED_SOURCES", "SOURCE_LABELS", "artificialanalysis", "copilot", "stupidlevel"]
+# Retired sources whose last reading the page still shows (the drift tab): when and why they
+# stopped. The page says this next to every number it shows from them.
+ARCHIVED_ON_PAGE = {
+    "stupidlevel": {
+        "retired_on": "2026-11-26",
+        "reason": "its data API became paid-only",
+        "url": stupidlevel.SITE_URL,
+    },
+}
+
+__all__ = [
+    "ARCHIVED_ON_PAGE",
+    "MODULES",
+    "RETIRED_SOURCES",
+    "SOURCE_LABELS",
+    "artificialanalysis",
+    "copilot",
+    "stupidlevel",
+]

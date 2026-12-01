@@ -1,12 +1,14 @@
 # CLAUDE.md — working agreement for Kvasir
 
 **Kvasir** is one page that answers a single question: *which agent do I start for this task,
-today.* It merges three sources — **Artificial Analysis** (Intelligence Index, cost per task and
-time per task, always per effort level, all from the same runs), **AI Stupid Level**
-(drift: is this model quietly getting worse) and **GitHub Copilot's models-and-pricing docs** (what
-we can actually pick at work, and what it bills) — into three roles: architect, worker, subagent,
-filled per AI-credit tier and per patience setting. CursorBench scored the board until
-2026-09-22; its archive stays readable. Python + FastAPI + SQLite in a single container on Unraid,
+today.* It merges two live sources — **Artificial Analysis** (Intelligence Index, cost per task
+and time per task, always per effort level, all from the same runs) and **GitHub Copilot's
+models-and-pricing docs** (what we can actually pick at work, and what it bills) — into three
+roles: architect, worker, subagent, filled per AI-credit tier and per patience setting.
+CursorBench scored the board until 2026-09-22; its archive stays readable. **AI Stupid Level**
+(drift: is this model quietly getting worse) was polled until 2026-11-26, when its data API became
+paid-only; it is in `RETIRED_SOURCES`, the Drift tab shows its last reading with its date, and the
+drift veto is off (`recommend.DRIFT_LIVE`). A replacement is a separate owner decision. Python + FastAPI + SQLite in a single container on Unraid,
 served at `kvasir.blinkneuron.eu`. State is a SQLite archive under `/data`; there is no other
 persistence and no external database. **Everything shipped is English — code, comments, docs,
 commits and the page itself.** This is a deliberate, owner-approved exception to the ecosystem
@@ -18,7 +20,7 @@ translation layer to maintain. Conversation with the owner stays Polish.
 limited to what that organisation can actually start — sold by Copilot, and not in a disabled
 family (`KVASIR_DISABLED_MODELS`) — and the budget layer works in its AI-credit tiers — Basic 13K,
 Heavy 100K, Power 200K. Employer, client and project names stay off the page and out of this repo:
-it is publicly reachable, so everything here has to be something three public sources already say.
+it is publicly reachable, so everything here has to be something public sources already say.
 Company data, code and account details never appear, and must not start to.
 
 Infra conventions (Unraid, appdata layout, SWAG, deploy doctrine) are owned by
@@ -64,7 +66,7 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
 - **A release is timed before it is priced.** GPT-6 Luna and Sol arrived scored and timed but with
   no cost per task. `cost_uusd` stays `None`, the candidate is `priced: false`, and it is shown but
   never planned. Never estimate the price from token counts — the cache-hit share alone moves it 3×.
-- **AI Stupid Level publishes no effort per score.** Those runs use each provider's default, so the
+- **AI Stupid Level published no effort per score** (archived since 2026-11-26). Those runs use each provider's default, so the
   UI says so rather than implying the numbers are comparable to Artificial Analysis's per-effort
   rows. Its
   dashboard score and its per-run history are *different measurements* — they are stored in
@@ -202,7 +204,8 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
    SVG.
 3. **Surgical changes** — touch only what the task needs; match existing style.
 4. **Goal-driven execution** — "the container is up" is not done. Done is: the public URL answers,
-   the three freshness chips are green, and the verdict names a model *with its effort*.
+   the two live freshness chips are green, the AI Stupid Level chip reads *archived*, and the
+   verdict names a model *with its effort*.
 
 ## Repo commands
 

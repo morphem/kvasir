@@ -267,8 +267,30 @@ def store_drift_points(db_path: str, model_key: str, series: str, points: list[d
         return conn.total_changes - before
 
 
-def drift_series(db_path: str, model_key: str, series: str = "aisl-run", days: int = 14) -> list[dict]:
-    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+def _window_start(days: int, until: str | None) -> str:
+    """The start of a window of `days` that ends now, or at `until` (an archived source's last
+    reading: its window stays where its data is instead of sliding past it into nothing)."""
+    end = datetime.now(timezone.utc)
+    if until:
+        end = datetime.fromisoformat(until.replace("Z", "+00:00"))
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+    return (end - timedelta(days=days)).isoformat(timespec="seconds")
+
+
+def drift_last(db_path: str, series: str = "aisl-run") -> str | None:
+    """The newest point of a drift series, or None when the series is empty."""
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT MAX(captured_at) AS last FROM drift_history WHERE series=?", (series,)
+        ).fetchone()
+    return row["last"] if row else None
+
+
+def drift_series(
+    db_path: str, model_key: str, series: str = "aisl-run", days: int = 14, until: str | None = None
+) -> list[dict]:
+    since = _window_start(days, until)
     with connect(db_path) as conn:
         rows = conn.execute(
             """SELECT captured_at, score FROM drift_history
@@ -278,7 +300,7 @@ def drift_series(db_path: str, model_key: str, series: str = "aisl-run", days: i
     return [dict(row) for row in rows]
 
 
-def drift_summary(db_path: str, days: int = 7) -> dict[str, dict]:
+def drift_summary(db_path: str, days: int = 7, until: str | None = None) -> dict[str, dict]:
     """How far a model moved across the window — the "80 yesterday, 67 today" number.
 
     Individual benchmark runs swing wildly (a model sitting at 73 produces single runs from
@@ -287,7 +309,7 @@ def drift_summary(db_path: str, days: int = 7) -> dict[str, dict]:
     last fifth, which is small enough to stay responsive and wide enough to stop one bad
     run from inventing a trend.
     """
-    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+    since = _window_start(days, until)
     series: dict[str, list[float]] = {}
     stamps: dict[str, tuple[str, str]] = {}
     with connect(db_path) as conn:

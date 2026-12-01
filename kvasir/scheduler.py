@@ -21,7 +21,7 @@ from .collect import (
     client,
     collect_source,
 )
-from .collectors import MODULES
+from .collectors import MODULES, RETIRED_SOURCES
 from .config import settings
 
 log = logging.getLogger("kvasir.scheduler")
@@ -63,8 +63,9 @@ async def tick() -> None:
         status = db.source_status(settings.db_path)
         pending = [source for source in MODULES if due(source, status)]
         # The run history is due on its own clock, tracked in the same run log, so a
-        # restart neither loses nor repeats it.
-        backfill_due = due(BACKFILL_SOURCE, status)
+        # restart neither loses nor repeats it. A retired source is not polled at all: only
+        # MODULES are, and the backfill is gated here because it is not a module.
+        backfill_due = BACKFILL_SOURCE not in RETIRED_SOURCES and due(BACKFILL_SOURCE, status)
         if not (pending or backfill_due):
             return
         async with client() as http:

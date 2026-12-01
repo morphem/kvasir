@@ -140,8 +140,9 @@ def test_assumptions_are_published_with_the_answer():
     assert assumptions["overhead"] >= 1.0
 
 
-def test_the_drift_veto_applies_inside_a_tier_plan_too():
+def test_the_drift_veto_applies_inside_a_tier_plan_too(monkeypatch):
     """Affordability decides what is possible; drift still decides what is sane."""
+    monkeypatch.setattr(recommend, "DRIFT_LIVE", True)  # the veto, as it works with a live source
     rows = [
         aa_row("falling", "high", 60.0, 1_000_000),
         aa_row("steady", "high", 59.0, 1_000_000),
