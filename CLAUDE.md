@@ -150,7 +150,7 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
   One model at several efforts is allowed — effort is the dial between the roles.
 - **The subagent is chosen on the agentic evaluations, not the Intelligence Index.** It is what
   the architect delegates to and does not watch. `agentic_score` is the mean of AutomationBench-AA
-  (`automation_bench`, multi-step work across tools and APIs) and Terminal-Bench 4.0. Within the
+  (`automation_bench`, multi-step work across tools and APIs) and Terminal-Bench 4.1. Within the
   worker's patience it starts at the cheapest variant at `SUBAGENT_BAR` (75%) of the agentic
   leader and climbs while an agentic point costs at most `FAIR_USD_PER_PP` — the worker's
   discipline on a different axis. A share of the leader, never a fixed score; set with the role,
@@ -177,6 +177,16 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
   people who use the page, with `where` pointing at the tab (and map chart) it lives on. Internals
   stay in the commit log. A first visit records the version silently; a visitor from before the
   changelog existed sees the last two weeks.
+- **The Coding Agent Index is context, not a score (phase 1, owner 2026-12-01).** A row is
+  harness + model + effort; identity is `model_key(release.shortName)` + `effort.slug`, never the
+  display name, and a row without one model at one effort is archived but never shown with
+  numbers. A page without its index version is refused. Every role card says its pick's run, or
+  "Not run as a coding agent at <effort>" with the nearest measured effort of the same model and
+  its harness — never an estimate. No pick or plan reads it; the phase 2 options are open in
+  `docs/proposals/coding-agent-index.md`. Wall minutes per run are not the patience clock.
+- **LiveNerf is a note, not a veto.** One line on the Drift tab: Opus 5.5 through Claude Code on a
+  Claude Max subscription, knowledge and reasoning questions, not coding, not Copilot — and the
+  line says so. It replaces nothing of AI Stupid Level's role.
 - **Excluded models are excluded, never dropped.** Collection and archiving always cover everything
   the sources publish; `/api/view?all=1` opens the board so the cost of the restriction is visible.
 
@@ -204,8 +214,9 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
    SVG.
 3. **Surgical changes** — touch only what the task needs; match existing style.
 4. **Goal-driven execution** — "the container is up" is not done. Done is: the public URL answers,
-   the two live freshness chips are green, the AI Stupid Level chip reads *archived*, and the
-   verdict names a model *with its effort*.
+   the four live freshness chips (Artificial Analysis, GitHub Copilot, AA Coding Agents,
+   LiveNerf) are green, the AI Stupid Level chip reads *archived*, the verdict names a model
+   *with its effort*, and each role card has its "As a coding agent" line.
 
 ## Repo commands
 
@@ -227,6 +238,8 @@ docker build -t kvasir . && docker run -p 8688:8688 -v $PWD/data:/data kvasir
 | `kvasir/naming.py` | Canonical model keys and the effort ladder. The join between the three sources lives here. |
 | `kvasir/db.py` | The archive: snapshots, observations, run log, drift series. Content-hash dedup. |
 | `kvasir/collect.py` · `scheduler.py` | Poll, archive, log; one loop that asks each source "are you due?" from the database, so a restart never loses the schedule. |
+| `kvasir/collectors/aa_agents.py` · `livenerf.py` | Context sources that decide no pick: the Artificial Analysis Coding Agent Index (harness + model + effort per row, identity by rule, version required) and LiveNerf's results table (one drift note for Opus 5.5 through Claude Code). |
+| `kvasir/agents.py` | The Coding agents tab (best harness per variant we can start, Copilot CLI rows, harness spread, unidentified rows) and the "As a coding agent" line on each role card — exact run or nearest measured effort, never estimated. |
 | `kvasir/recommend.py` | The board: joins the three sources, availability, the value ladder, the gaps between roles, the drift-freshness check, and the archived decision. |
 | `kvasir/budget.py` | The roles: one plan per tier × patience — shares, ladder walks, drift veto, patience, subagent, throughput, stop reasons. Every constant is echoed into the API response. |
 | `kvasir/catalog.py` | The task list and the three roles — English copy, see the language note above. |

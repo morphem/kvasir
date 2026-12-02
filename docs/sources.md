@@ -1,8 +1,10 @@
 # The sources
 
-What each one is, how it is read, and what it must never be used for. Two sources are live:
-Artificial Analysis and GitHub Copilot. AI Stupid Level is retired since 2026-11-26; the page
-shows its last reading as an archive.
+What each one is, how it is read, and what it must never be used for. Two sources decide the
+picks: Artificial Analysis and GitHub Copilot. Two more are live context and decide nothing: the
+Artificial Analysis Coding Agent Index (the Coding agents tab and one line per role card) and
+LiveNerf (one note on the Drift tab). AI Stupid Level is retired since 2026-11-26; the page shows
+its last reading as an archive.
 
 ## Artificial Analysis — `https://artificialanalysis.ai/models`
 
@@ -94,6 +96,61 @@ Polled every 3 hours, so a release that gets its price lands on the board within
 it — GPT-6 Luna and Sol were timed but unpriced on their release day, 2026-09-22. The
 Intelligence Index is versioned, and a new version is a re-baseline:
 `db.benchmark_versions()` keeps the timeline and the page says so for six weeks after a change.
+
+## Artificial Analysis Coding Agent Index — `https://artificialanalysis.ai/agents/coding-agents`
+
+A model inside a real coding agent (Codex, Claude Code, Antigravity CLI, Copilot CLI and others),
+working a whole task alone on three agentic evaluations with equal weight: FrontierCode-AA 2.0,
+Terminal-Bench 4.1 and SWE-Atlas-QnA-AA (index v2.1 on 2026-12-01). One row is **harness + model +
+effort**: index score, component scores, cost and wall time per run, steps, tokens, cache hit rate,
+and safety counts. Methodology: <https://artificialanalysis.ai/methodology/coding-agents-benchmarking>.
+Collector `kvasir/collectors/aa_agents.py`, source `aa-agents`, URL `KVASIR_AA_AGENTS_URL`, polled
+every 12 h (`KVASIR_INTERVAL_AA_AGENTS`).
+
+Read from: the RSC stream of the page, the value of `"benchmarkRows":[…]` (68 rows on 2026-12-01).
+Eight of those rows are not inline: they are RSC references such as
+`"$67:props:children:props:rows:0"` to the headline cards' element, and the parser follows them.
+The index version ("Coding Agent Index v2.1") is only in the server-rendered HTML.
+
+- **Identity is by rule**: `model_key(model.release.shortName)` plus `model.effort.slug`. A row with
+  `model: null`, a router (`isRouter`, two models) or a reasoning row with no effort is archived with
+  `identified: false` and is never shown with numbers; the tab lists it by name (6 rows on
+  2026-12-01). Never derive identity from `displayLabel`.
+- **The harness is keyed on `agentSlug`**; the display names have two spellings for one harness.
+  `agentCreator.slug == "github"` marks Copilot's own harness (Copilot CLI): only those rows are a
+  setup Copilot users can run as it is.
+- **Money**: `mean.costUsd` → `cost_uusd` (micro-dollars); `None` when missing or `isUnavailable`.
+- **Guards** (each raises, and the last good reading stays): fewer than `MIN_ROWS` (50) rows, fewer
+  than `MIN_NAMED` (40) identified rows with a cost and a wall time, a row whose three components
+  differ from the first row's, or **no index version** (owner, 2026-12-01: a reading without its
+  version cannot be compared with anything, so it is refused, not archived as "unknown").
+- `db.benchmark_versions(db, "aa-agents")` keeps the version timeline; the tab says so for six weeks
+  after a change. The archive starts at v2.1; earlier versions are on the methodology page only.
+
+How the page uses it (phase 1, owner 2026-12-01): **no pick changes.** The tab shows, by default, for
+each (model, effort) we can start its best harness, plus every Copilot CLI row of a model we can
+start; the full-board switch opens every identified row. Each role card names its pick's run, or
+says it was not run at that effort and names the nearest measured effort of the same model with
+its harness. Nothing is estimated. Wall minutes are a whole run, a longer clock than the patience
+ceiling's loop, and are never compared with it. The phase 2 options are in
+`docs/proposals/coding-agent-index.md`.
+
+## LiveNerf — `https://github.com/ninjahawk/livenerf`
+
+An independent, pre-registered drift series (MIT): a frozen panel of knowledge and reasoning
+questions (GPQA Diamond, MMLU-Pro, competition math, AIME) run once a day on **Opus 5.5 through
+headless Claude Code on a Claude Max subscription**, compared in 10-day windows with launch week.
+Collector `kvasir/collectors/livenerf.py`, source `livenerf`, reads the results table of
+`https://raw.githubusercontent.com/ninjahawk/livenerf/main/README.md` (columns #, window,
+samples, score, Δ vs baseline ± SE, output tok, control Δ, CLI, decision). Polled daily
+(`KVASIR_INTERVAL_LIVENERF`).
+
+Guard: no table with a `decision` column, or fewer than 2 parsed windows, raises. The table
+publishes no effort, so rows are stored at `default` and the page says so.
+
+How the page uses it: one attributed line on the Drift tab — the number of windows with no change,
+and the latest window's Δ ± SE in points with its dates. It is **not** a veto and not a score: it
+measures one model, not coding, and not through Copilot, and the line says all three.
 
 ## Retired: AI Stupid Level — `https://aistupidlevel.info/`
 

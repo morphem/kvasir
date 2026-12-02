@@ -12,6 +12,8 @@ One page that merges two live sources into one answer, and keeps the history beh
 |---|---|
 | [Artificial Analysis](https://artificialanalysis.ai/models) | Intelligence Index, cost per task and time per task — **always per effort level**, all from the same runs |
 | [GitHub Copilot docs](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing) | What our Copilot enables, and what a million tokens costs |
+| [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) — *context* | A model inside a real coding agent (Codex, Claude Code, Copilot CLI, ...): score, cost and wall time of one whole run, per harness and effort. The Coding agents tab and one line per role card; it changes no pick |
+| [LiveNerf](https://github.com/ninjahawk/livenerf) — *context* | Whether Opus 5.5 through Claude Code changed since launch week, in 10-day windows. One note on the Drift tab; it vetoes nothing |
 | [AI Stupid Level](https://aistupidlevel.info/) — *archived* | Drift: whether a model is quietly getting worse under the same name. Retired on 2026-11-26, when its data API became paid-only; the page shows its last reading with its date, and drift no longer changes a pick |
 
 Three roles come out of it — **architect** (plans and decomposes), **worker** (does the typical
@@ -67,6 +69,9 @@ add the container from the template — updates then arrive the normal Unraid wa
 | `KVASIR_INTERVAL_AA` | `180` | Artificial Analysis poll interval, minutes |
 | `KVASIR_AA_BOARD_URL` | `…/leaderboards/models` | The Artificial Analysis leaderboard: every variant in one table. Each variant's own page (`/models/<slug>`) is read once for its identity and time per task |
 | `KVASIR_INTERVAL_COPILOT` | `720` | Copilot pricing poll interval, minutes |
+| `KVASIR_AA_AGENTS_URL` | `…/agents/coding-agents` | The Artificial Analysis Coding Agent Index page |
+| `KVASIR_INTERVAL_AA_AGENTS` | `720` | Coding Agent Index poll interval, minutes |
+| `KVASIR_INTERVAL_LIVENERF` | `1440` | LiveNerf README poll interval, minutes |
 | `KVASIR_DISABLED_MODELS` | `grok-4.5,grok-4.6,fable,kimi-k2.7,gpt-6-astra,gpt-6.2-astra` | Model *families* Copilot sells but we cannot use. Models absent from Copilot are excluded automatically |
 | `KVASIR_AUTOSTART` | `1` | `0` serves the archive and never touches the network |
 | `KVASIR_TIERS` | `Basic:13000,Heavy:100000,Power:200000` | AI-credit tiers to report on, `Name:credits` |
@@ -79,7 +84,7 @@ add the container from the template — updates then arrive the normal Unraid wa
 |---|---|
 | `GET /api/view` | Everything the page renders, in one consistent reading (`?all=1` unhides models) |
 | `GET /api/health` | Per-source freshness and failure counts |
-| `GET /api/history?source=&model=&effort=&days=` | Archived readings for one model (retired sources `cursorbench`, `speed` and `stupidlevel` stay readable) |
+| `GET /api/history?source=&model=&effort=&days=&harness=` | Archived readings for one model (retired sources `cursorbench`, `speed` and `stupidlevel` stay readable; `harness` narrows `aa-agents` to one series) |
 | `GET /api/drift/{model_key}?days=` | Archived drift series (`aisl-run` by default), in the window that ends at its last point |
 | `GET /api/changelog` | Every release, newest first — what the "What's new" window shows |
 | `POST /api/refresh` | Force a collection round now |
