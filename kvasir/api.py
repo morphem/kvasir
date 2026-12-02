@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
-from . import changelog, db, recommend, scheduler
+from . import agents, changelog, db, recommend, scheduler
 from .collect import (
     BACKFILL_SOURCE,
     DASHBOARD_SERIES,
@@ -25,7 +25,7 @@ from .collect import (
     capture_recommendation,
     collect_all,
 )
-from .collectors import ARCHIVED_ON_PAGE, MODULES, RETIRED_SOURCES, SOURCE_LABELS
+from .collectors import ARCHIVED_ON_PAGE, MODULES, RETIRED_SOURCES, SOURCE_LABELS, livenerf
 from .config import settings
 from .naming import display_name
 
@@ -166,6 +166,42 @@ def _drift_block(ai_rows: list[dict]) -> list[dict]:
     return out
 
 
+def _livenerf_block(rows: list[dict], meta: dict) -> dict | None:
+    """LiveNerf's results table as one attributed line: the windows since launch week, and the
+    latest one. A note beside the drift table — it vetoes nothing."""
+    windows = sorted((row for row in rows if not row.get("baseline")), key=lambda r: r["window"])
+    if not windows:
+        return None
+    latest = windows[-1]
+
+    def points(value):
+        return None if value is None else round(value * 100, 1)
+
+    return {
+        "model": meta.get("model"),
+        "label": display_name(latest["model_key"]),
+        "url": livenerf.SITE_URL,
+        "license": meta.get("license") or livenerf.LICENSE,
+        "captured_at": meta.get("captured_at"),
+        "windows": len(windows),
+        "no_change": sum(1 for row in windows if row.get("decision") == "no change"),
+        "changes": [
+            {"window": row["window"], "decision": row["decision"], "starts": row["starts"], "ends": row["ends"]}
+            for row in windows
+            if row.get("decision") != "no change"
+        ],
+        "latest": {
+            "window": latest["window"],
+            "days": latest.get("days"),
+            "starts": latest["starts"],
+            "ends": latest["ends"],
+            "delta_pp": points(latest.get("delta")),
+            "delta_se_pp": points(latest.get("delta_se")),
+            "decision": latest.get("decision"),
+        },
+    }
+
+
 @app.get("/api/health")
 def health():
     status = db.source_status(settings.db_path)
@@ -189,6 +225,20 @@ def view(all: bool = Query(False, description="include models hidden by configur
         credit_usd=cp_meta.get("credit_usd"),
         show_all=all,
     )
+    # The coding agent index is context: it annotates each pick and fills its own tab, and never
+    # moves one.
+    ag_rows, ag_meta = db.latest(settings.db_path, "aa-agents")
+    agents.annotate(payload["plans"], ag_rows, payload["credit_usd"])
+    payload["coding_agents"] = agents.block(
+        ag_rows,
+        ag_meta,
+        db.benchmark_versions(settings.db_path, "aa-agents"),
+        {row["model_key"] for row in cp_rows} if cp_rows else None,
+        settings.disabled_models,
+        payload["credit_usd"],
+        show_all=all,
+    )
+    payload["livenerf"] = _livenerf_block(*db.latest(settings.db_path, "livenerf"))
     payload["credit_usd_quote"] = cp_meta.get("credit_usd_quote")
     payload["disabled_by_config"] = settings.disabled_models
     payload["showing_all"] = all
@@ -243,6 +293,7 @@ def history(
     model: str,
     effort: str | None = None,
     days: int = Query(90, ge=1, le=3650),
+    harness: str | None = None,
 ):
     if source not in MODULES and source not in RETIRED_SOURCES:
         raise HTTPException(404, "unknown source")
@@ -250,7 +301,8 @@ def history(
         "source": source,
         "model_key": model,
         "effort": effort,
-        "points": db.history(settings.db_path, source, model, effort, days),
+        "harness": harness,
+        "points": db.history(settings.db_path, source, model, effort, days, harness),
     }
 
 

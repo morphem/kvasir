@@ -235,12 +235,20 @@ def latest(db_path: str, source: str) -> tuple[list[dict], dict]:
 
 
 def history(
-    db_path: str, source: str, model_key: str, effort: str | None = None, days: int = 30
+    db_path: str,
+    source: str,
+    model_key: str,
+    effort: str | None = None,
+    days: int = 30,
+    harness: str | None = None,
 ) -> list[dict]:
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     # The benchmark version rides along: two readings a week apart can be on two different
     # scales, and a chart that does not know this draws a cliff and calls it a trend.
+    # A coding agent reading is one per harness, so its rows carry the harness and can be
+    # narrowed to one: two harnesses at one effort are two series, not one noisy line.
     query = """SELECT o.captured_at, o.score, o.cost_uusd,
+                      json_extract(o.data_json, '$.harness') AS harness,
                       json_extract(s.meta_json, '$.benchmark_version') AS benchmark_version
                FROM observation o JOIN snapshot s ON s.id = o.snapshot_id
                WHERE o.source=? AND o.model_key=? AND o.captured_at>=?"""
@@ -248,6 +256,9 @@ def history(
     if effort:
         query += " AND o.effort=?"
         params.append(effort)
+    if harness:
+        query += " AND json_extract(o.data_json, '$.harness')=?"
+        params.append(harness)
     query += " ORDER BY o.captured_at"
     with connect(db_path) as conn:
         return [dict(row) for row in conn.execute(query, params).fetchall()]

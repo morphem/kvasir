@@ -285,3 +285,98 @@ def test_the_changelog_names_the_version_and_only_real_places():
                 assert where["panel"] in panels
                 assert where.get("map", "cost") in changelog.MAPS
 
+
+def test_the_coding_agents_tab_shows_only_named_rows_we_can_start():
+    """Every row has a model and an effort; by default only models we can start, each at its
+    best harness, plus Copilot's own harness; the full board opens every named row."""
+    api = client()
+    body = api.get("/api/view").json()
+    agents = body["coding_agents"]
+    assert agents["benchmark_version"] == "2.1"
+    assert agents["rows"] and len(agents["rows"]) == agents["default_count"]
+    for row in agents["rows"]:
+        assert row["effort"] in {"low", "medium", "high", "xhigh", "max"} and row["effort_label"]
+        assert row["available"] is True and row["shown_by_default"] is True
+    variants = [(r["key"], r["effort"]) for r in agents["rows"] if not r["copilot_harness"]]
+    assert len(variants) == len(set(variants))  # one best harness per variant
+    top = agents["top"]
+    assert top["score"] == max(r["score"] for r in agents["rows"]) and top["effort_label"]
+    assert len(agents["unidentified"]) == 6
+    assert all(name not in {r["label"] for r in agents["rows"]} for name in agents["unidentified"])
+
+    everything = api.get("/api/view", params={"all": True}).json()["coding_agents"]
+    assert len(everything["rows"]) == everything["named_count"] == 62
+    assert {r["unavailable_reason"] for r in everything["rows"]} >= {"not in Copilot", "not enabled for us"}
+
+
+def test_every_card_names_its_coding_agent_run_or_its_absence_and_no_pick_moves():
+    from kvasir import recommend
+
+    body = client().get("/api/view").json()
+    aa_rows, _ = db.latest(settings.db_path, "artificialanalysis")
+    cp_rows, cp_meta = db.latest(settings.db_path, "copilot")
+    plain = recommend.build(
+        aa_rows, [], cp_rows, settings, settings.disabled_models, cp_meta.get("credit_usd")
+    )
+    for tier, by_patience in body["plans"].items():
+        for patience, plan in by_patience.items():
+            for role, slot in plan["roles"].items():
+                expected = plain["plans"][tier][patience]["roles"][role].get("pick")
+                assert (slot.get("pick") or {}).get("label") == (expected or {}).get("label")
+                if not slot.get("pick"):
+                    continue
+                run = slot["agent_run"]
+                if run["exact"]:
+                    assert (run["key"], run["effort"]) == (slot["pick"]["key"], slot["pick"]["effort"])
+                elif run["run"]:
+                    assert run["key"] == slot["pick"]["key"] and run["effort"] != slot["pick"]["effort"]
+                    assert run["asked_effort"] == slot["pick"]["effort"]
+                else:
+                    assert "score" not in run  # absent is absent, never estimated
+                if run.get("score") is not None:
+                    assert run["effort_label"] and run["harness_label"]
+
+
+def test_a_card_line_names_the_nearest_measured_effort_of_the_same_model():
+    from kvasir import agents
+
+    rows, _ = aa_agents.parse(fixture("artificialanalysis-coding-agents.html"))
+    # Opus 5.5 ran only at Max, in Claude Code.
+    run = agents.agent_run(rows, "opus-5.5", "medium", 0.01)
+    assert run["exact"] is False and run["run"] is True
+    assert (run["effort"], run["harness_label"], run["score"]) == ("max", "Claude Code", 58.2)
+    assert run["per_run_credits"] == 1261.3 and run["wall_minutes"] == 65.3
+    # GPT-6.2 Sol ran at every effort, in Codex.
+    exact = agents.agent_run(rows, "gpt-6.2-sol", "high", 0.01)
+    assert exact["exact"] is True and (exact["score"], exact["per_run_credits"]) == (47.5, 76.4)
+    # A model never run: named as absent, with no number.
+    assert agents.agent_run(rows, "gemini-3.8-flash", "high", 0.01) == {
+        "exact": False, "run": False, "asked_effort": "high", "asked_effort_label": "High",
+    }
+
+
+def test_the_harness_spread_names_copilots_own_harness():
+    spread = client().get("/api/view").json()["coding_agents"]["harness_spread"]
+    assert spread["label"] == "GPT-6 Luna · Max"
+    assert (spread["min"], spread["max"], spread["harnesses"]) == (17.2, 25.9, 13)
+    assert (spread["copilot_label"], spread["copilot_score"], spread["copilot_rank"]) == ("Copilot CLI", 21.1, 10)
+
+
+def test_livenerf_is_one_attributed_line_and_vetoes_nothing():
+    body = client().get("/api/view").json()
+    live = body["livenerf"]
+    assert live["label"] == "Opus 5.5" and live["license"] == "MIT"
+    assert live["url"].startswith("https://github.com/")
+    assert (live["windows"], live["no_change"], live["changes"]) == (5, 5, [])
+    assert live["latest"]["window"] == 5
+    assert (live["latest"]["delta_pp"], live["latest"]["delta_se_pp"]) == (3.1, 2.4)
+    assert (live["latest"]["starts"], live["latest"]["ends"]) == ("2026-11-13", "2026-11-22")
+
+
+def test_coding_agent_history_is_one_series_per_harness():
+    points = client().get(
+        "/api/history",
+        params={"source": "aa-agents", "model": "gpt-6-luna", "effort": "max", "harness": "copilot-cli"},
+    ).json()["points"]
+    assert len(points) == 1
+    assert points[0]["harness"] == "copilot-cli" and points[0]["benchmark_version"] == "2.1"
