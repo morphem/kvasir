@@ -138,6 +138,44 @@
     <div class="ladder" id="ladder"></div>
   </section>
 
+  <section data-panel="agents" hidden="until-found">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow" id="agents-eyebrow">Artificial Analysis · Coding Agent Index</div>
+        <h2>Delegated runs in a real harness</h2>
+        <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
+          A model inside a coding agent — Codex, Claude Code, Antigravity CLI, Copilot CLI — working a
+          whole task alone on three agentic evaluations, equal weight. A row is harness + model +
+          effort. Credits and minutes are for one run, measured in the same runs as the score. The
+          minutes are wall time: a longer clock than the loop the patience setting uses, so the two are
+          never compared. Context only — no pick on this page is made from this table.
+        </p>
+      </div>
+    </div>
+    <p class="agents-top" id="agents-top"></p>
+    <p class="note" id="agents-version-note" hidden></p>
+    <p class="harness-line" id="agents-harness" hidden></p>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="agents-caption">
+      <table id="agents">
+        <caption id="agents-caption"></caption>
+        <thead><tr>
+          <th>Model · effort</th>
+          <th>Harness</th>
+          <th class="num" title="Coding Agent Index: the equal-weight mean of the three evaluations">Agent index</th>
+          <th class="num" title="FrontierCode-AA: changes a maintainer would merge">FrontierCode</th>
+          <th class="num" title="Terminal-Bench, run inside the harness">Terminal</th>
+          <th class="num" title="SWE-Atlas-QnA-AA: questions about a repository">Repo Q&amp;A</th>
+          <th class="num" title="AI credits for one run, from Artificial Analysis's pay-per-token cost">Credits / run</th>
+          <th class="num" title="Wall time of one run, in minutes">Min / run</th>
+          <th class="num" title="Agent steps in one run">Steps</th>
+          <th class="num" title="Share of attempts a safety refusal handed to another model to finish">Fallback</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="dim" id="agents-unidentified" style="margin:1rem 0 0;font-size:.85rem" hidden></p>
+  </section>
+
   <section data-panel="drift" hidden="until-found">
     <div class="eyebrow">AI Stupid Level · archived</div>
     <h2>Model drift over time</h2>
@@ -149,8 +187,7 @@
       <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span>
     </p>
     <p class="note" id="drift-stale" hidden></p>
-    <p hidden>
-    </p>
+    <p class="source-note" id="livenerf-note" hidden></p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Model drift">
       <table id="drift">
         <thead><tr>
@@ -183,7 +220,7 @@
         <thead><tr>
           <th>Model · effort</th>
           <th class="num" title="Artificial Analysis Intelligence Index">Intelligence</th>
-          <th class="num" title="Mean of AutomationBench and Terminal-Bench 4.0 — what the subagent is chosen on">Agentic</th>
+          <th class="num" title="Mean of AutomationBench and Terminal-Bench 4.1 — what the subagent is chosen on">Agentic</th>
           <th class="num" title="AI credits for one Intelligence Index task">Credits / task</th>
           <th class="num" title="Minutes one Intelligence Index task takes, reasoning included — the length of one loop">Min / task</th>
           <th data-nosort></th>

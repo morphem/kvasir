@@ -17,6 +17,34 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.18",
+        "date": "2026-12-01",
+        "title": "Coding agents",
+        "items": [
+            {
+                "text": "A new tab, Coding agents: Artificial Analysis's Coding Agent Index, where a "
+                "model works a whole task alone inside a real coding agent — Codex, Claude Code, "
+                "Antigravity CLI, Copilot CLI. One row per harness, model and effort, with the score, "
+                "the credits and the minutes of one run. At the top: the best coding agent we can "
+                "start. Rows run in Copilot CLI are marked, because only those are a setup you can "
+                "run as it is.",
+                "where": {"panel": "agents"},
+            },
+            {
+                "text": "Each role card has a line \"As a coding agent\": its pick's run, with the "
+                "harness and the effort. When that effort was not run, the line says so and names the "
+                "nearest effort of the same model that was. No pick changes because of it.",
+            },
+            {
+                "text": "The Drift tab has a note from LiveNerf, an independent daily test of Opus 5.5 "
+                "through Claude Code: whether it changed since launch week. It tests knowledge and "
+                "reasoning questions, not coding, on a Claude subscription, not Copilot, and changes "
+                "no pick.",
+                "where": {"panel": "drift"},
+            },
+        ],
+    },
+    {
         "version": "2.17",
         "date": "2026-12-01",
         "title": "AI Stupid Level is archived",
@@ -516,5 +544,5 @@ VERSION = CHANGELOG[0]["version"]
 
 # The page's panel ids and map ids, which a "show me" button may open. Kept here so a test can
 # hold every entry to them; the page itself defines the same ids in web/app.js.
-PANELS = {"map", "budget", "value", "models", "drift", "method"}
+PANELS = {"map", "budget", "value", "agents", "models", "drift", "method"}
 MAPS = {"cost", "time", "agentic", "tokens"}

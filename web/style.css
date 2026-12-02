@@ -698,6 +698,26 @@ footer a:hover { color: var(--text); }
 
 /* ---- all models ---- */
 #models tr.off td { color: var(--dim); }
+
+/* ---- coding agents ---- */
+/* The card line is context, not a verdict: a quiet rule on its edge, the same on all three cards. */
+.agent-run {
+  margin: 0; font-size: 0.82rem; color: var(--dim);
+  border-left: 2px dashed color-mix(in srgb, var(--dim) 55%, transparent); padding-left: 0.6rem;
+}
+.agent-run b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+.agents-top { margin: 1rem 0 0; font-size: 0.95rem; max-width: 92ch; }
+.agents-top b { font-weight: 600; }
+.harness-line { margin: 0.9rem 0 0; font-size: 0.88rem; color: var(--dim); max-width: 92ch; }
+.harness-line b { color: var(--text); font-weight: 600; }
+#agents-version-note { margin-top: 0.9rem; }
+#agents caption { caption-side: top; text-align: start; padding: 0.7rem 0.85rem; font-size: 0.8rem; color: var(--dim); }
+#agents td.pick-cell { white-space: nowrap; }
+#agents td .reason { font-weight: 400; font-size: 0.8rem; }
+#agents tr.off td { color: var(--dim); }
+/* A second source on the drift tab, stated as a fact beside the archive. */
+.source-note { margin: 0.9rem 0 0; font-size: 0.88rem; max-width: 92ch; }
+.source-note a { color: inherit; text-decoration-color: var(--cyan); }
 td .feel { font-size: 0.76rem; margin-left: 0.5rem; white-space: nowrap; }
 #wait-filter { align-self: flex-end; }
 

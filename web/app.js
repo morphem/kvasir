@@ -16,6 +16,7 @@ const PANELS = [
   { id: "map", label: "Where to use what" },
   { id: "budget", label: "A day on this tier" },
   { id: "value", label: "Value ladder" },
+  { id: "agents", label: "Coding agents" },
   { id: "models", label: "All models" },
   { id: "drift", label: "Drift" },
   { id: "method", label: "Method" },
@@ -644,6 +645,7 @@ function renderVerdicts(view, animate) {
           <p class="why">${escapeHtml(slot.why || "")}</p>
           ${notes.map((note) => `<p class="note">${escapeHtml(note)}</p>`).join("")}
           ${asides.map((aside) => `<p class="why aside">${escapeHtml(aside)}</p>`).join("")}
+          ${agentRunLine(slot.agent_run, view)}
         </div>
         ${propertyRows(pick, view)}
       </article>`)
@@ -663,6 +665,33 @@ function renderVerdicts(view, animate) {
         tier.spare_day_credits
       )} of them spare for more runs.`
     : "";
+}
+
+/* The pick as a coding agent, in the same words on all three cards: its own run, or — when
+   Artificial Analysis did not run it at this effort — the nearest effort of the same model that
+   it did run, named with its harness. Never an estimate. No line while the source is unread. */
+function agentRunLine(run, view) {
+  if (!run) return "";
+  const agents = view.coding_agents || {};
+  const title =
+    `Artificial Analysis Coding Agent Index v${agents.benchmark_version || "?"}: one whole task, ` +
+    "run alone in that harness. Wall time is a longer clock than the loop above.";
+  const numbers = (r) =>
+    `<b>${idx(r.score)}</b> · <b>${credits(r.per_run_credits)}</b> credits · <b>${escapeHtml(
+      minutesText(r.wall_minutes)
+    )}</b> a run`;
+  const where = (r) => `${escapeHtml(r.effort_label)} (${escapeHtml(r.harness_label)})`;
+  let text;
+  if (run.exact) {
+    text = `As a coding agent: ${where(run)} — ${numbers(run)}.`;
+  } else if (run.run) {
+    text =
+      `Not run as a coding agent at ${escapeHtml(run.asked_effort_label)}. ` +
+      `Nearest: ${where(run)} — ${numbers(run)}.`;
+  } else {
+    text = "Not run as a coding agent.";
+  }
+  return `<p class="agent-run" title="${escapeHtml(title)}">${text}</p>`;
 }
 
 const firstAnswer = (candidate) => (candidate && candidate.speed ? candidate.speed.first_answer_seconds : null);
@@ -1879,6 +1908,147 @@ function renderModels(view) {
   makeSortable("models", { index: 1, dir: -1 });
 }
 
+/* ---------- coding agents ----------
+
+   A row is a harness + model + effort. By default: for each variant we can start, its best
+   harness, plus every Copilot CLI row of a model we can start; the switch above the verdict
+   opens every row that names one model at one effort. Rows that name no single model at one
+   effort are listed by name only. */
+
+const AGENT_COMPONENTS = ["frontiercode", "terminal_bench", "swe_atlas_qna"];
+const percent = (value) =>
+  value === null || value === undefined ? "—" : `${Math.round(value * 100)}%`;
+
+function harnessChip(row) {
+  return row.copilot_harness
+    ? `<span class="tier-chip cyan" title="Made by GitHub: this exact setup runs in Copilot">${escapeHtml(row.harness_label)}</span>`
+    : `<span class="tier-chip dim" title="Context: Copilot does not run this harness">${escapeHtml(row.harness_label)}</span>`;
+}
+
+function renderAgents(view) {
+  const agents = view.coding_agents;
+  const body = $("#agents tbody");
+  if (!body) return;
+  body.innerHTML = "";
+  const source = (view.sources || {})["aa-agents"] || {};
+  const version = agents && agents.benchmark_version ? ` v${agents.benchmark_version}` : "";
+  $("#agents-eyebrow").textContent =
+    `Artificial Analysis · Coding Agent Index${version}` +
+    (agents && agents.as_of ? ` · data of ${dayMonth(agents.as_of)}` : "");
+
+  const top = $("#agents-top");
+  if (!agents) {
+    top.textContent = source.last_error
+      ? `Not read yet: ${source.last_error}`
+      : "Not read yet — the first reading arrives with the next collection round.";
+    ["#agents-version-note", "#agents-harness", "#agents-unidentified"].forEach((sel) => ($(sel).hidden = true));
+    $("#agents-caption").textContent = "";
+    return;
+  }
+
+  const best = agents.top;
+  top.innerHTML = best
+    ? `<b>Best coding agent we can start:</b> ${escapeHtml(best.label.split(" · ")[0])} · ${escapeHtml(
+        best.effort_label
+      )} in ${escapeHtml(best.harness_label)} — <b>${idx(best.score)}</b> on the index · ` +
+      `<b>${credits(best.per_run_credits)}</b> credits · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run.` +
+      (best.copilot_harness
+        ? ""
+        : ` <span class="dim">The model is in Copilot; ${escapeHtml(best.harness_label)} is its maker's harness, not Copilot's.</span>`)
+    : "No model we can start has a row on the Coding Agent Index.";
+
+  // Six weeks after a version change, as for the Intelligence Index: scores either side of the
+  // date are not the same measurement.
+  const note = $("#agents-version-note");
+  const history = agents.version_history || [];
+  note.hidden = true;
+  if (history.length >= 2) {
+    const current = history[history.length - 1];
+    const previous = history[history.length - 2];
+    const since = new Date(current.first_seen);
+    if ((Date.now() - since.getTime()) / 86400000 <= 45) {
+      note.hidden = false;
+      note.textContent =
+        `Coding Agent Index v${current.version} replaced v${previous.version} on ${dayMonth(current.first_seen)} — ` +
+        "scores either side of that date are not the same measurement.";
+    }
+  }
+
+  const spread = agents.harness_spread;
+  const harness = $("#agents-harness");
+  harness.hidden = !spread;
+  if (spread) {
+    const place = (n) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+    harness.innerHTML =
+      `Harness matters: <b>${escapeHtml(spread.label)}</b> scores ${idx(spread.min)}–${idx(spread.max)} across ` +
+      `${spread.harnesses} harnesses at the same effort; <b>${escapeHtml(spread.copilot_label)}</b> is ` +
+      `${place(spread.copilot_rank)} at ${idx(spread.copilot_score)}. Only the ${escapeHtml(spread.copilot_label)} ` +
+      "rows are a setup you can run as it is; the others show what the model does in its maker's harness.";
+  }
+
+  agents.rows.forEach((row) => {
+    const off = row.available === false;
+    const components = AGENT_COMPONENTS.map((key) => (row.components || {})[key]);
+    body.append(
+      tag(`<tr class="${off ? "off" : ""}">
+        <td class="pick-cell" data-sort="${escapeHtml(row.label)}">${escapeHtml(row.label.split(" · ")[0])}<em>${escapeHtml(
+          row.effort_label
+        )}</em>${roleChips(row.key, row.effort)}${
+          off ? `<span class="dim reason"> · ${escapeHtml(row.unavailable_reason)}</span>` : ""
+        }</td>
+        <td data-sort="${escapeHtml(row.harness_label)}">${harnessChip(row)}</td>
+        <td class="num" data-sort="${row.score ?? ""}"><b>${idx(row.score)}</b></td>
+        ${components.map((v) => `<td class="num dim" data-sort="${v ?? ""}">${idx(v)}</td>`).join("")}
+        <td class="num" data-sort="${row.per_run_credits ?? ""}" ${
+          row.cost_usd === null ? "" : `title="${escapeHtml(usd(row.cost_usd))} a run"`
+        }>${row.per_run_credits === null ? '<span class="dim">not priced</span>' : credits(row.per_run_credits)}</td>
+        <td class="num" data-sort="${row.wall_minutes ?? ""}">${escapeHtml(minutesText(row.wall_minutes))}</td>
+        <td class="num dim" data-sort="${row.steps ?? ""}">${num(row.steps)}</td>
+        <td class="num dim" data-sort="${row.fallback_rate ?? ""}">${percent(row.fallback_rate)}</td>
+      </tr>`)
+    );
+  });
+
+  $("#agents-caption").textContent = state.showAll
+    ? `${agents.rows.length} rows that name one model at one effort; models we cannot start are dimmed.`
+    : `${agents.rows.length} rows: for each model and effort we can start, its best harness, and every ` +
+      `Copilot CLI row (${agents.named_count} with the full board).`;
+
+  const unnamed = $("#agents-unidentified");
+  unnamed.hidden = !agents.unidentified.length;
+  unnamed.textContent =
+    "Not shown, because the source names no single model at one effort: " +
+    `${agents.unidentified.join(", ")}. Archived all the same.`;
+  makeSortable("agents", { index: 2, dir: -1 });
+}
+
+/* LiveNerf: one independent drift series for one model, as one attributed line. A note beside
+   the archived drift table — it vetoes nothing. */
+function renderLiveNerf(view) {
+  const note = $("#livenerf-note");
+  if (!note) return;
+  const live = view.livenerf;
+  note.hidden = !live;
+  if (!live) return;
+  const latest = live.latest;
+  const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±");
+  const delta =
+    latest.delta_pp === null
+      ? "no delta published"
+      : `Δ ${sign(latest.delta_pp)}${Math.abs(latest.delta_pp).toFixed(1)} ± ${latest.delta_se_pp.toFixed(1)} points`;
+  const span = `days ${latest.days[0]}–${latest.days[1]}, ${dayMonth(latest.starts)}–${dayMonth(latest.ends)}`;
+  const verdict = live.changes.length
+    ? `${escapeHtml(live.changes[live.changes.length - 1].decision)} in window ${
+        live.changes[live.changes.length - 1].window
+      }; ${live.no_change} of ${live.windows} windows since launch week show no change`
+    : `no change in ${live.windows} windows since launch week`;
+  note.innerHTML =
+    `<b>${escapeHtml(live.label)} through Claude Code</b> (<a href="${escapeHtml(live.url)}" target="_blank" rel="noopener">LiveNerf</a>, ` +
+    `${escapeHtml(live.license)}): ${verdict}; latest window ${escapeHtml(span)}: ${escapeHtml(delta)} against launch week. ` +
+    `<span class="dim">It measures knowledge and reasoning questions (GPQA, MMLU-Pro, competition math), not coding, ` +
+    "through a Claude Max subscription, not Copilot; its table publishes no effort. A note only: it changes no pick.</span>";
+}
+
 /* ---------- footer ---------- */
 
 function renderMethod(view) {
@@ -1930,6 +2100,13 @@ function renderMethod(view) {
       (${escapeHtml(disabled || "none")}). A model Artificial Analysis has scored but not yet priced is
       shown but never planned. Anything else is collected and archived, but never recommended — the
       switch above the verdict opens the full board so the cost of that restriction stays visible.</div>
+    <div>Coding agents: Artificial Analysis's Coding Agent Index runs a model inside a real coding
+      agent — Codex, Claude Code, Antigravity CLI, Copilot CLI and others — on three agentic
+      evaluations, and publishes one row per harness, model and effort. Each card names its pick's
+      run, or the nearest effort of the same model that was run, with its harness; nothing is
+      estimated, and no pick is made from it. Its minutes are the wall time of a whole run, a longer
+      clock than the loop patience is set on. Claude Code rows ran with its default fallback: a share
+      of attempts refused for safety was finished by another model, shown as Fallback.</div>
     <div>Credits: 1 AI credit = $${view.credit_usd.toFixed(2)}, ${
       view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
     } GitHub's pricing page${
@@ -1962,7 +2139,9 @@ function renderAll({ animate = false } = {}) {
   renderLadder(view);
   /* The panel quotes today's role picks, so it follows the tier switch and every refresh. */
   renderChartDetail();
+  renderAgents(view);
   renderDrift(view.drift, view.drift_history, view.sources && view.sources.stupidlevel);
+  renderLiveNerf(view);
   renderWaitFilter();
   renderModels(view);
   renderMethod(view);
