@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Run this repository's checks on X1-255 for the working tree AS IT IS, pushed or not.
+#
+#   tools/x1-run [options] [suite ...]          suites: see tools/x1-run.conf, or `all`
+#
+# Options:
+#   --env NAME   pass the local value of NAME to the remote run (repeatable).
+#   --keep N     keep the last N finished runs of this project on X1-255 (default 6).
+#   --out DIR    local result directory (default $TMPDIR/x1-run/<project>/<id>, else /tmp).
+#   --list       print the suites of this repository and stop.
+#   --gpu        let the run use the GPU (see below).
+#
+# This file holds no project knowledge, so another repository can copy it unchanged. The
+# project, its install command and its suites are in x1-run.conf next to it:
+#
+#   PROJECT=name
+#   INSTALL='shell command'                    run first; a failure stops the run
+#   PARALLEL=('name=shell command' ...)        then these, side by side
+#   SERIAL=('name=shell command' ...)          then these, in order. Asking for one also
+#                                              runs the ones before it. A failure skips
+#                                              the rest.
+#
+# Commands run with bash in the unpacked tree. They see X1_OUT (this run's output
+# directory, copied back), X1_CACHE (~/ci/cache), TMPDIR (private to the run) and the shared
+# cache variables (npm_config_cache, PLAYWRIGHT_BROWSERS_PATH, GRADLE_USER_HOME,
+# UV_CACHE_DIR, PIP_CACHE_DIR). Exit 77 means "skipped".
+#
+# The pack is every file git tracks or would track (not ignored), as it is on disk now. On
+# X1-255 it becomes a fresh git repository whose one commit holds what is tracked here, and
+# the untracked files stay untracked. It runs in ~/ci/runs/<project>/<id> as `morph`,
+# outside the GitHub runners and their sandbox. ~/ci/README.md on X1-255 describes the layout.
+#
+# The GPU. The run goes in a transient systemd user unit that hides /dev/dxg, the WSL GPU,
+# so browsers render in software, as on a GitHub runner. After a boot with no Windows
+# logon, a Chromium on /dev/dxg took 86 s to draw the first frame of Ulam (2026-12-02).
+# --gpu runs the suites on the GPU instead.
+#
+# Exit status: 0 every suite passed, 1 a suite failed, 2 X1-255 unreachable or no result.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+CONF="$(dirname "$0")/x1-run.conf"
+[ -f "$CONF" ] || { echo "x1-run: no $CONF" >&2; exit 2; }
+PROJECT="" INSTALL="" PARALLEL=() SERIAL=()
+# shellcheck source=/dev/null
+. "$CONF"
+[[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "x1-run: PROJECT in $CONF must be a short lowercase name" >&2; exit 2; }
+NAMES=(); for s in "${PARALLEL[@]}" "${SERIAL[@]}"; do NAMES+=("${s%%=*}"); done
+
+HOST=x1
+KEEP=6
+GPU=0
+OUT=""
+ENVS=()
+SUITES=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --env) ENVS+=("$2"); shift ;;
+    --keep) KEEP="$2"; shift ;;
+    --out) OUT="$2"; shift ;;
+    --gpu) GPU=1 ;;
+    --list) echo "parallel: ${PARALLEL[*]%%=*}"; echo "serial:   ${SERIAL[*]%%=*}"; exit 0 ;;
+    -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
+    all) SUITES+=(all) ;;
+    -*) echo "x1-run: unknown option '$1' (see --help)" >&2; exit 2 ;;
+    *) [[ " ${NAMES[*]} " == *" $1 "* ]] || { echo "x1-run: unknown suite '$1'; known: ${NAMES[*]} all" >&2; exit 2; }
+       SUITES+=("$1") ;;
+  esac
+  shift
+done
+[ ${#SUITES[@]} -gt 0 ] || SUITES=(all)
+[[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || { echo "x1-run: --keep needs a whole number from 1" >&2; exit 2; }
+
+ID="$(date +%Y%m%d-%H%M%S)-$(head -c3 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+OUT="${OUT:-${TMPDIR:-/tmp}/x1-run/$PROJECT/$ID}"
+mkdir -p "$OUT"
+REMOTE="ci/runs/$PROJECT/$ID"   # under the home of morph on X1-255
+
+if ! ssh -o ConnectTimeout=6 -o BatchMode=yes "$HOST" 'wsl -e true' </dev/null >/dev/null 2>&1; then
+  echo "x1-run: X1-255 is not reachable over 'ssh $HOST', or WSL does not start." >&2
+  echo "        Wake it with ~/projects/homelab/scripts/wake-x1.sh, then try again." >&2
+  exit 2
+fi
+
+started=$(date +%s)
+HEAD_SHA=$(git rev-parse HEAD)
+DIRTY=$([ -n "$(git status --porcelain)" ] && echo ' + uncommitted changes' || true)
+echo "x1-run $PROJECT/$ID: ${HEAD_SHA:0:12}$DIRTY -> $HOST:~/$REMOTE"
+
+# The pack, with the list of tracked files beside it. A file deleted here but still in the
+# index is left out, not fatal.
+pack="$OUT/source.tar.gz"
+git ls-files -z -c | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done > "$OUT/tracked"
+{ cat "$OUT/tracked"; git ls-files -z -o --exclude-standard; } |
+  tar --null -T - --transform 's,^,src/,' -czf "$pack"
+ssh "$HOST" "wsl -e bash -c \"mkdir -p ~/$REMOTE && tar -xz -C ~/$REMOTE\"" < "$pack"
+ssh "$HOST" "wsl -e bash -c \"cat > ~/$REMOTE/tracked\"" < "$OUT/tracked"
+echo "x1-run: sent $(du -h "$pack" | cut -f1) in $(( $(date +%s) - started )) s"
+
+# The remote script: the settings, the configuration, then the engine. Everything runs
+# inside main(), which bash reads whole first, so no command can eat the script from stdin.
+script="$OUT/remote.sh"
+{
+  echo 'set -uo pipefail'
+  printf 'RUN=%q; ID=%q; HEAD_SHA=%q; KEEP=%q; SUITES=(%s)\n' "$REMOTE" "$ID" "$HEAD_SHA" "$KEEP" "${SUITES[*]}"
+  for name in ${ENVS[@]+"${ENVS[@]}"}; do
+    [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "x1-run: bad --env name '$name'" >&2; exit 2; }
+    printf 'export %s=%q\n' "$name" "${!name-}"
+  done
+  cat "$CONF"
+  cat <<'ENGINE'
+main() {
+  local run=$HOME/$RUN
+  export X1_OUT=$run/out X1_CACHE=$HOME/ci/cache TMPDIR=$run/tmp
+  export npm_config_cache=$X1_CACHE/npm PLAYWRIGHT_BROWSERS_PATH=$X1_CACHE/playwright
+  export GRADLE_USER_HOME=$X1_CACHE/gradle UV_CACHE_DIR=$X1_CACHE/uv PIP_CACHE_DIR=$X1_CACHE/pip
+  mkdir -p "$X1_OUT" "$TMPDIR" "$X1_CACHE"/{npm,playwright,gradle,uv,pip}
+  : > "$X1_OUT/summary.tsv"
+  cd "$run/src" || return
+  git init -q && git add --pathspec-from-file="$run/tracked" --pathspec-file-nul &&
+    git -c user.name=x1-run -c user.email=x1-run@localhost commit -q --no-verify -m "x1-run $ID of $HEAD_SHA" ||
+    { echo "x1-run: could not rebuild the git tree"; return; }
+
+  local wanted_serial=0 i
+  for i in "${!SERIAL[@]}"; do asked "${SERIAL[$i]%%=*}" && wanted_serial=$((i + 1)); done
+
+  echo "==> install"
+  suite install "$INSTALL" || return
+
+  echo "==> side by side"
+  local s
+  for s in "${PARALLEL[@]}"; do asked "${s%%=*}" && suite "${s%%=*}" "${s#*=}" & done
+  wait
+
+  [ "$wanted_serial" -gt 0 ] && echo "==> in order"
+  for s in "${SERIAL[@]:0:$wanted_serial}"; do
+    suite "${s%%=*}" "${s#*=}" || { skip_rest "${s%%=*}"; break; }
+  done
+}
+asked() { local s; for s in "${SUITES[@]}"; do [ "$s" = "$1" ] || [ "$s" = all ] && return 0; done; return 1; }
+# One suite: output to $X1_OUT/<name>.log, the result to summary.tsv and to the stream.
+suite() {
+  local name=$1 t0=$SECONDS status=0 word
+  bash -c "$2" > "$X1_OUT/$name.log" 2>&1 </dev/null || status=$?
+  case $status in 0) word=pass ;; 77) word=skipped ;; *) word="FAIL (exit $status)" ;; esac
+  printf '%s\t%s\t%s\n' "$name" "$([ $status = 77 ] && echo skipped || echo $status)" "$((SECONDS - t0))" >> "$X1_OUT/summary.tsv"
+  printf '    %-14s %s in %s s\n' "$name" "$word" "$((SECONDS - t0))"
+  case $status in 0|77) return 0 ;; esac
+  tail -n 25 "$X1_OUT/$name.log" | sed 's/^/      | /'
+  return 1
+}
+skip_rest() {
+  local s after=0
+  for s in "${SERIAL[@]}"; do
+    [ $after = 1 ] && asked "${s%%=*}" && printf '%s\tskipped\t0\n' "${s%%=*}" >> "$X1_OUT/summary.tsv" && echo "    ${s%%=*}: skipped after $1 failed"
+    [ "${s%%=*}" = "$1" ] && after=1
+  done
+}
+finish() {
+  local run=$HOME/$RUN
+  touch "$run/done"
+  rm -rf "$run/tmp" "$run/src"
+  # Keep the last KEEP finished runs of this project. A run still going has no done file.
+  ls -1dt "$(dirname "$run")"/*/done 2>/dev/null | tail -n +"$((KEEP + 1))" | xargs -r dirname | xargs -r rm -rf
+}
+main </dev/null
+finish
+ENGINE
+} > "$script"
+
+ssh "$HOST" "wsl -e bash -c \"cat > ~/$REMOTE/run.sh\"" < "$script"
+if [ "$GPU" = 1 ]; then
+  ssh "$HOST" "wsl -e bash -c \"bash ~/$REMOTE/run.sh\"" </dev/null || true
+else
+  ssh "$HOST" "wsl -e bash -c \"systemd-run --user --wait --pipe --quiet --collect -p PrivateUsers=yes -p InaccessiblePaths=-/dev/dxg bash ~/$REMOTE/run.sh\"" </dev/null || true
+fi
+
+# The results come back whatever happened, so a failure can be read here.
+ssh "$HOST" "wsl -e bash -c \"tar -cz -C ~/$REMOTE out\"" </dev/null | tar -xz -C "$OUT" 2>/dev/null || true
+summary="$OUT/out/summary.tsv"
+if [ ! -s "$summary" ]; then
+  echo "x1-run: no results came back from X1-255. The run did not finish." >&2
+  exit 2
+fi
+failed=$(awk -F'\t' '$2 != "0" && $2 != "skipped" {print $1}' "$summary" | tr '\n' ' ')
+echo "x1-run $PROJECT/$ID: $(( $(date +%s) - started )) s in total. Results: $OUT/out"
+if [ -n "$failed" ]; then
+  echo "x1-run: FAILED: $failed"
+  exit 1
+fi
+echo "x1-run: every suite passed"

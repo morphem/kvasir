@@ -61,6 +61,15 @@ On Unraid, copy `unraid/my-Kvasir.xml` into `/boot/config/plugins/dockerMan/temp
 add the container from the template — updates then arrive the normal Unraid way. See
 [`docs/deploy.md`](docs/deploy.md).
 
+## Check unpushed work on X1-255
+
+Run `tools/x1-run` from the lab to test the current working tree on X1-255. Use
+`tools/x1-run test` or `tools/x1-run screens` to select one suite.
+
+The screen check uses saved fixtures and captures each tab in light and dark at 1920×1080
+and 390×844. The runner prints the local results directory. Open `summary.tsv` for timings
+and `screens/` for the PNG files.
+
 ## Configuration
 
 | Variable | Default | Meaning |

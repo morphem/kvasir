@@ -225,6 +225,7 @@ uv venv && uv pip install -e ".[dev]"          # install
 .venv/bin/uvicorn kvasir.api:app --port 8688 --reload   # dev server -> http://127.0.0.1:8688
 KVASIR_AUTOSTART=0 .venv/bin/uvicorn kvasir.api:app     # dev without touching the network
 .venv/bin/pytest -q                            # tests (no network, fixtures in tests/fixtures)
+tools/x1-run                                  # test unpushed work and capture screens on X1-255
 docker build -t kvasir . && docker run -p 8688:8688 -v $PWD/data:/data kvasir
 ./deploy/install-unraid.sh --template          # ship it to the box
 ```
