@@ -17,6 +17,18 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.19",
+        "date": "2026-12-03",
+        "title": "BlinkNeuron services bar",
+        "items": [
+            {
+                "text": "The top of the page links the BlinkNeuron services. The blinkneuron name "
+                "goes to blinkneuron.eu, and Kvasir and Bifrost sit next to it. Bifrost compares "
+                "AI agent control planes.",
+            },
+        ],
+    },
+    {
         "version": "2.18",
         "date": "2026-12-01",
         "title": "Coding agents",

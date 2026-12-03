@@ -19,7 +19,16 @@
   <header class="topbar">
     <div class="identity">
       <div class="wordmark-row">
-        <div class="wordmark"><span>blink</span><b>neuron</b></div>
+        <!-- Sibling bar: a static copy of the table in xreal/brand-blinkneuron.md, "Sibling bar".
+             tests/test_siblings.py compares the two. Never fetch this list at run time. -->
+        <nav class="siblings" aria-label="BlinkNeuron services">
+          <a class="wordmark" href="https://blinkneuron.eu" title="BlinkNeuron home"><span>blink</span><b>neuron</b></a>
+          <span class="sibling-list">
+            <a href="https://kvasir.blinkneuron.eu" title="Which AI agent to start, from live benchmarks" aria-current="page">Kvasir</a>
+            <span class="sep" aria-hidden="true">·</span>
+            <a href="https://bifrost.blinkneuron.eu" title="AI agent control planes, compared">Bifrost</a>
+          </span>
+        </nav>
         <button type="button" class="theme-btn" id="theme" aria-label="Switch theme" hidden>
           <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <path fill="currentColor" d="M20.7 14.2A8.6 8.6 0 0 1 9.8 3.3a.8.8 0 0 0-1.1-.9 9.9 9.9 0 1 0 12.9 12.9.8.8 0 0 0-.9-1.1Z"/>
@@ -252,7 +261,8 @@
       Built for internal use inside one organisation — the model list mirrors what its Copilot
       subscription actually enables, and the tiers are the AI-credit allocations it grants. Hosted
       on a personal domain so it is one link away, and it carries no company data: every number on
-      the page comes from three public sources.
+      the page comes from public sources — Artificial Analysis (its Intelligence Index and Coding
+      Agent Index), GitHub Copilot and LiveNerf, plus the last archived reading of AI Stupid Level.
     </p>
     <p style="margin:1rem 0 0"><button class="text-link" id="changelog-link" type="button">Changelog</button></p>
     <div class="byline">Krzysztof Prawdzik · BlinkNeuron</div>

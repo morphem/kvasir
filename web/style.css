@@ -847,7 +847,23 @@ button.toggle.primary { color: var(--cyan); background: color-mix(in srgb, var(-
 }
 
 /* ---- theme switch (the blinkneuron.eu control) ---- */
-.wordmark-row { display: flex; align-items: center; gap: 0.7rem; }
+.wordmark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+
+/* ---- sibling bar (xreal/brand-blinkneuron.md, "Sibling bar") ----
+   The wordmark is the home link, then the services. The current one is --text at 700, the
+   others --dim: weight, not colour, marks it, and no accent is spent on navigation. Wraps on a
+   narrow screen, never scrolls. */
+.siblings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; font-size: 0.95rem; }
+.siblings a { text-decoration: none; border-radius: 3px; }
+.siblings a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.sibling-list { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
+.sibling-list a { color: var(--dim); }
+.sibling-list a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.sibling-list a[aria-current="page"] { color: var(--text); font-weight: 700; }
+.sibling-list .sep { color: var(--dim); font-weight: 300; }
+@media (forced-colors: active) {
+  .sibling-list a[aria-current="page"] { text-decoration: underline; }
+}
 .theme-btn {
   background: none; border: 1px solid var(--edge); border-radius: 999px;
   width: 34px; height: 28px; padding: 0; cursor: pointer; color: var(--dim);
