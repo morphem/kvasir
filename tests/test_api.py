@@ -118,9 +118,15 @@ def test_manual_refresh_cannot_be_leaned_on():
 
 
 def test_the_page_itself_is_served():
-    response = client().get("/")
+    api = client()
+    response = api.get("/")
     assert response.status_code == 200
     assert "Kvasir" in response.text
+    assert response.headers.get("cache-control") == "no-cache"
+    for asset in ("/style.css", "/app.js"):
+        asset_response = api.get(asset)
+        assert asset_response.status_code == 200
+        assert asset_response.headers.get("cache-control") == "no-cache"
 
 
 def test_the_run_history_job_has_its_own_clock_and_shows_its_age():

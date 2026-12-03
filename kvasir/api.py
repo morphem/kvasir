@@ -329,4 +329,14 @@ async def refresh(source: str | None = None):
     return {"results": await collect_all([source] if source else None)}
 
 
-app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+class _WebFiles(StaticFiles):
+    """Always revalidate static assets so a deploy never pairs new HTML with stale CSS or JS."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code < 400:
+            response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+
+app.mount("/", _WebFiles(directory=WEB_DIR, html=True), name="web")
