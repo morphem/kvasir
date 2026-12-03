@@ -488,7 +488,7 @@ footer a:hover { color: var(--text); }
   line-height: 1.25;
 }
 .tier-tab b { display: block; font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
-.tier-tab span { font-size: 0.68rem; letter-spacing: 0.06em; opacity: 0.75; }
+.tier-tab > span { font-size: 0.68rem; letter-spacing: 0.06em; opacity: 0.75; }
 .tier-tab:hover { border-color: var(--dim); color: var(--text); }
 .tier-tab:has(:checked) {
   color: var(--cyan);
@@ -496,7 +496,7 @@ footer a:hover { color: var(--text); }
   border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
 }
 .tier-tab:has(:checked) b { color: var(--cyan); }
-.tier-tab:has(:checked) span { color: var(--text); opacity: 0.8; }
+.tier-tab:has(:checked) > span { color: var(--text); opacity: 0.8; }
 /* The switches are radio groups dressed as buttons: the label is the button, the radio is
    kept for the keyboard and the screen reader, and only hidden from the eye. */
 .tier-tab, .map-tab { display: inline-block; position: relative; }
@@ -741,7 +741,9 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
   /* Three options each: a row of three reads as one switch, a stack of three as a menu. */
   .topbar-right .tier-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .topbar-right .tier-tab { padding: 0.42rem 0.5rem; }
-  .topbar-right .tier-tab span { display: block; white-space: normal; }
+  .topbar-right .tier-tab > span { display: block; white-space: normal; }
+  .topbar-right .tier-sub span { display: block; }
+  .topbar-right .tier-sub .tier-sep { display: none; }
 }
 
 /* ---- the map ----

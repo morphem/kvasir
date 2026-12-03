@@ -387,7 +387,7 @@ function renderTierTabs(view) {
     value: tier.id,
     checked: tier.id === state.tier,
     html: `<b>${escapeHtml(tier.name)}</b>
-      <span>${Math.round(tier.credits / 1000)}K credits · $${num((plan(tier.id) || {}).usd)}</span>`,
+      <span class="tier-sub"><span>${Math.round(tier.credits / 1000)}K credits</span><span class="tier-sep" aria-hidden="true"> · </span><span>$${num((plan(tier.id) || {}).usd)}</span></span>`,
   }));
   radioGroup($("#tier-tabs"), "tier", options, (id) => {
     if (state.tier === id) return;
