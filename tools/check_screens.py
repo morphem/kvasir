@@ -71,6 +71,11 @@ def serve(data_dir: str):
 def capture_tabs(page: Page, output: Path, suffix: str) -> None:
     # The version button appears after the board and changelog load.
     page.locator("#version-link").wait_for()
+    # The top of the page first: the sibling bar, the tiers and the freshness chips.
+    page.evaluate("window.scrollTo(0, 0)")
+    path = output / f"top-{suffix}.png"
+    page.screenshot(path=path, animations="disabled")
+    print(path.name)
     tablist = page.get_by_role("tablist")
     tabs = tablist.get_by_role("tab")
     tabs.first.wait_for()
