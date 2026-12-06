@@ -17,6 +17,20 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.20",
+        "date": "2026-12-06",
+        "title": "Edda model cards",
+        "items": [
+            {"text": "The BlinkNeuron services bar now links to Edda."},
+            {
+                "text": "Use Edda's benchmark links to open a model in Kvasir (?model=). "
+                "Use the model card links on the role cards, map details, or All models "
+                "table to open its card in Edda.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.19",
         "date": "2026-12-03",
         "title": "BlinkNeuron services bar",

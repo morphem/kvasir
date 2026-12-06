@@ -1,10 +1,11 @@
-/* Kvasir front end: one fetch of /api/view, everything below is rendering.
+/* Kvasir front end: /api/view supplies the board data.
    No framework and no chart library on purpose — the whole page is one file the browser
    parses in a blink, and the SVG here is simpler than the config a chart library would need. */
 
 const TIER_STORAGE_KEY = "kvasir.tier";
 const PATIENCE_STORAGE_KEY = "kvasir.patience";
 const PANEL_STORAGE_KEY = "kvasir.panel";
+const requestedKey = new URLSearchParams(location.search).get("model");
 
 /* The page grew past the point where scrolling is navigation: seven sections of tables, and
    the one you want is always the fourth or the fifth. The verdict stays pinned above — it is
@@ -205,9 +206,8 @@ function familyName(candidates) {
    Alphabetical, so the list never reshuffles when scores move. */
 function families(view) {
   const groups = new Map();
-  // Current models only: a retired family's ladder is history, and seventeen chips above the
-  // chart buried the seven that matter.
-  view.candidates.filter((c) => !c.deprecated).forEach((c) => {
+  // Show current models and the model named in the link.
+  view.candidates.filter((c) => !c.deprecated || c.key === requestedKey).forEach((c) => {
     if (!groups.has(c.key)) groups.set(c.key, []);
     groups.get(c.key).push(c);
   });
@@ -319,6 +319,17 @@ const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
+
+function eddaCard(key) {
+  return (state.view && state.view.edda_cards && state.view.edda_cards[key]) || null;
+}
+
+function eddaLink(key, label = "Model card") {
+  const card = eddaCard(key);
+  if (!card) return "";
+  return `<a class="edda-link" href="${escapeHtml(card.url)}" target="_blank" rel="noopener"
+    aria-label="${escapeHtml(`${label} for ${card.name}`)}">${label} ↗</a>`;
+}
 
 /* ---------- freshness strip ---------- */
 
@@ -646,6 +657,7 @@ function renderVerdicts(view, animate) {
           ${notes.map((note) => `<p class="note">${escapeHtml(note)}</p>`).join("")}
           ${asides.map((aside) => `<p class="why aside">${escapeHtml(aside)}</p>`).join("")}
           ${agentRunLine(slot.agent_run, view)}
+          ${eddaLink(pick.key)}
         </div>
         ${propertyRows(pick, view)}
       </article>`)
@@ -1404,6 +1416,7 @@ function renderChartDetail() {
       <div>
         <div class="eyebrow">Variant</div>
         <h3>${escapeHtml(candidate.label)}</h3>
+        ${eddaLink(candidate.key)}
       </div>
       <button class="toggle" id="detail-close" aria-label="Close">×</button>
     </div>
@@ -1823,6 +1836,9 @@ function renderModels(view) {
   });
 
   rows.forEach((candidate) => {
+    const label = escapeHtml(candidate.label);
+    const availability = candidate.available === false ? "off" : "";
+    const focus = candidate.key === requestedKey ? " row-focus" : "";
     const minutes = loopMinutes(candidate);
     const floor = candidate.speed && candidate.speed.task_minutes_floor_from;
     const first = firstAnswer(candidate);
@@ -1837,11 +1853,8 @@ function renderModels(view) {
       candidate.deprecated ? "retired by its vendor" : "",
     ].filter(Boolean);
     body.append(
-      tag(`<tr class="${candidate.available === false ? "off" : ""}">
-        <td data-sort="${escapeHtml(candidate.label)}">${escapeHtml(candidate.label)}${roleChips(
-          candidate.key,
-          candidate.effort
-        )}${
+      tag(`<tr class="${availability}${focus}">
+        <td data-sort="${label}">${label}${eddaLink(candidate.key, "Card")}${roleChips(candidate.key, candidate.effort)}${
           marks.length
             ? `<span class="dim" style="font-size:.75rem"> · ${escapeHtml(marks.join(" · "))}</span>`
             : ""
@@ -1878,8 +1891,8 @@ function renderModels(view) {
   if (state.waitFilter === null && state.showAll) {
     (view.copilot_only || []).forEach((model) => {
       body.append(
-        tag(`<tr class="off">
-          <td data-sort="${escapeHtml(model.label)}">${escapeHtml(model.label)}
+        tag(`<tr class="off${model.key === requestedKey ? " row-focus" : ""}">
+          <td data-sort="${escapeHtml(model.label)}">${escapeHtml(model.label)}${eddaLink(model.key, "Card")}
             <span class="dim" style="font-size:.75rem"> · not scored at a named effort</span></td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td></td>
@@ -2148,9 +2161,42 @@ function renderAll({ animate = false } = {}) {
   showPanel(state.panel || storedPanel() || PANELS[0].id);
 }
 
-async function load({ animate = false } = {}) {
-  const response = await fetch(`/api/view${state.showAll ? "?all=1" : ""}`, { cache: "no-store" });
-  const view = await response.json();
+function setShowAll(showAll) {
+  state.showAll = showAll;
+  const button = $("#toggle-all");
+  button.setAttribute("aria-pressed", String(showAll));
+  button.textContent = showAll ? "Only what we can run" : "Show models we cannot run";
+}
+
+async function fetchView(showAll) {
+  const response = await fetch(`/api/view${showAll ? "?all=1" : ""}`, { cache: "no-store" });
+  return response.json();
+}
+
+let viewRequest = 0;
+
+async function load({ animate = false, initial = false } = {}) {
+  const request = ++viewRequest;
+  let view = await fetchView(state.showAll);
+  if (request !== viewRequest) return;
+
+  if (initial && requestedKey) {
+    let variants = view.candidates.filter((c) => c.key === requestedKey);
+    if (!variants.length && !state.showAll) {
+      setShowAll(true);
+      view = await fetchView(true);
+      if (request !== viewRequest) return;
+      variants = view.candidates.filter((c) => c.key === requestedKey);
+    }
+
+    // The API lists candidates in descending score order.
+    const pick = variants.find((c) => c.priced) || variants[0];
+    if (pick) {
+      state.selected = candidateId(pick);
+      state.families = [requestedKey, ...state.families.filter((key) => key !== requestedKey)]
+        .slice(0, MAX_FAMILIES);
+    }
+  }
   state.view = view;
 
   const plans = view.plans || {};
@@ -2181,14 +2227,13 @@ async function load({ animate = false } = {}) {
       "Collecting from the sources — this page reloads itself every 5 minutes.";
   }
   renderAll({ animate: animate && !reducedMotion() });
+  if (initial && requestedKey && state.panel === "models") {
+    $("#models tbody .row-focus")?.scrollIntoView({ block: "center", inline: "nearest" });
+  }
 }
 
-$("#toggle-all").addEventListener("click", (event) => {
-  state.showAll = !state.showAll;
-  event.currentTarget.setAttribute("aria-pressed", String(state.showAll));
-  event.currentTarget.textContent = state.showAll
-    ? "Only what we can run"
-    : "Show models we cannot run";
+$("#toggle-all").addEventListener("click", () => {
+  setShowAll(!state.showAll);
   load();
 });
 
@@ -2391,5 +2436,5 @@ $("#changelog-link").addEventListener("click", () => openNews("all"));
 
 // The one orchestrated moment is the first paint: the three waits run against each other.
 // The five-minute refresh redraws quietly.
-load({ animate: true }).then(loadNews);
+load({ animate: true, initial: true }).then(loadNews);
 setInterval(load, 5 * 60 * 1000);

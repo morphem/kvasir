@@ -1,8 +1,7 @@
 """HTTP surface: one JSON payload for the page, plus the archive underneath it.
 
-The page is a single fetch of /api/view. Everything the UI renders — verdicts, ladder,
-drift, prices, freshness — comes from that one response, so what you see is always one
-consistent reading rather than four endpoints disagreeing about the time.
+The board renders from one /api/view response. Verdicts, ladder, drift, prices, and source
+status use the same reading.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
-from . import agents, changelog, db, recommend, scheduler
+from . import agents, changelog, db, edda, recommend, scheduler
 from .collect import (
     BACKFILL_SOURCE,
     DASHBOARD_SERIES,
@@ -239,6 +238,7 @@ def view(all: bool = Query(False, description="include models hidden by configur
         show_all=all,
     )
     payload["livenerf"] = _livenerf_block(*db.latest(settings.db_path, "livenerf"))
+    payload["edda_cards"] = edda.CARDS
     payload["credit_usd_quote"] = cp_meta.get("credit_usd_quote")
     payload["disabled_by_config"] = settings.disabled_models
     payload["showing_all"] = all

@@ -24,3 +24,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["kvasir", "kvasir.collectors"]
+
+[tool.setuptools.package-data]
+kvasir = ["edda_map.json"]
