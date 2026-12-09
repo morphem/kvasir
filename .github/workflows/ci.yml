@@ -1,20 +1,36 @@
 name: CI
 
+# Runs on the self-hosted X1-255 runner by default (xreal CONSTITUTION.md, "Heavy work runs on X1-255").
+# When X1-255 is off, dispatch with `runner: github` or set repo variable KVASIR_CI_RUNNER=github.
+# Pull requests from forks always run on ubuntu-latest.
 on:
   push:
     branches: [main, master, "claude/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where to run. github = ubuntu-latest, for when X1-255 is off.
+        type: choice
+        options: [x1-255, github]
+        default: x1-255
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(((inputs.runner || vars.KVASIR_CI_RUNNER || 'x1-255') == 'github' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && '"ubuntu-latest"' || '["self-hosted", "x1-255"]') }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
       - name: Install
-        run: pip install -e ".[dev]"
+        run: |
+          uv venv --clear --python 3.12 .venv
+          uv pip install -q --python .venv/bin/python -e ".[dev]"
       - name: Test
-        run: pytest -q
+        run: .venv/bin/python -m pytest -q

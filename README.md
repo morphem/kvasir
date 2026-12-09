@@ -70,6 +70,10 @@ The screen check uses saved fixtures and captures each tab in light and dark at 
 and 390×844. The runner prints the local results directory. Open `summary.tsv` for timings
 and `screens/` for the PNG files.
 
+GitHub Actions (`ci.yml`, `docker-publish.yml`) also run on the self-hosted X1-255 runner.
+When X1-255 is off, dispatch the workflow with `runner: github`, or set the repository
+variable `KVASIR_CI_RUNNER=github`.
+
 ## Configuration
 
 | Variable | Default | Meaning |

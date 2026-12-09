@@ -11,6 +11,12 @@ on:
     branches: [main, master, "claude/**"]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where to build. github = ubuntu-latest, for when X1-255 is off.
+        type: choice
+        options: [x1-255, github]
+        default: x1-255
 
 env:
   REGISTRY: ghcr.io
@@ -18,7 +24,8 @@ env:
 
 jobs:
   build-and-push:
-    runs-on: ubuntu-latest
+    # X1-255 by default; dispatch with `runner: github` or set KVASIR_CI_RUNNER=github to fall back.
+    runs-on: ${{ fromJSON((inputs.runner || vars.KVASIR_CI_RUNNER || 'x1-255') == 'github' && '"ubuntu-latest"' || '["self-hosted", "x1-255"]') }}
     permissions:
       contents: read
       packages: write
