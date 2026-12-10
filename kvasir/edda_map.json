@@ -176,6 +176,13 @@
       "url": "https://edda.blinkneuron.eu/models/gpt-6-luna/",
       "releaseDate": "2026-09-22",
       "cardDate": "2026-10-29"
+    },
+    "muse-wonder": {
+      "id": "muse-wonder",
+      "name": "Muse Wonder",
+      "url": "https://edda.blinkneuron.eu/models/muse-wonder/",
+      "releaseDate": "2026-10-12",
+      "cardDate": "2026-10-12"
     }
   }
 }

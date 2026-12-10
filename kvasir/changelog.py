@@ -22,8 +22,8 @@ CHANGELOG: list[dict] = [
         "title": "More Edda model cards",
         "items": [
             {
-                "text": "GPT-6.1 Sol, GPT-6 Luna, and Muse Ember 1.1 now link to their model "
-                "cards in Edda from the role cards, map details, and All models table.",
+                "text": "GPT-6.1 Sol, GPT-6 Luna, Muse Ember 1.1, and Muse Wonder now link to "
+                "their model cards in Edda from the role cards, map details, and All models table.",
                 "where": {"panel": "models"},
             },
         ],
