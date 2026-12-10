@@ -17,6 +17,18 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.21",
+        "date": "2026-12-11",
+        "title": "More Edda model cards",
+        "items": [
+            {
+                "text": "GPT-6.1 Sol, GPT-6 Luna, and Muse Ember 1.1 now link to their model "
+                "cards in Edda from the role cards, map details, and All models table.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.20",
         "date": "2026-12-06",
         "title": "Edda model cards",

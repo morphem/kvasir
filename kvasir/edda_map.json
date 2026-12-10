@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06",
+  "generatedAt": "2026-12-10",
   "origin": "https://edda.blinkneuron.eu",
   "models": {
     "gpt-oss-120b": {
@@ -155,6 +155,27 @@
       "url": "https://edda.blinkneuron.eu/models/qwen4-35b-a3b/",
       "releaseDate": "2026-12-04",
       "cardDate": "2026-12-04"
+    },
+    "muse-ember-1.1": {
+      "id": "muse-ember-1-1",
+      "name": "Muse Ember 1.1",
+      "url": "https://edda.blinkneuron.eu/models/muse-ember-1-1/",
+      "releaseDate": "2026-12-08",
+      "cardDate": "2026-12-08"
+    },
+    "gpt-6.1-sol": {
+      "id": "gpt-6-1-sol",
+      "name": "GPT-6.1 Sol",
+      "url": "https://edda.blinkneuron.eu/models/gpt-6-1-sol/",
+      "releaseDate": "2026-09-29",
+      "cardDate": "2026-09-29"
+    },
+    "gpt-6-luna": {
+      "id": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "url": "https://edda.blinkneuron.eu/models/gpt-6-luna/",
+      "releaseDate": "2026-09-22",
+      "cardDate": "2026-10-29"
     }
   }
 }
