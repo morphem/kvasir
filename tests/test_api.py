@@ -45,6 +45,9 @@ def test_view_is_one_consistent_payload():
     body = client().get("/api/view").json()
     assert body["ready"] is True
     assert body["benchmark_version"] == "4.3"
+    assert body["terminal_bench_label"] == "Terminal-Bench"
+    assert body["frontiercode_label"] == "FrontierCode-AA 2.0"
+    assert all(candidate["frontiercode"] is None for candidate in body["candidates"])
     assert set(body["plans"]) == {"basic", "heavy", "power"}
     assert body["default_patience"] in {p["id"] for p in body["patience"]}
     assert body["tasks"] and body["ladder"] and body["drift"]
@@ -54,6 +57,48 @@ def test_view_is_one_consistent_payload():
         assert source["failing"] is False  # the page reads health from the payload, not a guess
         if not source.get("retired"):
             assert source["interval_minutes"] > 0
+
+
+def test_frontiercode_reaches_candidates_and_picks_without_changing_plans():
+    api = client()
+    source = artificialanalysis.SOURCE
+    rows, meta = db.latest(settings.db_path, source)
+    for row in rows:
+        row.pop("frontiercode", None)
+        row.update(terminal_bench=60.0, automation_bench=50.0)
+    db.archive(settings.db_path, source, rows, meta)
+    baseline = api.get("/api/view").json()
+
+    scores = {}
+    for row in rows:
+        if row["score"] is not None:
+            row["frontiercode"] = round(100 - row["score"], 1)
+            scores[row["model_key"], row["effort"]] = row["frontiercode"]
+    db.archive(settings.db_path, source, rows, {
+        **meta,
+        "terminal_bench_label": "Terminal-Bench 4.1",
+        "frontiercode_label": "FrontierCode-AA 2.0",
+    })
+    body = api.get("/api/view").json()
+    assert body["terminal_bench_label"] == "Terminal-Bench 4.1"
+    assert body["frontiercode_label"] == "FrontierCode-AA 2.0"
+    for candidate in body["candidates"]:
+        assert candidate["frontiercode"] == scores[candidate["key"], candidate["effort"]]
+
+    roles_with_picks = set()
+    for tier, by_patience in body["plans"].items():
+        for patience, plan in by_patience.items():
+            for role, slot in plan["roles"].items():
+                pick = slot.get("pick")
+                if pick is None:
+                    continue
+                roles_with_picks.add(role)
+                assert pick.pop("frontiercode") == scores[pick["key"], pick["effort"]]
+                previous = baseline["plans"][tier][patience]["roles"][role]["pick"]
+                assert previous.pop("frontiercode") is None
+    assert roles_with_picks == {"architect", "worker", "subagent"}
+    assert body["plans"] == baseline["plans"]
+    assert body["ladder"] == baseline["ladder"]
 
 
 def test_a_retired_source_reads_as_archived_not_failing():

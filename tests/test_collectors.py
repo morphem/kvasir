@@ -4,6 +4,9 @@ These are the regression net for the one failure mode that matters: a source cha
 and the parser keeps returning plausible-looking numbers.
 """
 
+import json
+
+import httpx
 import pytest
 from conftest import fixture
 
@@ -14,6 +17,10 @@ AA_VARIANT = "artificialanalysis-variant-page.html"
 # A model page from September 2026, when every page carried every variant. Its records have the
 # shape a variant page still has, so it tests _row() on 665 of them.
 AA_RECORDS = "artificialanalysis-model-page.html"
+
+
+def _rsc_script(chunk: str) -> str:
+    return f"<script>self.__next_f.push([1,{json.dumps(chunk)}])</script>"
 
 
 def aa_variant(slug: str) -> dict:
@@ -57,11 +64,21 @@ def test_artificialanalysis_reads_the_current_initial_models_prop():
 
 def test_artificialanalysis_reads_a_variant_page():
     row, version = artificialanalysis.parse_variant(fixture(AA_VARIANT), "claude-haiku-5-5-low")
-    assert version == "4.3"
+    assert version == "4.3.2"
     assert (row["model_key"], row["effort"]) == ("haiku-5.5", "low")
     assert row["cost_uusd"] == 24_459
     assert row["task_seconds"] == 62.4
     assert row["released"] == "2026-10-07"
+    assert (row["tokens_per_second"], row["first_answer_seconds"]) == (175.2, 9.5)
+    assert row["frontiercode"] is None
+
+
+@pytest.mark.parametrize("history", ["", "Intelligence Index v4.1 "])
+def test_artificialanalysis_reads_the_full_current_version(history):
+    raw = history + fixture(AA_VARIANT).replace("Intelligence Index v4.3.2", "Intelligence Index v5.0.2")
+    _, version = artificialanalysis.parse_variant(raw, "claude-haiku-5-5-low")
+    assert version == "5.0.2"
+    assert artificialanalysis.parse_release(raw)[1] == "5.0.2"
 
 
 def test_artificialanalysis_reads_a_slug_with_dots_and_capitals():
@@ -289,30 +306,154 @@ def test_artificialanalysis_reads_terminal_bench_4_1_and_never_4_0():
     assert artificialanalysis._measured(only_old)["terminal_bench"] is None
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("page_version", "expected_version"),
+    [(None, "5.0.2"), ("4.1", "5.0.2"), ("5.0.10", "5.0.10")],
+)
+async def test_artificialanalysis_fetch_reads_current_measurements_and_versions(
+    monkeypatch, page_version, expected_version
+):
+    board = artificialanalysis.parse_board(fixture(AA_BOARD))
+    archive = list(aa_known(board).values())
+    entry = next(row for row in board if row["slug"] == "claude-haiku-5-5-low")
+    entry["scores"] = {"frontiercode-2-0": 0.443797727, "terminalbench-4-1": 0.52}
+    board_raw = "Intelligence Index v4.1. Intelligence Index v5.0.2." + _rsc_script(
+        json.dumps({"initialModels": board}, separators=(",", ":"))
+    )
+    pages = {artificialanalysis.URL: board_raw}
+    sold = []
+    if page_version:
+        # A sold model from the archive that is absent from the current leaderboard.
+        slug = "separate-model"
+        archive.append({"source_slug": slug, "model_key": slug})
+        sold.append({"model_key": slug})
+        record = artificialanalysis._records(artificialanalysis._payload(fixture(AA_VARIANT)))[
+            entry["slug"]
+        ]
+        record.update(
+            slug=slug,
+            name="Separate Model",
+            release={"name": "Separate Model"},
+            headline={"outputSpeed": 116.8624, "timeToFirstAnswerToken": 334.6265},
+            frontierCode=0.75,
+            frontierCode20=0.0,
+        )
+        pages[f"{artificialanalysis.SITE_URL}/{slug}"] = (
+            f"Intelligence Index v{page_version}" + _rsc_script(
+                json.dumps(record, separators=(",", ":"))
+            )
+        )
+
+    def latest(_path, source):
+        if source == artificialanalysis.SOURCE:
+            return archive, {"benchmark_version": "4.3"}
+        return sold, {}
+
+    monkeypatch.setattr("kvasir.db.latest", latest)
+    monkeypatch.setattr(artificialanalysis, "PAGE_PAUSE_S", 0)
+    requests = []
+
+    def respond(request):
+        url = str(request.url)
+        requests.append(url)
+        return httpx.Response(200, text=pages[url])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        rows, meta = await artificialanalysis.fetch(client)
+    assert requests == list(pages)
+    assert meta["benchmark_version"] == expected_version
+    assert meta["terminal_bench_label"] == "Terminal-Bench 4.1"
+    assert meta["frontiercode_label"] == "FrontierCode-AA 2.0"
+    by_slug = {row["source_slug"]: row for row in rows}
+    assert by_slug[entry["slug"]]["frontiercode"] == 44.4
+    assert by_slug["claude-haiku-5-5"]["frontiercode"] is None
+    if page_version:
+        row = by_slug[slug]
+        assert row["effort"] == "low"
+        assert row["frontiercode"] == 0.0
+        assert (row["tokens_per_second"], row["first_answer_seconds"]) == (116.9, 334.6)
+
+
 # ---- Artificial Analysis Coding Agent Index ----
 
 AA_AGENTS = "artificialanalysis-coding-agents.html"
 
 
-def _agents_page(entries: list, version: str = "2.1") -> str:
+def _agents_page(entries: list, version: str = "2.1", comparisons: list | None = None) -> str:
     """A page with the given table in its RSC stream, shaped as the real one is."""
-    import json
-
-    chunk = "68:" + json.dumps(["$", "div", None, {"benchmarkRows": entries}], separators=(",", ":")) + "\n"
+    props = {"benchmarkRows": entries}
+    refs = []
+    if comparisons is not None:
+        props["comparisons"] = []
+        for comparison in comparisons:
+            row, *rest = comparison["rows"]
+            props["comparisons"].append({**comparison, "rows": [f"$69:{len(refs)}", *rest]})
+            refs.append(row)
+    chunk = "68:" + json.dumps(["$", "div", None, props], separators=(",", ":"))
+    chunk += "\n69:" + json.dumps(refs, separators=(",", ":")) + "\n"
     version_text = f"Artificial Analysis Coding Agent Index v{version} · Higher is better" if version else ""
-    return (
-        f"<html><body><div>{version_text}</div>"
-        f"<script>self.__next_f.push([1,{json.dumps(chunk)}])</script></body></html>"
-    )
+    return f"<html><body><div>{version_text}</div>{_rsc_script(chunk)}</body></html>"
 
 
 def _agent_entries() -> list[dict]:
-    import json
-
     stream = artificialanalysis._payload(fixture(AA_AGENTS))
     start = stream.find('"benchmarkRows":[') + len('"benchmarkRows":')
     table, _ = json.JSONDecoder().raw_decode(stream, start)
     return [aa_agents._resolve(stream, entry) for entry in table]
+
+
+@pytest.fixture
+def split_agent_entries():
+    template = next(row for row in _agent_entries() if row["agentSlug"] == "codex")
+    main = [
+        {**template, "id": f"main-{i}", "model": template["model"] if i < 38 else None}
+        for i in range(46)
+    ]
+    comparisons = []
+    for group, model_slug in enumerate(("gpt-6-luna", "glm-5-3-flash")):
+        rows = [
+            {**main[group], "indexScore": 0.01, "agentSlug": "duplicate"},
+            *[
+                {
+                    **template,
+                    "id": f"{model_slug}-{i}",
+                    "model": template["model"] if i < 12 else None,
+                    "agentSlug": None if i % 2 == 0 else "",
+                    "harnessSlug": ("devin-cli", "qwen-code", "pi", "mini-swe-agent")[i % 4],
+                }
+                for i in range(13)
+            ],
+        ]
+        comparisons.append({"modelSlug": model_slug, "rows": rows})
+    return main, comparisons
+
+
+def test_aa_agents_combines_the_split_table(split_agent_entries):
+    main, comparisons = split_agent_entries
+    rows, meta = aa_agents.parse(_agents_page(main, comparisons=comparisons))
+    assert meta["row_count"] == len(rows) == 72
+    assert meta["named_count"] == 62
+    expected = {entry["id"]: entry["harnessSlug"] for c in comparisons for entry in c["rows"][1:]}
+    expected.update({entry["id"]: entry["agentSlug"] for entry in main})
+    by_id = {row["source_id"]: row for row in rows}
+    assert {row_id: row["harness"] for row_id, row in by_id.items()} == expected
+    for entry in main[:2]:
+        assert by_id[entry["id"]]["score"] == round(entry["indexScore"] * 100, 1)
+
+
+def test_aa_agents_refuses_the_split_table_without_comparisons(split_agent_entries):
+    main, _ = split_agent_entries
+    with pytest.raises(ValueError, match="read 46 rows"):
+        aa_agents.parse(_agents_page(main))
+
+
+def test_aa_agents_refuses_comparison_rows_whose_components_differ(split_agent_entries):
+    main, comparisons = split_agent_entries
+    rows = comparisons[1]["rows"]
+    rows[1] = {**rows[1], "evals": rows[1]["evals"][:2]}
+    with pytest.raises(ValueError, match="components"):
+        aa_agents.parse(_agents_page(main, comparisons=comparisons))
 
 
 def test_aa_agents_reads_the_whole_table():

@@ -11,7 +11,7 @@
      same rule as blinkneuron.eu: an explicit choice wins, otherwise the system setting does. -->
 <script>try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0e14'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' fill='%23e8ecf1' text-anchor='middle'>n</text></svg>">
-<link rel="stylesheet" href="/style.css?v=2.20.0">
+<link rel="stylesheet" href="/style.css?v=2.22">
 </head>
 <body>
 <div class="wrap">
@@ -72,9 +72,10 @@
         <p id="verdict-sub"></p>
       </div>
       <div class="controls">
-        <button class="toggle" id="toggle-all" aria-pressed="false">Show models we cannot run</button>
+        <button class="toggle caveat" id="toggle-all" aria-pressed="false">Include models we cannot run</button>
       </div>
     </div>
+    <p class="note" id="showing-all-note" hidden>Showing models disabled for us or not sold by Copilot — verdicts below may include models we cannot run.</p>
     <p class="note" id="benchmark-note" hidden></p>
     <p class="note" id="pricing-note" hidden></p>
     <div class="verdicts" id="verdicts"></div>
@@ -90,7 +91,7 @@
         <p class="dim" id="map-sub" style="margin:.5rem 0 0;max-width:74ch"></p>
       </div>
       <div class="controls">
-        <button class="toggle" id="toggle-market" aria-pressed="false">Show the rest of the market</button>
+        <button class="toggle" id="toggle-market" aria-pressed="false">Include the rest of the market</button>
       </div>
     </div>
     <div class="map-tabs" id="map-tabs" role="radiogroup" aria-label="Chart"></div>
@@ -172,9 +173,9 @@
           <th>Model · effort</th>
           <th>Harness</th>
           <th class="num" title="Coding Agent Index: the equal-weight mean of the three evaluations">Agent index</th>
-          <th class="num" title="FrontierCode-AA: changes a maintainer would merge">FrontierCode</th>
-          <th class="num" title="Terminal-Bench, run inside the harness">Terminal</th>
-          <th class="num" title="SWE-Atlas-QnA-AA: questions about a repository">Repo Q&amp;A</th>
+          <th class="num" data-component title="FrontierCode-AA: changes a maintainer would merge">FrontierCode</th>
+          <th class="num" data-component title="Terminal-Bench, run inside the harness">Terminal</th>
+          <th class="num" data-component title="SWE-Atlas-QnA-AA: questions about a repository">Repo Q&amp;A</th>
           <th class="num" title="AI credits for one run, from Artificial Analysis's pay-per-token cost">Credits / run</th>
           <th class="num" title="Wall time of one run, in minutes">Min / run</th>
           <th class="num" title="Agent steps in one run">Steps</th>
@@ -230,7 +231,8 @@
         <thead><tr>
           <th>Model · effort</th>
           <th class="num" title="Artificial Analysis Intelligence Index">Intelligence</th>
-          <th class="num" title="Mean of AutomationBench and Terminal-Bench 4.1 — what the subagent is chosen on">Agentic</th>
+          <th class="num" id="models-agentic" title="Mean of AutomationBench and Terminal-Bench — what the subagent is chosen on">Agentic</th>
+          <th class="num" id="models-frontiercode" title="FrontierCode-AA 2.0: coding context only — no pick is made from it">FrontierCode</th>
           <th class="num" title="AI credits for one Intelligence Index task">Credits / task</th>
           <th class="num" title="Minutes one Intelligence Index task takes, reasoning included — the length of one loop">Min / task</th>
           <th data-nosort></th>
@@ -284,6 +286,6 @@
     <button class="toggle primary" id="news-ok" type="button">Got it</button>
   </div>
 </dialog>
-<script src="/app.js?v=2.20.0"></script>
+<script src="/app.js?v=2.22"></script>
 </body>
 </html>

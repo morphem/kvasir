@@ -647,7 +647,7 @@ function renderVerdicts(view, animate) {
           <div class="metric"><b data-count="card-${role.id}-task" data-value="${slot.per_task_credits ?? ""}"></b><span>credits / task</span></div>
           ${
             role.id === "subagent"
-              ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>runs / day spare</span></div>`
+              ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>${slot.extra_per_day === 1 ? "run" : "runs"} / day spare</span></div>`
               : `<div class="metric"><b data-count="card-${role.id}-month" data-value="${slot.month_credits ?? ""}"></b><span>base credits / mo</span></div>`
           }
         </div>
@@ -665,6 +665,7 @@ function renderVerdicts(view, animate) {
   });
   runCounters(box, animate);
 
+  $("#showing-all-note").hidden = !view.showing_all;
   renderBenchmarkNote(view);
   renderPricingNote(view);
 
@@ -782,6 +783,14 @@ function bar(fraction, tone) {
   return `<span class="meter"><i class="${tone}" style="width:${width}%"></i></span>`;
 }
 
+function terminalBenchLabel(view) {
+  return (view && view.terminal_bench_label) || "Terminal-Bench";
+}
+
+function frontierCodeLabel(view) {
+  return (view && view.frontiercode_label) || "FrontierCode-AA 2.0";
+}
+
 function propertyRows(pick, view) {
   const speed = pick.speed || {};
   const scales = view._scales || { speed: 1 };
@@ -807,7 +816,7 @@ function propertyRows(pick, view) {
       "terminal",
       pick.terminal_bench === null || pick.terminal_bench === undefined
         ? '<span class="dim">not run</span>'
-        : `${pick.terminal_bench.toFixed(1)}% <span class="dim">Terminal-Bench</span>`,
+        : `${pick.terminal_bench.toFixed(1)}% <span class="dim">${escapeHtml(terminalBenchLabel(view))}</span>`,
       "",
     ],
     [
@@ -815,6 +824,14 @@ function propertyRows(pick, view) {
       pick.automation_bench === null || pick.automation_bench === undefined
         ? '<span class="dim">not run</span>'
         : `${pick.automation_bench.toFixed(1)}% <span class="dim">AutomationBench</span>`,
+      "",
+    ],
+    /* Coding context only: no role is chosen on it. A zero is a score, null is not run. */
+    [
+      "frontiercode",
+      pick.frontiercode === null || pick.frontiercode === undefined
+        ? '<span class="dim">not run</span>'
+        : `${pick.frontiercode.toFixed(1)}% <span class="dim">${escapeHtml(frontierCodeLabel(view))}</span>`,
       "",
     ],
     [
@@ -1011,7 +1028,7 @@ const MAPS = {
     split: () => ({ x: 1, label: "$1 a task" }),
     corner: "better agent, cheaper",
     sub: () =>
-      "The subagent's chart: the mean of AutomationBench and Terminal-Bench 4.1 — multi-step work " +
+      `The subagent's chart: the mean of AutomationBench and ${terminalBenchLabel(state.view)} — multi-step work ` +
       "across tools and a terminal — against what one index task costs. Only variants scored on both " +
       "appear. Each half of the cost axis has its own scale, so $1 sits in the middle.",
   },
@@ -1861,6 +1878,7 @@ function renderModels(view) {
         }</td>
         <td class="num" data-sort="${candidate.score ?? ""}">${idx(candidate.score)}</td>
         <td class="num dim" data-sort="${agentic(candidate) ?? ""}">${idx(agentic(candidate))}</td>
+        <td class="num dim" data-sort="${candidate.frontiercode ?? ""}">${idx(candidate.frontiercode)}</td>
         <td class="num" data-sort="${cr ?? ""}">${
           cr === null ? '<span class="dim" title="Artificial Analysis has not priced it">not priced</span>' : credits(cr)
         }</td>
@@ -1894,7 +1912,7 @@ function renderModels(view) {
         tag(`<tr class="off${model.key === requestedKey ? " row-focus" : ""}">
           <td data-sort="${escapeHtml(model.label)}">${escapeHtml(model.label)}${eddaLink(model.key, "Card")}
             <span class="dim" style="font-size:.75rem"> · not scored at a named effort</span></td>
-          <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
+          <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td></td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
           <td class="num" data-sort="${model.drift ?? ""}">${model.drift ? Math.round(model.drift) : "—"}</td>
@@ -1915,9 +1933,12 @@ function renderModels(view) {
       `Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
       `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
       `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
-      `Terminal-Bench 4.1 — what the subagent is chosen on.` +
+      `${terminalBenchLabel(view)} — what the subagent is chosen on. ${frontierCodeLabel(view)} ` +
+      `(changes a maintainer would merge) is shown for context; no pick is made from it.` +
       (state.showAll ? "" : " Models switched off for us, or never scored, appear with the full board.");
   }
+  $("#models-agentic").title = `Mean of AutomationBench and ${terminalBenchLabel(view)} — what the subagent is chosen on`;
+  $("#models-frontiercode").title = `${frontierCodeLabel(view)}: changes a maintainer would merge — coding context only, no pick is made from it`;
   makeSortable("models", { index: 1, dir: -1 });
 }
 
@@ -1929,6 +1950,30 @@ function renderModels(view) {
    effort are listed by name only. */
 
 const AGENT_COMPONENTS = ["frontiercode", "terminal_bench", "swe_atlas_qna"];
+const COMPONENT_HEADS = {
+  frontiercode: ["FrontierCode", "changes a maintainer would merge"],
+  terminal_bench: ["Terminal", "agentic coding in a terminal, run inside the harness"],
+  swe_atlas_qna: ["Repo Q&A", "questions about a repository"],
+};
+
+/* The three component columns follow the reading: their names and versions come from the
+   snapshot (`components`), in the page's fixed order. An older snapshot without them keeps the
+   static headers. The <th> elements stay, so the sort handlers bound to them survive. */
+function renderComponentHeads(components) {
+  const heads = [...document.querySelectorAll("#agents th[data-component]")];
+  const byKey = Object.fromEntries((components || []).map((c) => [c.key, c]));
+  const keys = [
+    ...AGENT_COMPONENTS.filter((key) => byKey[key]),
+    ...Object.keys(byKey).filter((key) => !AGENT_COMPONENTS.includes(key)),
+  ];
+  if (keys.length !== heads.length) return AGENT_COMPONENTS;
+  keys.forEach((key, i) => {
+    const [short, what] = COMPONENT_HEADS[key] || [byKey[key].name || key, ""];
+    heads[i].textContent = short;
+    heads[i].title = `${byKey[key].name || short}${what ? `: ${what}` : ""}`;
+  });
+  return keys;
+}
 const percent = (value) =>
   value === null || value === undefined ? "—" : `${Math.round(value * 100)}%`;
 
@@ -1999,9 +2044,10 @@ function renderAgents(view) {
       "rows are a setup you can run as it is; the others show what the model does in its maker's harness.";
   }
 
+  const componentKeys = renderComponentHeads(agents.components);
   agents.rows.forEach((row) => {
     const off = row.available === false;
-    const components = AGENT_COMPONENTS.map((key) => (row.components || {})[key]);
+    const components = componentKeys.map((key) => (row.components || {})[key]);
     body.append(
       tag(`<tr class="${off ? "off" : ""}">
         <td class="pick-cell" data-sort="${escapeHtml(row.label)}">${escapeHtml(row.label.split(" · ")[0])}<em>${escapeHtml(
@@ -2096,12 +2142,16 @@ function renderMethod(view) {
       throughput: more runs, not dearer models.</div>
     <div>The subagent is what the architect hands a sub-task to and does not watch. It is chosen on
       Artificial Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench
-      (multi-step work across tools and APIs) and Terminal-Bench 4.1 (agentic coding in a terminal),
+      (multi-step work across tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal),
       averaged. It starts at the cheapest model that reaches
       ${Math.round(assumptions.subagent_bar * 100)}% of the agentic leader and climbs while an agentic
       point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}. Both evaluations run in
       Artificial Analysis's own agent harness, and cost and time per task still come from the
       Intelligence Index runs.</div>
+    <div>${escapeHtml(frontierCodeLabel(view))} — Artificial Analysis's coding evaluation of changes a
+      maintainer would merge — is shown on every card and in the Models table as coding context, at
+      the same effort as the other numbers. No role is chosen on it, and it changes no pick; "not
+      run" means the variant has no score at that effort.</div>
     <div>Patience sets the longest the worker and the subagent may take over one task — Artificial
       Analysis's time per index task, reasoning included: ${escapeHtml(levels)}. They are the loops,
       so one slow loop makes the whole session slow; the architect plans once and is never on this
@@ -2165,7 +2215,6 @@ function setShowAll(showAll) {
   state.showAll = showAll;
   const button = $("#toggle-all");
   button.setAttribute("aria-pressed", String(showAll));
-  button.textContent = showAll ? "Only what we can run" : "Show models we cannot run";
 }
 
 async function fetchView(showAll) {
@@ -2213,7 +2262,6 @@ async function load({ animate = false, initial = false } = {}) {
       state.market = true;
       const button = $("#toggle-market");
       button.setAttribute("aria-pressed", "true");
-      button.textContent = "Only what we can start";
     }
   }
   const levels = (view.patience || []).map((p) => p.id);
@@ -2242,7 +2290,6 @@ $("#toggle-all").addEventListener("click", () => {
 $("#toggle-market").addEventListener("click", (event) => {
   state.market = !state.market;
   event.currentTarget.setAttribute("aria-pressed", String(state.market));
-  event.currentTarget.textContent = state.market ? "Only what we can start" : "Show the rest of the market";
   hideTip();
   renderMap(state.view);
 });
@@ -2252,7 +2299,6 @@ $("#toggle-market").addEventListener("click", (event) => {
 $("#toggle-ladder").addEventListener("click", (event) => {
   state.everyVariant = !state.everyVariant;
   event.currentTarget.setAttribute("aria-pressed", String(state.everyVariant));
-  event.currentTarget.textContent = state.everyVariant ? "Frontier only" : "Show every variant";
   renderLadder(state.view);
 });
 

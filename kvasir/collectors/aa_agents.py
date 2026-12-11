@@ -6,16 +6,15 @@ agentic evaluations, and publishes one row per harness + model + effort: the ind
 three component scores, cost and wall time per run, steps, tokens and safety counts, all from
 the same runs. It is context for the role cards, never a score a role is chosen on.
 
-Where the numbers are. As on the leaderboard, in the RSC stream of the page: the full table is
-the value of `"benchmarkRows":[…]` (68 rows on 2026-12-01). A second array, `"rows"`, holds the
-headline cards only and is ignored. The index version ("Coding Agent Index v2.1") is only in
-the server-rendered HTML, never in the stream.
+The RSC stream held the full table in `benchmarkRows` on 2026-12-01. Since 2026-12-08,
+`comparisons` also contains rows for each model tested across harnesses. Merge the two
+tables by ID, with priority for `benchmarkRows`. The top-level `rows` holds headline cards.
+The server-rendered HTML supplies the index version ("Coding Agent Index v2.1").
 
 Identity is by rule, never by display name: `model_key(model.release.shortName)` plus
 `model.effort.slug`. A row with no model, a router (two models in one row) or a reasoning row
 with no effort has no single model at a named effort: it is archived with `identified: false`
-and never shown with numbers. The harness is keyed on `agentSlug` — the display names have two
-spellings for one harness ("Copilot CLI" / "GitHub Copilot CLI").
+and never shown with numbers. Use `agentSlug` for the harness, or `harnessSlug` if it is empty.
 
 The stream is the site's implementation detail, not an API, so the parser refuses a half-read
 page: fewer than MIN_ROWS rows, fewer than MIN_NAMED identified rows with a cost and a wall
@@ -46,6 +45,7 @@ MIN_ROWS = 50
 MIN_NAMED = 40
 
 _ROWS_KEY = '"benchmarkRows":['
+_COMPARISONS_KEY = '"comparisons":['
 _VERSION = re.compile(r"Coding Agent Index v(\d+(?:\.\d+)*)")
 # "frontiercode-v2.0" -> "frontiercode", "terminal-bench-v4" -> "terminal_bench": a component
 # keeps its key across its own version bumps; the version is in meta.
@@ -103,7 +103,7 @@ def _row(entry: dict) -> dict:
         "vendor": vendor_of(key) if key else "",
         "source_id": entry.get("id"),
         "source_name": entry.get("displayLabel") or "",
-        "harness": entry.get("agentSlug") or "",
+        "harness": entry.get("agentSlug") or entry.get("harnessSlug") or "",
         "harness_name": entry.get("agentName") or "",
         "copilot_harness": (entry.get("agentCreator") or {}).get("slug") == COPILOT_CREATOR,
         "unavailable": bool(entry.get("isUnavailable")),
@@ -186,14 +186,22 @@ def parse(raw: str) -> tuple[list[dict], dict]:
 
     stream = _payload(raw)
     start = stream.find(_ROWS_KEY)
-    table: list = []
+    if start < 0:
+        raise ValueError("aa-agents: read 0 rows — page shape changed")
+    decoder = json.JSONDecoder()
+    entries, _ = decoder.raw_decode(stream, start + len(_ROWS_KEY) - 1)
+    start = stream.find(_COMPARISONS_KEY)
     if start >= 0:
-        try:
-            table, _ = json.JSONDecoder().raw_decode(stream, start + len(_ROWS_KEY) - 1)
-        except json.JSONDecodeError:
-            table = []
-    table = [_resolve(stream, entry) for entry in table]
-    table = [entry for entry in table if isinstance(entry, dict) and entry.get("id")]
+        comparisons, _ = decoder.raw_decode(stream, start + len(_COMPARISONS_KEY) - 1)
+        for comparison in comparisons:
+            entries.extend(comparison["rows"])
+
+    by_id = {}
+    for entry in entries:
+        row = _resolve(stream, entry)
+        if isinstance(row, dict) and row.get("id"):
+            by_id.setdefault(row["id"], row)
+    table = list(by_id.values())
     if len(table) < MIN_ROWS:
         raise ValueError(f"aa-agents: read {len(table)} rows — page shape changed")
 

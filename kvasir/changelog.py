@@ -17,6 +17,36 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.22",
+        "date": "2026-12-11",
+        "title": "Coding agent readings back, FrontierCode as context",
+        "items": [
+            {
+                "text": "The Coding agents tab reads the whole Coding Agent Index again, including "
+                "the rows Artificial Analysis now lists per model across harnesses. MAI Code 2 and "
+                "2.1 in the Copilot harness are back, and the three component columns carry the "
+                "names and versions the source gives them.",
+                "where": {"panel": "agents"},
+            },
+            {
+                "text": "Each role card and the All models table show FrontierCode-AA 2.0 "
+                "(changes a maintainer would merge) at the pick's effort. It is coding context "
+                "only: no pick is made from it, and \"not run\" means no score at that effort.",
+                "where": {"panel": "models"},
+            },
+            {
+                "text": "The switch above the verdict now always says what it does: \"Include "
+                "models we cannot run\". When it is on it turns amber, and a note above the cards "
+                "says the verdicts may name models we cannot run.",
+            },
+            {
+                "text": "The Intelligence Index version is read in full (v5.0.2, not v5.0), so a "
+                "point release of the index is tracked like any other version change.",
+                "where": {"panel": "method"},
+            },
+        ],
+    },
+    {
         "version": "2.21",
         "date": "2026-12-11",
         "title": "More Edda model cards",

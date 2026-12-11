@@ -24,7 +24,14 @@ from .collect import (
     capture_recommendation,
     collect_all,
 )
-from .collectors import ARCHIVED_ON_PAGE, MODULES, RETIRED_SOURCES, SOURCE_LABELS, livenerf
+from .collectors import (
+    ARCHIVED_ON_PAGE,
+    MODULES,
+    RETIRED_SOURCES,
+    SOURCE_LABELS,
+    artificialanalysis,
+    livenerf,
+)
 from .config import settings
 from .naming import display_name
 
@@ -248,6 +255,8 @@ def view(all: bool = Query(False, description="include models hidden by configur
             "generated_at": db.now_iso(),
             "benchmark_version": aa_meta.get("benchmark_version"),
             "benchmark_history": db.benchmark_versions(settings.db_path, "artificialanalysis"),
+            "terminal_bench_label": aa_meta.get("terminal_bench_label", "Terminal-Bench"),
+            "frontiercode_label": aa_meta.get("frontiercode_label", artificialanalysis.FRONTIERCODE_LABEL),
             "sources": _sources_block(),
             "drift": _drift_block(ai_rows),
             "archive": db.archive_stats(settings.db_path),

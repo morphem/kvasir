@@ -381,6 +381,10 @@ button.toggle:hover { color: var(--text); border-color: var(--dim); }
 button.toggle[aria-pressed="true"] {
   color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, transparent); border-color: color-mix(in srgb, var(--cyan) 50%, transparent);
 }
+/* Opening the board to models we cannot run is a caveat, not a fit: amber, never cyan. */
+button.toggle.caveat[aria-pressed="true"] {
+  color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+}
 
 footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--edge); color: var(--dim); font-size: 0.85rem; }
 footer a { color: var(--dim); }

@@ -56,6 +56,7 @@ URL = os.environ.get(
 )
 SITE_URL = "https://artificialanalysis.ai/models"
 LABEL = "Artificial Analysis"
+FRONTIERCODE_LABEL = "FrontierCode-AA 2.0"
 
 MIN_ROWS = 200
 MIN_PRICED = 50
@@ -67,7 +68,7 @@ _CHUNK = re.compile(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', re.S)
 # the same way but carry no index score, which is how they are told apart below. Slugs are not
 # all lowercase kebab: "qwen3-0.6b-instruct", "QwQ-32B-Preview".
 _RECORD = re.compile(r'\{"id":"[0-9a-f-]{36}","slug":"[A-Za-z0-9.-]+"')
-_VERSION = re.compile(r"Intelligence Index v(\d+(?:\.\d+)?)")
+_VERSION = re.compile(r"Intelligence Index v(\d+(?:\.\d+)*)")
 # The leaderboard table used to be a top-level ``models`` value. Since 17 October 2026 it
 # is passed to the client component as ``initialModels``. Keep both shapes readable: saved
 # fixtures and old pages use the first one, while the live page uses the second.
@@ -120,6 +121,20 @@ def _round(value: float | None, places: int = 1) -> float | None:
     return None if value is None else round(value, places)
 
 
+def _frontiercode(value) -> float | None:
+    if type(value) in (int, float) and 0 <= value <= 1:
+        return _round(value * 100)
+    return None
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(map(int, version.split("."))) if version else ()
+
+
+def _benchmark_version(raw: str) -> str:
+    return max(_VERSION.findall(raw), key=_version_key, default="")
+
+
 def _by_id(stream: str) -> dict[str, dict]:
     return {record["id"]: record for record in _records(stream).values()}
 
@@ -129,6 +144,7 @@ def _row(record: dict) -> dict:
     key = model_key(name)
     cost = _num(((record.get("intelligenceIndexCostPerTask") or {}).get("cost") or {}).get("total"))
     tokens = _num((record.get("intelligenceIndexOutputTokensPerTask") or {}).get("output"))
+    headline = record.get("headline") or {}
     first_answer = record.get("timeToFirstAnswerToken") or {}
     terminal = _num(record.get("terminalBench41"))
     automation = _num(record.get("automationBenchPartialScore"))
@@ -148,11 +164,15 @@ def _row(record: dict) -> dict:
         "output_tokens": round(tokens) if tokens is not None else None,
         "terminal_bench": _round(terminal * 100) if terminal is not None else None,
         "automation_bench": _round(automation * 100) if automation is not None else None,
+        "frontiercode": _frontiercode(record.get("frontierCode20")),
         "tokens_per_second": _round(
-            _num((record.get("timescaleData") or {}).get("medianOutputSpeed"))
+            _num(headline.get("outputSpeed"))
+            or _num((record.get("timescaleData") or {}).get("medianOutputSpeed"))
         ),
         # A zero here is an empty bar, not an instant answer — absent is absent.
-        "first_answer_seconds": _round(_num(first_answer.get("total")) or None),
+        "first_answer_seconds": _round(
+            _num(headline.get("timeToFirstAnswerToken")) or _num(first_answer.get("total")) or None
+        ),
         "thinking_seconds": _round(_num(first_answer.get("reasoning")) or None),
         "end_to_end_seconds": _round(
             _num((record.get("endToEndResponseTime") or {}).get("total")) or None
@@ -173,19 +193,21 @@ def _measured(entry: dict) -> dict:
     # table used the "median…" names and flat benchmark fields; since then outputSpeed,
     # timeToFirstAnswerToken and a "scores" map. Neither carries the other's.
     cost = _num(entry.get("intelligenceIndexCostPerTask"))
+    scores = entry.get("scores") or {}
     # Terminal-Bench 4.1 only (index v5.0.2, 24 November 2026): the same tasks as 4.0 with new
     # verifiers, so the two differ by up to 2.5 points for one model. Never fall back to 4.0 —
     # a mix of versions is not comparable, and new models (Step 5) carry only 4.1.
     terminal = _num(entry.get("terminalBench41"))
     if terminal is None:
-        terminal = _num((entry.get("scores") or {}).get("terminalbench-4-1"))
+        terminal = _num(scores.get("terminalbench-4-1"))
     # Multi-step work across tools and APIs: the closest measure of a delegated subagent.
-    automation = _num((entry.get("scores") or {}).get("automationbench-aa"))
+    automation = _num(scores.get("automationbench-aa"))
     measured = {
         "source_name": entry["name"],
         "score": _round(_num(entry.get("intelligenceIndex"))),
         "cost_uusd": usd_to_uusd(cost),
         "terminal_bench": _round(terminal * 100) if terminal is not None else None,
+        "frontiercode": _frontiercode(scores.get("frontiercode-2-0")),
         "tokens_per_second": _round(
             _num(entry.get("medianOutputTokensPerSecond")) or _num(entry.get("outputSpeed"))
         ),
@@ -243,17 +265,15 @@ def parse_variant(raw: str, slug: str) -> tuple[dict, str]:
     record = _records(_payload(raw)).get(slug)
     if record is None:
         raise ValueError(f"artificialanalysis: no record for {slug} on its own page")
-    version = _VERSION.search(raw)
-    return _row(record), version.group(1) if version else ""
+    return _row(record), _benchmark_version(raw)
 
 
 def parse_release(raw: str) -> tuple[dict[str, dict], str]:
     """Every variant record on a release's page, by record id, and the index version it names."""
-    version = _VERSION.search(raw)
     rows = {
         record_id: _row(record) for record_id, record in _by_id(_payload(raw)).items()
     }
-    return rows, version.group(1) if version else ""
+    return rows, _benchmark_version(raw)
 
 
 def off_board(rows: list[dict], sold: set[str], archived: list[dict]) -> dict[str, str]:
@@ -355,11 +375,12 @@ async def fetch(client) -> tuple[list[dict], dict]:
     response = await client.get(URL, follow_redirects=True)
     response.raise_for_status()
     board = parse_board(response.text)
+    version = _benchmark_version(response.text)
 
     archived, meta = db.latest(settings.db_path, SOURCE)
     known = {row["source_slug"]: row for row in archived if row.get("source_slug")}
     folded = meta.get("folded") or {}
-    version = meta.get("benchmark_version") or ""
+    archived_version = meta.get("benchmark_version") or ""
     # The archive's variants and fold losers by record id, for entries that carry no slug.
     slug_of = {row["source_id"]: row["source_slug"] for row in archived if row.get("source_id")}
     slug_of.update({info["source_id"]: slug for slug, info in folded.items() if info.get("source_id")})
@@ -381,8 +402,7 @@ async def fetch(client) -> tuple[list[dict], dict]:
         page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
         page.raise_for_status()
         pages[slug], page_version = parse_variant(page.text, slug)
-        # A new index version re-scores every variant, so the pages carry it in.
-        version = page_version or version
+        version = max(version, page_version, key=_version_key)
         await asyncio.sleep(PAGE_PAUSE_S)
 
     for release, entries in releases.items():
@@ -391,7 +411,7 @@ async def fetch(client) -> tuple[list[dict], dict]:
         page = await client.get(f"{SITE_URL}/{release}", follow_redirects=True)
         page.raise_for_status()
         rows, page_version = parse_release(page.text)
-        version = page_version or version
+        version = max(version, page_version, key=_version_key)
         for entry in entries:
             row = rows.get(entry.get("id"))
             if row is None:
@@ -410,7 +430,8 @@ async def fetch(client) -> tuple[list[dict], dict]:
         if page.status_code == 404:
             continue  # the site retired it: it joins the models nobody scores
         page.raise_for_status()
-        found, _ = parse_release(page.text)
+        found, page_version = parse_release(page.text)
+        version = max(version, page_version, key=_version_key)
         extra.extend(row for row in found.values() if row["model_key"] == key)
         await asyncio.sleep(PAGE_PAUSE_S)
     if extra:
@@ -424,4 +445,11 @@ async def fetch(client) -> tuple[list[dict], dict]:
                 for slug, row in losers.items()
             }
         )
+    meta["benchmark_version"] = version or archived_version
+    meta["terminal_bench_label"] = (
+        "Terminal-Bench 4.1" if any(row.get("terminal_bench") is not None for row in rows) else None
+    )
+    meta["frontiercode_label"] = (
+        FRONTIERCODE_LABEL if any(row["frontiercode"] is not None for row in rows) else None
+    )
     return rows, meta
