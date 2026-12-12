@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10",
+  "generatedAt": "2026-12-12",
   "origin": "https://edda.blinkneuron.eu",
   "models": {
     "gpt-oss-120b": {
@@ -183,6 +183,13 @@
       "url": "https://edda.blinkneuron.eu/models/muse-wonder/",
       "releaseDate": "2026-10-12",
       "cardDate": "2026-10-12"
+    },
+    "gpt-6.3-astra": {
+      "id": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "url": "https://edda.blinkneuron.eu/models/gpt-6-3-astra/",
+      "releaseDate": "2026-12-11",
+      "cardDate": "2026-12-11"
     }
   }
 }
