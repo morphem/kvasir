@@ -7,7 +7,7 @@ models-and-pricing docs** (what we can actually pick at work, and what it bills)
 roles: architect, worker, subagent, filled per AI-credit tier and per patience setting.
 CursorBench scored the board until 2026-09-22; its archive stays readable. **AI Stupid Level**
 (drift: is this model quietly getting worse) was polled until 2026-11-26, when its data API became
-paid-only; it is in `RETIRED_SOURCES`, the Drift tab shows its last reading with its date, and the
+paid-only; it is in `RETIRED_SOURCES`, Method's "Archived drift" section shows its last reading with its date, and the
 drift veto is off (`recommend.DRIFT_LIVE`). A replacement is a separate owner decision. Python + FastAPI + SQLite in a single container on Unraid,
 served at `kvasir.blinkneuron.eu`. State is a SQLite archive under `/data`; there is no other
 persistence and no external database. **Everything shipped is English — code, comments, docs,
@@ -184,7 +184,7 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
   "Not run as a coding agent at <effort>" with the nearest measured effort of the same model and
   its harness — never an estimate. No pick or plan reads it; the phase 2 options are open in
   `docs/proposals/coding-agent-index.md`. Wall minutes per run are not the patience clock.
-- **LiveNerf is a note, not a veto.** One line on the Drift tab: Opus 5.5 through Claude Code on a
+- **LiveNerf is a note, not a veto.** One line under Method's "Archived drift": Opus 5.5 through Claude Code on a
   Claude Max subscription, knowledge and reasoning questions, not coding, not Copilot — and the
   line says so. It replaces nothing of AI Stupid Level's role.
 - **Excluded models are excluded, never dropped.** Collection and archiving always cover everything

@@ -104,7 +104,7 @@ class Settings:
     disabled_models: list[str] = field(
         default_factory=lambda: _csv(
             "KVASIR_DISABLED_MODELS",
-            os.environ.get("KVASIR_HIDDEN_MODELS", "grok-4.5,grok-4.6,fable,kimi-k2.7,gpt-6-astra,gpt-6.2-astra"),
+            os.environ.get("KVASIR_HIDDEN_MODELS", "grok-4.5,grok-4.6,fable,kimi-k2.7,gpt-6-astra,gpt-6.2-astra,gpt-6.3-astra"),
         )
     )
 
@@ -126,6 +126,13 @@ class Settings:
         default_factory=lambda: _secret(
             "KVASIR_STUPIDLEVEL_API_KEY", os.environ.get("KVASIR_DATA_DIR", "/data")
         )
+    )
+
+    # The operator token for POST /api/refresh. Empty means the route is off: the page is
+    # public, and a manual round reads four third-party sites. Read like the key above, from
+    # the environment or from refresh_token.key / secrets.env in the data volume.
+    refresh_token: str = field(
+        default_factory=lambda: _secret("KVASIR_REFRESH_TOKEN", os.environ.get("KVASIR_DATA_DIR", "/data"))
     )
 
     request_timeout_s: int = _int("KVASIR_REQUEST_TIMEOUT", 30)

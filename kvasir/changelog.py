@@ -17,6 +17,56 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.23",
+        "date": "2026-12-13",
+        "title": "Stricter picks, five tabs, the verdict first on a phone",
+        "items": [
+            {
+                "text": "A pick now has to be one you can start. Until GitHub Copilot's model list "
+                "is read, the page names no model. A worker or subagent seat can stay empty, and "
+                "the card says which rule emptied it. The patience limit compares exact seconds: "
+                "a task of 182 seconds no longer passes the 3-minute limit as \"3.0 min\".",
+            },
+            {
+                "text": "GPT-6.3 Astra is switched off for us by default, like the other disabled "
+                "families. It stays in the tables with the full board open.",
+                "where": {"panel": "models"},
+            },
+            {
+                "text": "When the worker and the subagent are the same model at the same effort, "
+                "the card says so in one line. The subagent's spare capacity is counted in extra "
+                "index tasks.",
+            },
+            {
+                "text": "On a phone the three picks come first. Healthy sources fold into one "
+                "line under the verdict; a failing or stale source, an assumed credit rate and "
+                "the archived drift source stay in view.",
+            },
+            {
+                "text": "Five tabs instead of seven. The value ladder is a fold-out under the cost "
+                "chart, and the archived AI Stupid Level table and the LiveNerf note are under "
+                "Method, \"Archived drift\". Old #value and #drift links still open them.",
+                "where": {"panel": "map", "map": "cost"},
+            },
+            {
+                "text": "All models names a coding alternative for the selected worker: a "
+                "variant within the same bounds that scores higher on FrontierCode-AA 2.0 for "
+                "no more credits a task. Context only: it changes no pick.",
+                "where": {"panel": "models"},
+            },
+            {
+                "text": "The Coding agents tab leads with the highest measured run for an enabled "
+                "model, and each row links to Bifrost to compare its harness with Copilot CLI.",
+                "where": {"panel": "agents"},
+            },
+            {
+                "text": "Budget has a \"Recent verdict change\" fold-out: the last time a role "
+                "changed model or effort at the selected tier and patience, with its date.",
+                "where": {"panel": "budget"},
+            },
+        ],
+    },
+    {
         "version": "2.22",
         "date": "2026-12-11",
         "title": "Coding agent readings back, FrontierCode as context",
@@ -612,5 +662,8 @@ VERSION = CHANGELOG[0]["version"]
 
 # The page's panel ids and map ids, which a "show me" button may open. Kept here so a test can
 # hold every entry to them; the page itself defines the same ids in web/app.js.
-PANELS = {"map", "budget", "value", "agents", "models", "drift", "method"}
+PANELS = {"map", "budget", "agents", "models", "method"}
+# Panels that were merged into another in v2.23. Older entries keep their destination; the page
+# opens the panel that holds it now (Value ladder under the cost chart, Archived drift in Method).
+LEGACY_PANELS = {"value": "map", "drift": "method"}
 MAPS = {"cost", "time", "agentic", "tokens"}

@@ -1,8 +1,8 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (in progress on `main`):** Implement approved **EXP-01 Batches A, B, and C** (`v2.23`): planner eligibility/clock/rounding fixes, worker shared-pick copy and safe `?model=` handling, stricter AA Coding Agent Index + live `"$undefined"` RSC fix, off-board and archive provenance hardening, `gpt-6.3-astra` added to `KVASIR_DISABLED_MODELS`, operator-token `POST /api/refresh`, 7→5 tab simplification, mobile verdict-first header, FrontierCode Option D coding alternative, Bifrost harness comparator links, and Budget last-change disclosure.
-2. **Explorer (`EXP-02`):** Design Kvasir's second audience lens (**Personal / 3 × $20 subscriptions: OpenAI + Anthropic + Google**, keeping Organisation Copilot as the default view) and a **vanilla ES-module frontend & interactive UX refresh** (zero framework, no build step).
+1. **Controller (completed on `main`, awaiting deploy approval):** Implemented and verified **EXP-01 Batches A, B, and C** (`v2.23`, `212` pytest tests passing, `tools/x1-run` 31/31 screenshots verified): planner eligibility/clock/rounding fixes, worker shared-pick copy and safe `?model=` handling, stricter AA Coding Agent Index + live `"$undefined"` RSC fix, off-board and archive provenance hardening, `gpt-6.3-astra` added to `KVASIR_DISABLED_MODELS`, operator-token `POST /api/refresh`, 7→5 tab simplification, mobile verdict-first header, FrontierCode Option D coding alternative, Bifrost harness comparator links, and Budget last-change disclosure.
+2. **Explorer (`EXP-02`):** Design Kvasir's second audience lens (**Personal / 3 × $20 subscriptions: OpenAI + Anthropic + Google**, keeping Organisation Copilot as the default view) and a **vanilla ES-module frontend & interactive UX refresh** (zero framework, no build step). `main` is now at `v2.23` and ready for `exp/exp-02-<slug>` branching.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.

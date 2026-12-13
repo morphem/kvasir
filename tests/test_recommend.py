@@ -188,6 +188,28 @@ def test_capture_archives_the_verdict_once_per_change():
                 )
 
 
+def test_capture_records_what_the_decision_rested_on():
+    """Benchmark version, workload, shares and the subagent's agentic score, from v2.23 on."""
+    path = os.path.join(tempfile.mkdtemp(prefix="kvasir-prov-"), "kvasir.db")
+    db.init(path)
+    rows = [
+        {**aa_row("plan", "max", 60.0, 2_000_000, minutes=10), "automation_bench": 70.0, "terminal_bench": 60.0},
+        {**aa_row("doer", "low", 45.0, 200_000, minutes=1), "automation_bench": 60.0, "terminal_bench": 50.0},
+    ]
+    db.archive(path, "artificialanalysis", rows, {"benchmark_version": "5.0.2"})
+    db.archive(path, "copilot", sold("plan", "doer"), {"credit_usd": 0.01})
+    assert recommend.capture(path, Settings()) is True
+    record = db.recommendation_history(path)[-1]
+    assert record["benchmark_version"] == "5.0.2"
+    assert record["assumptions"]["budget_shares"] == budget.BUDGET_SHARES
+    assert record["assumptions"]["subagent_bar"] == budget.SUBAGENT_BAR
+    assert record["assumptions"]["tasks_per_day"] == budget.TASKS_PER_DAY
+    heavy = record["plans"]["heavy"]["balanced"]
+    assert heavy["subagent"]["agentic_score"] == 55.0 and heavy["subagent"]["effort"] == "low"
+    assert heavy["architect"]["effort"] == "max" and "agentic_score" not in heavy["architect"]
+    assert set(record) >= {"plans", "credit_usd", "thresholds"}  # older readers keep working
+
+
 def test_capture_refuses_an_incomplete_board():
     """Half the sources is not a verdict; writing one down would be inventing history."""
     path = os.path.join(tempfile.mkdtemp(prefix="kvasir-rec-"), "kvasir.db")

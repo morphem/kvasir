@@ -23,6 +23,32 @@ EFFORT_RANK = {"low": 0, "medium": 1, "high": 2, "xhigh": 3, "max": 4}
 NOT_IN_COPILOT = "not in Copilot"
 NOT_ENABLED = "not enabled for us"
 
+# Bifrost's harness comparator (bifrost.blinkneuron.eu/harnesses) compares control planes in
+# organisation mode. Its ids are its own: Artificial Analysis says `codex`, Bifrost `codex-cli`.
+# Only pairs checked against bifrost/src/data/harness-compare.json (f48d6a3, 2026-12-13) are
+# here; any other harness links to the comparator with no selection, never a guessed id.
+BIFROST_HARNESSES = "https://bifrost.blinkneuron.eu/harnesses/"
+BIFROST_COPILOT = "copilot-cli"
+BIFROST_IDS = {
+    "antigravity-cli": "antigravity-cli",
+    "claude-code": "claude-code",
+    "codex": "codex-cli",
+    "deepseek-harness": "deepseek-harness",
+    "grok-build": "cursor-agent",  # Bifrost: "Grok Build CLI (formerly Cursor Agent CLI)"
+    "mistral-vibe": "mistral-vibe",
+    "opencode": "opencode",
+    "pi": "pi",
+    "qwen-code": "qwen-code",
+}
+
+
+def bifrost_url(harness: str | None) -> str:
+    """The comparator with Copilot CLI beside this harness, or with no selection at all."""
+    other = BIFROST_IDS.get(harness or "")
+    if other is None or other == BIFROST_COPILOT:
+        return f"{BIFROST_HARNESSES}#mode=org"
+    return f"{BIFROST_HARNESSES}#mode=org&cmp={BIFROST_COPILOT}%2C{other}"
+
 
 def _reason(key: str, sold: set[str] | None, disabled: list[str]) -> str | None:
     """Why we cannot start this model, or None when we can. None for `sold` = not known yet."""
@@ -55,6 +81,7 @@ def _view(row: dict, credit_usd: float) -> dict:
         "steps": row.get("steps"),
         "cache_hit_rate": row.get("cache_hit_rate"),
         "fallback_rate": row.get("fallback_rate"),
+        "compare_url": bifrost_url(row.get("harness")),
     }
 
 
@@ -63,10 +90,16 @@ def _named(rows: list[dict]) -> list[dict]:
 
 
 def _best(rows: list[dict]) -> dict | None:
-    """The best harness for one variant: the highest score, the cheaper run on a tie."""
+    """The best harness for one variant: the highest score, the cheaper run on a tie.
+
+    On a tie a known price beats an unknown one: an unpriced run is not a free run.
+    """
     if not rows:
         return None
-    return max(rows, key=lambda r: (r["score"], -(r.get("cost_uusd") or 0)))
+    return max(
+        rows,
+        key=lambda r: (r["score"], r.get("cost_uusd") is not None, -(r.get("cost_uusd") or 0)),
+    )
 
 
 def agent_run(rows: list[dict], key: str, effort: str, credit_usd: float) -> dict:
@@ -175,10 +208,13 @@ def block(
         )
     table.sort(key=lambda r: (-r["score"], r["label"], r["harness_label"] or ""))
 
+    # With no Copilot model list yet, nothing is known to be startable: the default view names
+    # no leader. The full board (`show_all`) still compares every row.
     startable = [row for row in named if reasons[row["model_key"]] is None]
-    top = _best(startable)
+    top = _best(startable) if (sold is not None or show_all) else None
     return {
         "benchmark_version": meta.get("benchmark_version"),
+        "availability_known": sold is not None,
         "version_history": versions,
         "as_of": meta.get("as_of"),
         "captured_at": meta.get("captured_at"),

@@ -17,6 +17,7 @@ builds the board they are filled from, and the views of it the page draws.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 from . import budget, db
@@ -67,6 +68,8 @@ def _speed_block(row: dict, family: dict | None, floor: tuple[float, str] | None
     source = row if own_speed else family
     task_seconds = row.get("task_seconds")
     block = {
+        # Seconds as published decide the patience ceiling; minutes are for display only.
+        "task_seconds": task_seconds or None,
         "task_minutes": round(task_seconds / 60, 1) if task_seconds else None,
         "task_minutes_floor_from": None,
         "tokens_per_second": source.get("tokens_per_second") if source else None,
@@ -76,6 +79,7 @@ def _speed_block(row: dict, family: dict | None, floor: tuple[float, str] | None
         "thinking_seconds": row.get("thinking_seconds"),
     }
     if not task_seconds and floor:
+        block["task_seconds"] = floor[0]
         block["task_minutes"] = round(floor[0] / 60, 1)
         block["task_minutes_floor_from"] = floor[1]
     keys = ("task_minutes", "tokens_per_second", "first_answer_seconds", "end_to_end_seconds")
@@ -212,11 +216,19 @@ def drift_freshness(ai_rows: list[dict]) -> tuple[str | None, float | None]:
 AVAILABLE = "available"
 NOT_IN_COPILOT = "not-in-copilot"
 NOT_ENABLED = "not-enabled"
+UNKNOWN = "availability-unknown"
 
 AVAILABILITY_LABELS = {
     NOT_IN_COPILOT: "not in Copilot",
     NOT_ENABLED: "not enabled for us",
+    UNKNOWN: "Copilot availability not read yet",
 }
+
+# The verdict while GitHub's model list has never been read: no pick can be checked against it.
+PENDING_WHY = (
+    "Waiting for GitHub Copilot's model list: until it is read, nothing says which models we "
+    "can start, so no model is recommended."
+)
 
 
 def in_family(key: str, family: str) -> bool:
@@ -324,35 +336,62 @@ def gaps(roles: dict) -> list[dict]:
     return out
 
 
-def _decision(payload: dict) -> dict:
+def _version_coding_alternative(slot: dict, label: str | None) -> None:
+    """A FrontierCode comparison needs the version it was scored on, or it is not shown."""
+    alt = slot.get("coding_alternative")
+    if alt is None:
+        return
+    if not (label and re.search(r"\d", label)):
+        slot["coding_alternative"] = {"status": "unversioned", "pick": alt.get("pick")}
+        return
+    alt["version"] = label
+
+
+def _decision(payload: dict, benchmark_version: str | None = None) -> dict:
     """The part of a view that is a decision: who won which role, at what price.
 
     Freshness counters, timestamps and the "why" prose are deliberately left out — they
     move on every render and would turn the change log into noise. The credit rate is kept,
     because a change that moves every pick must stay explainable from the archived record.
+    Since v2.23 the record also carries what the decision rested on: the benchmark version the
+    scores came from, the workload model and shares, and the subagent's agentic score.
+    Records written before that lack these fields; nothing is inferred for them.
     """
 
-    def core(pick: dict | None) -> dict | None:
+    def core(slot: dict) -> dict | None:
+        pick = slot.get("pick")
         if not pick:
             return None
-        return {
+        out = {
             "key": pick["key"],
             "effort": pick["effort"],
             "label": pick["label"],
             "score": pick["score"],
             "cost_uusd": pick["cost_uusd"],
         }
+        if slot.get("agentic_score") is not None:
+            out["agentic_score"] = slot["agentic_score"]
+        return out
 
+    assumptions = payload.get("assumptions") or {}
     return {
         "plans": {
             tier_id: {
-                patience_id: {role: core(data.get("pick")) for role, data in plan["roles"].items()}
+                patience_id: {role: core(data) for role, data in plan["roles"].items()}
                 for patience_id, plan in by_patience.items()
             }
             for tier_id, by_patience in payload["plans"].items()
         },
         "credit_usd": payload["credit_usd"],
         "thresholds": payload["thresholds"],
+        "benchmark_version": benchmark_version,
+        "assumptions": {
+            key: assumptions.get(key)
+            for key in (
+                "working_days", "tasks_per_day", "role_mix", "overhead", "budget_shares",
+                "subagent_bar", "fair_usd_per_pp", "quick_share", "patience",
+            )
+        },
     }
 
 
@@ -363,13 +402,15 @@ def capture(db_path: str, cfg) -> bool:
     touching the network; dedup means an unchanged reading costs one hash. Returns
     whether a new decision was written.
     """
-    aa_rows, _ = db.latest(db_path, "artificialanalysis")
+    aa_rows, aa_meta = db.latest(db_path, "artificialanalysis")
     ai_rows, _ = db.latest(db_path, "stupidlevel")
     cp_rows, cp_meta = db.latest(db_path, "copilot")
     if not (aa_rows and cp_rows):
         return False  # an incomplete board has no verdict worth writing down
     view = build(aa_rows, ai_rows, cp_rows, cfg, cfg.disabled_models, cp_meta.get("credit_usd"))
-    _, changed = db.archive_recommendation(db_path, _decision(view))
+    _, changed = db.archive_recommendation(
+        db_path, _decision(view, aa_meta.get("benchmark_version"))
+    )
     return changed
 
 
@@ -381,15 +422,23 @@ def build(
     disabled: list[str],
     credit_usd: float | None = None,
     show_all: bool = False,
+    frontiercode_label: str | None = None,
 ) -> dict:
     candidates, copilot_only = merge(aa_rows, ai_rows, cp_rows)
 
-    # Availability is only knowable while we hold GitHub's model list. On a cold start, or
-    # if that source ever fails before its first snapshot, an empty board would be a worse
-    # lie than an unfiltered one — so the filter stands down and the payload says so.
+    # Availability is only knowable while we hold GitHub's model list. On a cold start, or if
+    # that source fails before its first snapshot, nothing is marked available and the default
+    # board makes no pick: a recommendation nobody can check against Copilot is advice that may
+    # not be takeable. The market preview and the source chips still show what was read. Any
+    # past Copilot snapshot is enough — it is shown with its real age.
     availability_known = bool(cp_rows)
     for candidate in candidates:
-        state = availability(candidate, disabled) if availability_known else AVAILABLE
+        if availability_known:
+            state = availability(candidate, disabled)
+        elif any(in_family(candidate["key"], family) for family in disabled):
+            state = NOT_ENABLED
+        else:
+            state = UNKNOWN
         candidate["availability"] = state
         candidate["available"] = state == AVAILABLE
         candidate["unavailable_reason"] = AVAILABILITY_LABELS.get(state)
@@ -421,13 +470,17 @@ def build(
     )
 
     rate = credit_usd or budget.CREDIT_USD_FALLBACK
-    plans = budget.plans(cfg.tiers, priced, rate, drift_trusted=drift_trusted)
+    if availability_known or show_all:
+        plans = budget.plans(cfg.tiers, priced, rate, drift_trusted=drift_trusted)
+    else:
+        plans = budget.pending_plans(cfg.tiers, rate, PENDING_WHY)
     for by_patience in plans.values():
         for plan in by_patience.values():
             # The distance between roles is worth seeing per tier: on a tight budget two roles
             # can land on one model, and then the gap is genuinely zero.
             picks = {role: data for role, data in plan["roles"].items() if data.get("pick")}
             plan["gaps"] = gaps(picks)
+            _version_coding_alternative(plan["roles"].get("worker") or {}, frontiercode_label)
     return {
         "credit_usd": rate,
         "credit_usd_verified": credit_usd is not None,
@@ -456,11 +509,13 @@ def build(
                 "key": c["key"], "label": c["label"], "score": c["score"],
                 "cost_usd": c["cost_usd"], "output_tokens": c["output_tokens"],
                 "task_minutes": (c["speed"] or {}).get("task_minutes"),
+                "task_minutes_floor_from": (c["speed"] or {}).get("task_minutes_floor_from"),
                 "reason": c["unavailable_reason"],
             }
             for c in sorted(market.values(), key=lambda c: -c["score"])
         ],
         "availability_known": availability_known,
+        "pending": not (availability_known or show_all),
         "drift_trusted": drift_trusted,
         "drift_live": DRIFT_LIVE,
         "drift_age_hours": drift_age_hours,

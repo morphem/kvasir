@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kvasir — which agent to start</title>
-<meta name="description" content="Which AI agent to start for a task, against your GitHub Copilot AI-credit tier: quality, cost and waiting time per effort (Artificial Analysis), quality drift (AI Stupid Level, archived) and Copilot pricing in one place.">
+<meta name="description" content="Which AI agent to start for a task, against your GitHub Copilot AI-credit tier: quality, cost and waiting time per effort (Artificial Analysis), coding agent runs and Copilot pricing in one place.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0e14">
 <!-- Applied before the first paint, so a stored theme never flashes the other one. Same key and
      same rule as blinkneuron.eu: an explicit choice wins, otherwise the system setting does. -->
 <script>try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0e14'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' fill='%23e8ecf1' text-anchor='middle'>n</text></svg>">
-<link rel="stylesheet" href="/style.css?v=2.22">
+<link rel="stylesheet" href="/style.css?v=2.23">
 </head>
 <body>
 <div class="wrap">
@@ -62,6 +62,8 @@
     </div>
   </header>
 
+  <!-- Only what needs attention stays in view: a failing or stale source, an assumed credit
+       rate, an archived source. Healthy sources fold into the disclosure under the verdict. -->
   <div class="freshness" id="freshness"></div>
 
 
@@ -75,10 +77,15 @@
         <button class="toggle caveat" id="toggle-all" aria-pressed="false">Include models we cannot run</button>
       </div>
     </div>
+    <p class="note model-note" id="model-note" hidden></p>
     <p class="note" id="showing-all-note" hidden>Showing models disabled for us or not sold by Copilot — verdicts below may include models we cannot run.</p>
     <p class="note" id="benchmark-note" hidden></p>
     <p class="note" id="pricing-note" hidden></p>
     <div class="verdicts" id="verdicts"></div>
+    <details class="fold sources-fold" id="sources-fold">
+      <summary id="sources-summary">Sources</summary>
+      <div class="freshness all" id="freshness-all"></div>
+    </details>
   </section>
 
   <nav class="tabs" id="section-tabs" role="tablist" aria-label="Sections"></nav>
@@ -113,6 +120,14 @@
     </div>
     <p class="note" id="unpriced-note" hidden></p>
     <div class="chart-detail" id="chart-detail" hidden></div>
+    <details class="fold" id="ladder-fold">
+      <summary>Value ladder <span class="dim">— what each next point of Intelligence costs</span></summary>
+      <p class="dim" style="margin:.6rem 0 0;max-width:70ch">
+        The cost frontier from the chart above, rung by rung: what each next point of Intelligence
+        costs. Click a rung to open it on the cost chart. Every variant, frontier or not, is in All models.
+      </p>
+      <div class="ladder" id="ladder"></div>
+    </details>
   </section>
 
   <section id="budget-section" data-panel="budget" hidden="until-found">
@@ -130,23 +145,12 @@
       </table>
     </div>
     <p class="dim" id="budget-assumptions" style="margin:1rem 0 0;font-size:.85rem"></p>
-  </section>
-
-  <section data-panel="value" hidden="until-found">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">Cost vs quality</div>
-        <h2>The value ladder</h2>
-        <p class="dim" style="margin:.5rem 0 0;max-width:70ch">
-          The cost frontier from the map, rung by rung: what each next point of Intelligence costs.
-          Click a rung to open it on the map.
-        </p>
-      </div>
-      <div class="controls">
-        <button class="toggle" id="toggle-ladder" aria-pressed="false">Show every variant</button>
-      </div>
-    </div>
-    <div class="ladder" id="ladder"></div>
+    <!-- Read on demand from the verdict log. Hidden with the full board open: the log records
+         only the default board. -->
+    <details class="fold" id="verdict-change">
+      <summary>Recent verdict change</summary>
+      <p class="dim" id="verdict-change-body" style="margin:.6rem 0 0;max-width:80ch">Open to read the verdict log.</p>
+    </details>
   </section>
 
   <section data-panel="agents" hidden="until-found">
@@ -164,6 +168,7 @@
       </div>
     </div>
     <p class="agents-top" id="agents-top"></p>
+    <p class="harness-line" id="agents-compare" hidden></p>
     <p class="note" id="agents-version-note" hidden></p>
     <p class="harness-line" id="agents-harness" hidden></p>
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="agents-caption">
@@ -187,31 +192,6 @@
     <p class="dim" id="agents-unidentified" style="margin:1rem 0 0;font-size:.85rem" hidden></p>
   </section>
 
-  <section data-panel="drift" hidden="until-found">
-    <div class="eyebrow">AI Stupid Level · archived</div>
-    <h2>Model drift over time</h2>
-    <p class="dim" style="margin:.5rem 0 0;max-width:70ch">
-      The same model under the same name can simply get worse. The sparkline shows individual
-      benchmark runs from the last 7 days of readings — thin line raw, thick line smoothed. Single runs swing
-      hard, so Δ7d compares the average of the first fifth of the window with the average of the
-      last fifth. Effort is not published here — these runs use each provider's default setting.
-      <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span>
-    </p>
-    <p class="note" id="drift-stale" hidden></p>
-    <p class="source-note" id="livenerf-note" hidden></p>
-    <div class="table-scroll" tabindex="0" role="region" aria-label="Model drift">
-      <table id="drift">
-        <thead><tr>
-          <th>Model</th><th class="num">Score</th><th data-nosort>7 days</th>
-          <th class="num" title="Our archive: seven days of runs, the first fifth against the last fifth">Δ7d</th>
-          <th class="num" title="Sorts by spread: how far the runs swing">min–max</th>
-          <th title="The source's own call on its recent window — a shorter one than Δ7d, so the two can disagree">Trend</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
-
   <section data-panel="models" hidden="until-found">
     <div class="section-head">
       <div>
@@ -226,6 +206,7 @@
       </div>
       <div class="controls" id="wait-filter" role="group" aria-label="Longest time per task"></div>
     </div>
+    <p class="coding-alt" id="coding-alt" hidden></p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Every model we can start">
       <table id="models">
         <thead><tr>
@@ -238,7 +219,6 @@
           <th data-nosort></th>
           <th class="num" title="Seconds to the first answer token, thinking time included">First answer</th>
           <th class="num" title="Output tokens per second">Types</th>
-          <th class="num" title="AI Stupid Level score, measured at the provider's default effort — archived: the last reading, from 26 November 2026">Drift</th>
           <th class="num" title="Copilot price per million input / output tokens">Copilot $ / 1M</th>
         </tr></thead>
         <tbody></tbody>
@@ -256,6 +236,31 @@
       <p><i class="swatch dim-bg"></i><b>Effort</b> — always named on the model, never implied.</p>
     </div>
     <div class="method" id="method"></div>
+    <div class="archived-drift">
+      <div class="eyebrow">AI Stupid Level · archived</div>
+      <h3 id="archived-drift">Archived drift</h3>
+      <p class="dim" style="margin:.5rem 0 0;max-width:70ch">
+        The same model under the same name can simply get worse. The sparkline shows individual
+        benchmark runs from the last 7 days of readings — thin line raw, thick line smoothed. Single runs swing
+        hard, so Δ7d compares the average of the first fifth of the window with the average of the
+        last fifth. Effort is not published here — these runs use each provider's default setting.
+        The run history and the dashboard score are separate series and are never drawn as one line.
+        <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span>
+      </p>
+      <p class="note" id="drift-stale" hidden></p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Archived model drift" id="drift-region">
+        <table id="drift">
+          <thead><tr>
+            <th>Model</th><th class="num" title="Dashboard score: the source's last published score">Score</th><th data-nosort title="Run history: individual benchmark runs">7 days</th>
+            <th class="num" title="Our archive: seven days of runs, the first fifth against the last fifth">Δ7d</th>
+            <th class="num" title="Sorts by spread: how far the runs swing">min–max</th>
+            <th title="The source's own call on its recent window — a shorter one than Δ7d, so the two can disagree">Trend</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="source-note" id="livenerf-note" hidden></p>
+    </div>
   </section>
 
   <footer>
@@ -286,6 +291,6 @@
     <button class="toggle primary" id="news-ok" type="button">Got it</button>
   </div>
 </dialog>
-<script src="/app.js?v=2.22"></script>
+<script src="/app.js?v=2.23"></script>
 </body>
 </html>

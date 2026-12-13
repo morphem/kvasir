@@ -7,13 +7,14 @@ status use the same reading.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
 from . import agents, changelog, db, edda, recommend, scheduler
@@ -90,6 +91,31 @@ def _next_run(last_run: str | None, interval_minutes: int) -> str | None:
     return (stamp + timedelta(minutes=interval_minutes)).isoformat(timespec="seconds")
 
 
+# Snapshot metadata the page may see. Everything else stays in SQLite: `folded` is the
+# collector's own bookkeeping (hundreds of entries), and the hash and row id are internals.
+PUBLIC_META = (
+    "benchmark_version",
+    "row_count",
+    "priced_count",
+    "named_count",
+    "default_tier_rows",
+    "off_board",
+    "terminal_bench_label",
+    "frontiercode_label",
+    "credit_usd",
+    "credit_usd_quote",
+    "as_of",
+    "components",
+    "model",
+    "license",
+    "captured_at",
+)
+
+
+def _public_meta(meta: dict) -> dict:
+    return {key: meta[key] for key in PUBLIC_META if key in meta}
+
+
 def _sources_block() -> dict:
     status = db.source_status(settings.db_path)
     out = {}
@@ -111,7 +137,7 @@ def _sources_block() -> dict:
             "failures": entry.get("failures", 0),
             "failing": bool(entry.get("failing")),
             "last_error": entry.get("last_error"),
-            "meta": {k: v for k, v in meta.items() if k not in {"payload_hash", "snapshot_id"}},
+            "meta": _public_meta(meta),
         }
     # A retired source the page still quotes keeps its chip, as archived rather than failing:
     # it is not polled, so it has no next run and no error to show, only its last reading.
@@ -230,16 +256,24 @@ def view(all: bool = Query(False, description="include models hidden by configur
         settings.disabled_models,
         credit_usd=cp_meta.get("credit_usd"),
         show_all=all,
+        frontiercode_label=aa_meta.get("frontiercode_label"),
     )
     # The coding agent index is context: it annotates each pick and fills its own tab, and never
     # moves one.
     ag_rows, ag_meta = db.latest(settings.db_path, "aa-agents")
     agents.annotate(payload["plans"], ag_rows, payload["credit_usd"])
+    # What Copilot sells, read as the board reads it: the default price tier only (a long-context
+    # tier is a variant, not another model). None while the list has never been read.
+    sold = (
+        {row["model_key"] for row in cp_rows if (row.get("tier") or "Default").lower().startswith("default")}
+        if cp_rows
+        else None
+    )
     payload["coding_agents"] = agents.block(
         ag_rows,
         ag_meta,
         db.benchmark_versions(settings.db_path, "aa-agents"),
-        {row["model_key"] for row in cp_rows} if cp_rows else None,
+        sold,
         settings.disabled_models,
         payload["credit_usd"],
         show_all=all,
@@ -315,14 +349,34 @@ def history(
     }
 
 
+def _operator(authorization: str | None, refresh_token: str | None) -> bool:
+    """Does the request carry the operator token? Never true while no token is configured."""
+    expected = settings.refresh_token
+    if not expected:
+        return False
+    offered = refresh_token or ""
+    if not offered and authorization and authorization.lower().startswith("bearer "):
+        offered = authorization[7:].strip()
+    return bool(offered) and hmac.compare_digest(offered.encode(), expected.encode())
+
+
 @app.post("/api/refresh")
-async def refresh(source: str | None = None):
-    """Collect now. Rate limited, and it never triggers the history backfill.
+async def refresh(
+    source: str | None = None,
+    authorization: str | None = Header(None),
+    x_refresh_token: str | None = Header(None),
+):
+    """Collect now. Operator only, rate limited, and it never triggers the history backfill.
 
     The scheduler already keeps everything current; this exists for the moment after a
-    deploy when waiting an hour to see the page populated is silly.
+    deploy when waiting an hour to see the page populated is silly. The page is public and
+    four third-party sites are on the other end of a collection round, so the route needs the
+    operator token (`KVASIR_REFRESH_TOKEN`, or `refresh_token.key` under /data) as
+    `Authorization: Bearer <token>` or `X-Refresh-Token`. Without a configured token it is off.
     """
     global _last_manual_refresh
+    if not _operator(authorization, x_refresh_token):
+        raise HTTPException(403, detail={"error": "refresh requires an operator token"})
     if source and source not in MODULES:
         raise HTTPException(404, "unknown source")
     waited = time.monotonic() - _last_manual_refresh

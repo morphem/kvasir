@@ -1,4 +1,9 @@
-"""Capture every Kvasir tab with a local archive of saved readings."""
+"""Capture every Kvasir tab with a local archive of saved readings, and check the page contracts.
+
+Besides the screens: the five panels, the legacy #value and #drift links, the first pick in
+view on a 390 x 844 phone, a ?model= link that keeps the default verdict, and a cold start
+(Artificial Analysis read, Copilot not yet) that names no model.
+"""
 
 import argparse
 import os
@@ -18,9 +23,11 @@ from kvasir.collectors import aa_agents, artificialanalysis, copilot, livenerf, 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 VIEWPORTS = ((1920, 1080), (390, 844))
+PANELS = ["map", "budget", "agents", "models", "method"]
 
 
-def seed_archive(db_path: str) -> None:
+def seed_archive(db_path: str, cold: bool = False) -> None:
+    """Every saved reading; `cold` stops at Artificial Analysis, before Copilot is read."""
     db.init(db_path)
     records, version = artificialanalysis.parse_release(
         (FIXTURES / "artificialanalysis-model-page.html").read_text(encoding="utf-8")
@@ -29,7 +36,7 @@ def seed_archive(db_path: str) -> None:
     readings = [
         (artificialanalysis.SOURCE, rows, {"benchmark_version": version, "row_count": len(rows)})
     ]
-    for collector, filename in (
+    for collector, filename in () if cold else (
         (copilot, "copilot-models-and-pricing.html"),
         (stupidlevel, "stupidlevel-scores.json"),
         (aa_agents, "artificialanalysis-coding-agents.html"),
@@ -68,6 +75,78 @@ def serve(data_dir: str):
             server.wait()
 
 
+def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int, height: int, report) -> None:
+    """What the screens cannot show by themselves, checked in the same browser."""
+    page.goto(f"{url}/?check=top")
+    page.locator("#version-link").wait_for()
+    page.evaluate("window.scrollTo(0, 0)")
+    panels = page.get_by_role("tab").evaluate_all("tabs => tabs.map(t => t.dataset.panel)")
+    if panels != PANELS:
+        report(f"Panels are {panels}, expected {PANELS}.")
+    # Verdict first: the first role's model and effort are on screen without scrolling.
+    if width < 700:
+        box = page.locator("#verdicts .card .pick-name").first.bounding_box()
+        if box is None or box["y"] + box["height"] > height:
+            report(f"The first pick is not in the {width}x{height} viewport: {box}.")
+        path = output / f"verdict-first-{suffix}.png"
+        page.screenshot(path=path, animations="disabled")
+        print(path.name)
+
+    # Old links: #value opens Map with the ladder unfolded, #drift opens Method at Archived drift.
+    page.goto(f"{url}/?check=value#value")
+    page.locator("#version-link").wait_for()
+    if not page.locator('section[data-panel="map"]').is_visible():
+        report("#value did not open the Map panel.")
+    if page.locator("#ladder-fold").get_attribute("open") is None:
+        report("#value did not unfold the value ladder.")
+    page.goto(f"{url}/?check=drift#drift")
+    page.locator("#version-link").wait_for()
+    if not page.locator('section[data-panel="method"]').is_visible():
+        report("#drift did not open the Method panel.")
+    page.locator("#archived-drift").wait_for()
+    page.wait_for_function(
+        "() => { const r = document.querySelector('#archived-drift').getBoundingClientRect();"
+        " return r.top >= 0 && r.top < innerHeight; }",
+        timeout=5_000,
+    )
+    path = output / f"legacy-drift-{suffix}.png"
+    page.screenshot(path=path, animations="disabled")
+    print(path.name)
+
+    # A ?model= link never opens the full board by itself.
+    for key in ("no-such-model", page.evaluate(
+        "fetch('/api/view').then(r => r.json()).then(v => (v.excluded[0] || {}).key || null)"
+    )):
+        if key is None:
+            continue
+        page.goto(f"{url}/?model={key}")
+        page.locator("#version-link").wait_for()
+        if page.locator("#toggle-all").get_attribute("aria-pressed") != "false":
+            report(f"?model={key} opened the full board.")
+        if not page.locator("#model-note").is_visible():
+            report(f"?model={key} shows no note.")
+    # Leave the next capture on the default panel.
+    page.evaluate("localStorage.clear()")
+
+
+def check_cold_start(browser, url: str, output: Path, report) -> None:
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    try:
+        page.on("pageerror", lambda error: report(f"Page error on cold start. {error}"))
+        page.goto(url)
+        page.locator("#verdicts .card").first.wait_for()
+        text = page.locator("#verdict-sub").text_content() or ""
+        if "Waiting for GitHub Copilot" not in text:
+            report(f"Cold start does not say it is waiting for Copilot: {text!r}.")
+        if page.locator("#verdicts .pick-effort").count():
+            report("Cold start names a model.")
+        path = output / "cold-start-390x844.png"
+        page.screenshot(path=path, animations="disabled")
+        print(path.name)
+    finally:
+        page.close()
+
+
 def capture_tabs(page: Page, output: Path, suffix: str) -> None:
     # The version button appears after the board and changelog load.
     page.locator("#version-link").wait_for()
@@ -98,7 +177,7 @@ def capture_tabs(page: Page, output: Path, suffix: str) -> None:
         print(path.name)
 
 
-def capture(url: str, output: Path) -> None:
+def capture(url: str, output: Path, cold_url: str | None = None) -> None:
     errors = []
 
     def report(message):
@@ -141,10 +220,14 @@ def capture(url: str, output: Path) -> None:
                             f"Request failed. {request.url} ({request.failure})"
                         ),
                     )
+                    suffix = f"{theme}-{width}x{height}"
+                    check_contracts(page, url, output, suffix, width, height, report)
                     page.goto(url)
-                    capture_tabs(page, output, f"{theme}-{width}x{height}")
+                    capture_tabs(page, output, suffix)
                 finally:
                     page.close()
+            if cold_url:
+                check_cold_start(browser, cold_url, output, report)
         finally:
             browser.close()
 
@@ -157,10 +240,14 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="Directory for PNG files")
     output = parser.parse_args().output
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="kvasir-screens-") as data_dir:
+    with (
+        tempfile.TemporaryDirectory(prefix="kvasir-screens-") as data_dir,
+        tempfile.TemporaryDirectory(prefix="kvasir-cold-") as cold_dir,
+    ):
         seed_archive(str(Path(data_dir) / "kvasir.db"))
-        with serve(data_dir) as url:
-            capture(url, output)
+        seed_archive(str(Path(cold_dir) / "kvasir.db"), cold=True)
+        with serve(data_dir) as url, serve(cold_dir) as cold_url:
+            capture(url, output, cold_url)
 
 
 if __name__ == "__main__":

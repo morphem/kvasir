@@ -17,10 +17,10 @@ with no effort has no single model at a named effort: it is archived with `ident
 and never shown with numbers. Use `agentSlug` for the harness, or `harnessSlug` if it is empty.
 
 The stream is the site's implementation detail, not an API, so the parser refuses a half-read
-page: fewer than MIN_ROWS rows, fewer than MIN_NAMED identified rows with a cost and a wall
-time, a row whose components differ from the first row's, or no index version. A reading
-without its version cannot be compared with anything — the index changed version about once a
-month in 2026 — so it is refused, and the last good reading stays.
+page. Each row must resolve to an ID. Each identified run must name its harness. Component
+versions must agree across rows. The page must have an index version, MIN_ROWS distinct rows
+and MIN_NAMED identified runs with a score, cost and wall time. If a check fails, the page
+keeps the last good reading.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import re
 
 from ..htmlparse import usd_to_uusd
 from ..naming import model_key, vendor_of
-from .artificialanalysis import _effort, _payload
+from .artificialanalysis import _dict, _effort, _payload, _text
 
 SOURCE = "aa-agents"
 URL = os.environ.get(
@@ -72,17 +72,24 @@ def _share(part, whole) -> float | None:
     return round(part / whole, 4) if part is not None and whole else None
 
 
+def _evals(entry: dict) -> list[dict]:
+    evals = entry.get("evals")
+    return [e for e in evals if isinstance(e, dict)] if isinstance(evals, list) else []
+
+
 def _components(entry: dict) -> list[str]:
-    return sorted(component_key(e.get("datasetIndexName", "")) for e in entry.get("evals") or [])
+    # Compare the source names before component_key removes their version suffixes.
+    return sorted(e.get("datasetIndexName") or "" for e in _evals(entry))
 
 
 def _identity(entry: dict) -> tuple[str, str] | None:
     """(model key, effort) when the row names one model at one effort, otherwise None."""
     model = entry.get("model")
-    if not isinstance(model, dict) or entry.get("isRouter"):
+    if not isinstance(model, dict) or entry.get("isRouter") is True:
         return None
-    name = (model.get("release") or {}).get("shortName")
+    name = _dict(model.get("release")).get("shortName")
     effort = _effort(model)
+    name = _text(name)
     if not name or effort == "default":
         return None
     return model_key(name), effort
@@ -90,9 +97,9 @@ def _identity(entry: dict) -> tuple[str, str] | None:
 
 def _row(entry: dict) -> dict:
     identity = _identity(entry)
-    mean = entry.get("mean") or {}
-    safety = entry.get("safety") or {}
-    cost = None if entry.get("isUnavailable") else _num(mean.get("costUsd"))
+    mean = _dict(entry.get("mean"))
+    safety = _dict(entry.get("safety"))
+    cost = None if entry.get("isUnavailable") is True else _num(mean.get("costUsd"))
     wall = _num(mean.get("agentWallTimeSec"))
     steps = _num(mean.get("steps"))
     key, effort = identity or ("", "default")
@@ -102,16 +109,16 @@ def _row(entry: dict) -> dict:
         "identified": identity is not None,
         "vendor": vendor_of(key) if key else "",
         "source_id": entry.get("id"),
-        "source_name": entry.get("displayLabel") or "",
-        "harness": entry.get("agentSlug") or entry.get("harnessSlug") or "",
-        "harness_name": entry.get("agentName") or "",
-        "copilot_harness": (entry.get("agentCreator") or {}).get("slug") == COPILOT_CREATOR,
-        "unavailable": bool(entry.get("isUnavailable")),
+        "source_name": _text(entry.get("displayLabel")),
+        "harness": _text(entry.get("agentSlug")) or _text(entry.get("harnessSlug")),
+        "harness_name": _text(entry.get("agentName")),
+        "copilot_harness": _dict(entry.get("agentCreator")).get("slug") == COPILOT_CREATOR,
+        "unavailable": entry.get("isUnavailable") is True,
         "score": _pct(_num(entry.get("indexScore"))),
         "cost_uusd": usd_to_uusd(cost) if cost is not None else None,
         "components": {
-            component_key(e.get("datasetIndexName", "")): _pct(_num((e.get("mean") or {}).get("reward")))
-            for e in entry.get("evals") or []
+            component_key(e.get("datasetIndexName", "")): _pct(_num(_dict(e.get("mean")).get("reward")))
+            for e in _evals(entry)
         },
         "wall_seconds": round(wall, 1) if wall is not None else None,
         "steps": round(steps) if steps is not None else None,
@@ -124,9 +131,9 @@ def _row(entry: dict) -> dict:
         "fallback_rate": _share(safety.get("fallbackAttemptCount"), safety.get("attemptCount")),
         "reward_hacking": {
             component_key(e.get("datasetIndexName", "")): _round(
-                _num((e.get("rewardHacking") or {}).get("rate")), 4
+                _num(_dict(e.get("rewardHacking")).get("rate")), 4
             )
-            for e in entry.get("evals") or []
+            for e in _evals(entry)
         },
     }
 
@@ -142,9 +149,9 @@ def _round(value: float | None, places: int) -> float | None:
 
 def _as_of(table: list[dict]) -> str:
     stamps = [
-        (e.get("rewardHacking") or {}).get("materializedAt") or ""
+        _dict(e.get("rewardHacking")).get("materializedAt") or ""
         for entry in table
-        for e in entry.get("evals") or []
+        for e in _evals(entry)
     ]
     return max(stamps, default="")
 
@@ -155,7 +162,7 @@ def _resolve(stream: str, value):
     The rows the page also shows as headline cards are sent once, in the cards' element, and the
     table refers to them by path: eight of the 68 rows on 2026-12-01. "props" is the fourth item
     of an element array ["$", type, key, props]. Anything that is not a reference comes back as
-    it is; a reference that does not resolve comes back as None, and the row guards count it.
+    it is. An unresolved reference returns None so the parser can refuse the reading.
     """
     if not (isinstance(value, str) and re.fullmatch(r"\$[0-9a-f]+(?::[^:]+)+", value)):
         return value
@@ -197,16 +204,17 @@ def parse(raw: str) -> tuple[list[dict], dict]:
             entries.extend(comparison["rows"])
 
     by_id = {}
-    for entry in entries:
+    for position, entry in enumerate(entries, start=1):
         row = _resolve(stream, entry)
-        if isinstance(row, dict) and row.get("id"):
-            by_id.setdefault(row["id"], row)
+        if not isinstance(row, dict) or not row.get("id"):
+            raise ValueError(f"aa-agents: cannot read the ID of row {position}")
+        by_id.setdefault(row["id"], row)
     table = list(by_id.values())
     if len(table) < MIN_ROWS:
         raise ValueError(f"aa-agents: read {len(table)} rows — page shape changed")
 
     expected = _components(table[0])
-    if len(expected) != 3 or len(set(expected)) != 3:
+    if len(expected) != 3 or not all(expected) or len(set(map(component_key, expected))) != 3:
         raise ValueError(f"aa-agents: first row has components {expected} — page shape changed")
     for entry in table:
         if _components(entry) != expected:
@@ -216,13 +224,16 @@ def parse(raw: str) -> tuple[list[dict], dict]:
             )
 
     rows = [_row(entry) for entry in table]
-    named = sum(
-        1
-        for row in rows
-        if row["identified"] and row["cost_uusd"] is not None and row["wall_seconds"] is not None
-    )
+    named = 0
+    for row in rows:
+        if not row["identified"]:
+            continue
+        if not row["harness"]:
+            raise ValueError(f"aa-agents: no harness for row {row['source_id']}")
+        if all(row[k] is not None for k in ("score", "cost_uusd", "wall_seconds")):
+            named += 1
     if named < MIN_NAMED:
-        raise ValueError(f"aa-agents: {named} named rows with cost and time — page shape changed")
+        raise ValueError(f"aa-agents: {named} named rows with harness, score, cost and time")
 
     # Each harness slug under one name, whichever spelling the site used on which row.
     names: dict[str, set[str]] = {}
@@ -242,7 +253,7 @@ def parse(raw: str) -> tuple[list[dict], dict]:
                 "name": e.get("evaluationDatasetSlug") or e.get("datasetIndexName"),
                 "dataset": e.get("refDatasetName") or "",
             }
-            for e in sorted(first.get("evals") or [], key=lambda e: component_key(e.get("datasetIndexName", "")))
+            for e in sorted(_evals(first), key=lambda e: component_key(e.get("datasetIndexName", "")))
         ],
         "row_count": len(rows),
         "named_count": named,

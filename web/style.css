@@ -593,7 +593,7 @@ footer a:hover { color: var(--text); }
 .section-head.tight p { margin: 0.35rem 0 0; }
 
 /* ---- section tabs ----
-   Seven sections of tables behind one row of switches: the page stops being a scroll and
+   Five sections behind one row of switches: the page stops being a scroll and
    becomes a place you navigate. */
 .tabs {
   display: flex;
@@ -719,7 +719,7 @@ footer a:hover { color: var(--text); }
 #agents td.pick-cell { white-space: nowrap; }
 #agents td .reason { font-weight: 400; font-size: 0.8rem; }
 #agents tr.off td { color: var(--dim); }
-/* A second source on the drift tab, stated as a fact beside the archive. */
+/* A second source beside the drift archive, stated as a fact. */
 .source-note { margin: 0.9rem 0 0; font-size: 0.88rem; max-width: 92ch; }
 .source-note a { color: inherit; text-decoration-color: var(--cyan); }
 td .feel { font-size: 0.76rem; margin-left: 0.5rem; white-space: nowrap; }
@@ -898,3 +898,43 @@ body::before {
 }
 .wrap { position: relative; }
 .theme-btn svg { width: 16px; height: 16px; flex: none; }
+
+/* ---- v2.23: verdict first, folds instead of tabs ----
+   Only sources that need attention stay above the verdict; the rest fold under it. Every fold
+   is a native <details>: searchable, keyboard-operable, no script to open it. */
+.freshness[hidden] { display: none; }
+.fold { margin-top: 1.1rem; border-top: 1px solid var(--edge); padding-top: 0.7rem; }
+.fold > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "›"; color: var(--dim); display: inline-block; transition: transform 0.15s; }
+.fold[open] > summary::before { transform: rotate(90deg); }
+.fold > summary .dim { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 0.85rem; }
+.fold > summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+.fold[hidden] { display: none; }
+.sources-fold { margin-top: 0; }
+.sources-fold > summary { color: var(--dim); }
+.freshness.all { margin: 0.7rem 0 0; }
+#ladder-fold { margin-top: 1.6rem; }
+.model-note .text-link { margin-left: 0.3rem; }
+.coding-alt { margin: 1rem 0 0; font-size: 0.88rem; max-width: 92ch; color: var(--text); }
+.coding-alt .eyebrow { display: inline; margin-right: 0.4rem; }
+.coding-alt b { font-weight: 600; }
+.archived-drift { margin-top: 2.6rem; padding-top: 1.4rem; border-top: 1px solid var(--edge); scroll-margin-top: 4.5rem; }
+.archived-drift h3 { margin: 0.3rem 0 0; scroll-margin-top: 4.5rem; }
+.archived-drift > p.dim { font-size: 0.92rem; }
+.archived-drift .note { margin-top: 0.8rem; }
+#agents-compare a { color: var(--text); text-decoration-color: var(--cyan); text-underline-offset: 0.18em; }
+#agents-compare a:hover { text-decoration-thickness: 2px; }
+.card.empty .pick-name { font-size: 1.15rem; }
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary::before { transition: none; }
+}
+@media (max-width: 700px) {
+  /* On a phone the header gives way to the verdict: tighter rhythm above the first card. */
+  header { padding: 0.8rem 0 0.9rem; }
+  .verdicts { margin-top: 0.8rem; }
+  #verdicts-section { margin-top: 1.4rem; }
+}

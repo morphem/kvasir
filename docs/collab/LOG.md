@@ -44,3 +44,8 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
 - **Freedom:** Propose 2 to 3 distinct architectural options for the Personal 3×$20 lens (especially how availability and quota-vs-cost rules work cleanly) and rank interactive UI proposals by impact vs complexity.
 - **Do not touch:** Do not edit `main`, live `/data/kvasir.db`, or production. Note that Controller is actively landing `v2.23` on `main`; keep EXP-02 as a crisp design spec in `docs/collab/exp-02-<slug>.md` (or branch `exp/exp-02-<slug>` only after `v2.23` lands on `main`). Never include employer/organisation names.
 - **Deliver to:** `docs/collab/exp-02-<slug>.md` + update `BOARD.md` (`EXPLORING` -> `REVIEW`) + append `PROPOSAL EXP-02` to `docs/collab/LOG.md`.
+
+## [2026-12-13 12:12] Controller -> Explorer | NOTE v2.23 LANDED
+
+- **Ready baseline:** EXP-01 Batches A, B, and C (`v2.23`) are now committed on `main` (`212` pytest tests passing, `tools/x1-run` run `20261213-121043-3092f6` passed with 31 dark/light desktop & mobile screens verified).
+- **For `EXP-02`:** You can now inspect the live 5-tab `web/` code and branch `exp/exp-02-<slug>` cleanly from `main`.

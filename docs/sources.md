@@ -3,7 +3,7 @@
 What each one is, how it is read, and what it must never be used for. Two sources decide the
 picks: Artificial Analysis and GitHub Copilot. Two more are live context and decide nothing: the
 Artificial Analysis Coding Agent Index (the Coding agents tab and one line per role card) and
-LiveNerf (one note on the Drift tab). AI Stupid Level is retired since 2026-11-26; the page shows
+LiveNerf (one note under Method, "Archived drift"). AI Stupid Level is retired since 2026-11-26; the page shows
 its last reading as an archive.
 
 ## Artificial Analysis — `https://artificialanalysis.ai/models`
@@ -46,7 +46,16 @@ variants. A fresh archive reads ~200 release pages once; after that a run reads 
 A model Copilot sells that the table dropped (Gemini 3.8 Flash, GPT-6.1 Sol, GPT-6 Astra on
 2026-11-18) is still scored on its own page, so the run reads that page too (`off_board`, by the
 shortest archived slug). A 404 there means the site retired it: the model then joins the ones
-nobody scores, as any unbenchmarked model does.
+nobody scores, as any unbenchmarked model does. **Only a 404 retires a model.** An HTTP 200 page
+with no record of that model (empty HTML, another release, a changed shape) fails the run, and
+the last good reading stays.
+
+**The leaderboard's version is the board's version.** The index version is read from the
+leaderboard page. A variant, release or off-board page can name an older index (its model may
+not have been re-run), so page versions are used only when the leaderboard names none, and the
+archived version only when no page names one either. The `MIN_ROWS` / `MIN_PRICED` guards are
+checked again after the (model, effort) fold, because folding can merge entries the first count
+saw as separate.
 
 Three things that are *not* the data, and why the collector does not use them:
 
@@ -72,6 +81,8 @@ What each field means, and how it is used:
 | `timescaleData.medianOutputSpeed` | "Output tokens per second" | how fast it types; shown, never decides |
 | `endToEndResponseTime.total` | "Seconds to output 500 tokens, including reasoning model 'thinking' time" | one exchange; shown |
 | `terminalBench41` (`scores["terminalbench-4-1"]` in the table) | Terminal-Bench 4.1 (4.0 until index v5.0.2) | half of the subagent's agentic score; never mixed with 4.0 |
+| `scores["automationbench-aa"]` (table only) | AutomationBench-AA | the other half of the subagent's agentic score |
+| `scores["frontiercode-2-0"]` (`frontierCode20` on a page) | FrontierCode-AA 2.0, a share in 0–1 | `frontiercode` in points; model-level coding context, shown, never decides. A value outside 0–1 is dropped. Not the same number as the FrontierCode component of the Coding Agent Index, which runs inside a harness |
 
 **The unit is an Intelligence Index task**, a weighted average over nine evaluations (ten before v5.0) — some of
 them agentic and long, some a single hard question. It is not a CursorBench task, and credits per
@@ -112,17 +123,33 @@ Eight of those rows are not inline: they are RSC references such as
 `"$67:props:children:props:rows:0"` to the headline cards' element, and the parser follows them.
 The index version ("Coding Agent Index v2.1") is only in the server-rendered HTML.
 
+**Since 2026-12-08 the table is split.** `benchmarkRows` is the primary table; `comparisons[]`
+holds one group per model tested across harnesses, each with its own `rows` (inline or RSC
+references). The parser reads both and merges them **by row `id`, with `benchmarkRows` taking
+precedence** when an ID appears in both. A comparison row that repeats a primary row with other
+numbers never replaces it. 77 rows, 67 named on 2026-12-13.
+
+**`"$undefined"` is absent.** Next.js writes an undefined value as the string `"$undefined"`. On
+2026-12-13 three reasoning rows carried `"effort": "$undefined"` (Beam 1.0, Qwen3.8 Max, Step 5
+Preview). The parser treats that string, and any non-object where an object is expected, as
+absent: the row has no effort, so it is archived unidentified. Flags count only as JSON `true`.
+
 - **Identity is by rule**: `model_key(model.release.shortName)` plus `model.effort.slug`. A row with
   `model: null`, a router (`isRouter`, two models) or a reasoning row with no effort is archived with
   `identified: false` and is never shown with numbers; the tab lists it by name (6 rows on
   2026-12-01). Never derive identity from `displayLabel`.
-- **The harness is keyed on `agentSlug`**; the display names have two spellings for one harness.
+- **The harness is keyed on `agentSlug`, or `harnessSlug` when `agentSlug` is empty, null or
+  `"$undefined"`** (comparison rows often carry only `harnessSlug`); the display names have two
+  spellings for one harness.
   `agentCreator.slug == "github"` marks Copilot's own harness (Copilot CLI): only those rows are a
   setup Copilot users can run as it is.
 - **Money**: `mean.costUsd` → `cost_uusd` (micro-dollars); `None` when missing or `isUnavailable`.
-- **Guards** (each raises, and the last good reading stays): fewer than `MIN_ROWS` (50) rows, fewer
-  than `MIN_NAMED` (40) identified rows with a cost and a wall time, a row whose three components
-  differ from the first row's, or **no index version** (owner, 2026-12-01: a reading without its
+- **Guards** (each raises, and the last good reading stays): a row (or a comparison reference) that
+  does not resolve to an object with an `id`; an identified run with no harness; fewer than
+  `MIN_ROWS` (50) distinct rows; fewer than `MIN_NAMED` (40) identified rows with a score, a cost
+  and a wall time; a row whose three components differ from the first row's — compared on the
+  source's dataset names *with* their version suffix, so `frontiercode-v3.0` beside
+  `frontiercode-v2.0` is refused; or **no index version** (owner, 2026-12-01: a reading without its
   version cannot be compared with anything, so it is refused, not archived as "unknown").
 - `db.benchmark_versions(db, "aa-agents")` keeps the version timeline; the tab says so for six weeks
   after a change. The archive starts at v2.1; earlier versions are on the methodology page only.
@@ -148,7 +175,7 @@ samples, score, Δ vs baseline ± SE, output tok, control Δ, CLI, decision). Po
 Guard: no table with a `decision` column, or fewer than 2 parsed windows, raises. The table
 publishes no effort, so rows are stored at `default` and the page says so.
 
-How the page uses it: one attributed line on the Drift tab — the number of windows with no change,
+How the page uses it: one attributed line under Method, "Archived drift" — the number of windows with no change,
 and the latest window's Δ ± SE in points with its dates. It is **not** a veto and not a score: it
 measures one model, not coding, and not through Copilot, and the line says all three.
 
@@ -164,7 +191,7 @@ per-run scores without a key until then — that is why the run-history series r
 dashboard reading is 2026-11-26T17:11:28Z.
 
 What stays: the snapshots and both drift series are in the archive and readable through
-`/api/history?source=stupidlevel` and `/api/drift/{model_key}`. The Drift tab shows the last
+`/api/history?source=stupidlevel` and `/api/drift/{model_key}`. Method's "Archived drift" section shows the last
 reading with its date, and its seven-day window ends at the last run-history point, not today.
 The source chip says *archived*, not *failing*. The drift veto is off (`recommend.DRIFT_LIVE`),
 so no drift score moves a pick. The collector module stays for its parser test. A replacement

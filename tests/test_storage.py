@@ -110,6 +110,41 @@ def test_unchanged_rows_still_refresh_metadata():
     assert meta["credit_usd"] == 0.01
 
 
+def test_a_benchmark_version_change_is_a_new_snapshot():
+    """Identical rows under a new index version are a new reading: rewriting the old snapshot's
+    version would relabel points already shown under the old one."""
+    path = fresh_db()
+    first, _ = db.archive(path, "artificialanalysis", ROWS, {"benchmark_version": "5.0.1"})
+    second, changed = db.archive(path, "artificialanalysis", ROWS, {"benchmark_version": "5.0.2"})
+    assert changed is True and second != first
+    versions = [v["version"] for v in db.benchmark_versions(path)]
+    assert versions == ["5.0.1", "5.0.2"]
+    by_version = {}
+    for point in db.history(path, "artificialanalysis", "opus-5"):
+        by_version.setdefault(point["benchmark_version"], []).append(point["effort"])
+    assert by_version == {"5.0.1": ["max"], "5.0.2": ["max"]}
+
+
+def test_a_version_learned_for_the_first_time_is_enrichment_in_place():
+    path = fresh_db()
+    first, _ = db.archive(path, "artificialanalysis", ROWS, {"row_count": 2})
+    again, changed = db.archive(path, "artificialanalysis", ROWS, {"row_count": 2, "benchmark_version": "5.0.2"})
+    assert (again, changed) == (first, False)
+    same, changed = db.archive(path, "artificialanalysis", ROWS, {"row_count": 2, "benchmark_version": "5.0.2"})
+    assert (same, changed) == (first, False)
+    # A reading that briefly lost its version does not split the series either.
+    same, changed = db.archive(path, "artificialanalysis", ROWS, {"row_count": 2})
+    assert (same, changed) == (first, False)
+    assert db.archive_stats(path)["snapshots"] == 1
+
+
+def test_history_points_carry_their_effort():
+    path = fresh_db()
+    db.archive(path, "artificialanalysis", ROWS + [{**ROWS[0], "effort": "low", "score": 50.0}], {})
+    points = db.history(path, "artificialanalysis", "opus-5")
+    assert sorted(point["effort"] for point in points) == ["low", "max"]
+
+
 DECISION = {
     "verdicts": {"worker": {"pick": {"key": "sonnet-5", "effort": "high"}, "replaced": None}},
     "plans": {},

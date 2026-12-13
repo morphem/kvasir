@@ -12,16 +12,21 @@ const requestedKey = new URLSearchParams(location.search).get("model");
    the reason the page exists — and everything below it becomes one switchable panel, so a
    question like "what do all the Opus variants wait" is a click rather than a hunt. */
 /* The map comes first: intelligence against cost and against time is the page's main source
-   of knowledge, and the tab most visitors should land on. */
+   of knowledge, and the tab most visitors should land on. Five panels since v2.23: the value
+   ladder folds out under the cost chart, and the archived drift table lives in Method. */
 const PANELS = [
-  { id: "map", label: "Where to use what" },
-  { id: "budget", label: "A day on this tier" },
-  { id: "value", label: "Value ladder" },
+  { id: "map", label: "Map" },
+  { id: "budget", label: "Budget" },
   { id: "agents", label: "Coding agents" },
   { id: "models", label: "All models" },
-  { id: "drift", label: "Drift" },
   { id: "method", label: "Method" },
 ];
+/* Panel ids from before v2.23, in old links, saved tabs and changelog entries: each opens the
+   panel that holds it now, and unfolds or scrolls to the part it was. */
+const LEGACY_PANELS = {
+  value: { panel: "map", reveal: "#ladder-fold", label: "Value ladder" },
+  drift: { panel: "method", reveal: "#archived-drift", label: "Archived drift" },
+};
 const state = {
   view: null,
   showAll: false,
@@ -31,7 +36,8 @@ const state = {
   map: null, // which chart the map shows: cost, time or tokens
   market: false, // draw the models we cannot start behind the board, for scale
   selected: null,
-  everyVariant: false,
+  modelNote: null, // a ?model= key the default board does not show, and why
+  verdictLog: null, // /api/recommendations, read when the Budget fold-out opens
   families: [], // model keys with their variant line drawn on the scatter, in activation order
 };
 
@@ -80,9 +86,11 @@ function rerender() {
   }
 }
 
+const knownPanel = (id) => PANELS.some((panel) => panel.id === id) || id in LEGACY_PANELS;
+
 function storedPanel() {
   const fromHash = (location.hash || "").replace("#", "");
-  if (PANELS.some((panel) => panel.id === fromHash)) return fromHash;
+  if (knownPanel(fromHash)) return fromHash;
   try {
     return localStorage.getItem(PANEL_STORAGE_KEY);
   } catch {
@@ -90,7 +98,23 @@ function storedPanel() {
   }
 }
 
+/* A legacy id opens its new home, then unfolds the disclosure or scrolls to the heading. */
+function revealLegacy(legacy) {
+  const target = $(legacy.reveal);
+  if (!target) return;
+  if (target.tagName === "DETAILS") target.open = true;
+  requestAnimationFrame(() =>
+    target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" })
+  );
+}
+
 function showPanel(id, { scroll = false } = {}) {
+  const legacy = Object.hasOwn(LEGACY_PANELS, id) ? LEGACY_PANELS[id] : null;
+  if (legacy) {
+    showPanel(legacy.panel);
+    revealLegacy(legacy);
+    return;
+  }
   const known = PANELS.some((panel) => panel.id === id) ? id : PANELS[0].id;
   state.panel = known;
   try {
@@ -331,41 +355,81 @@ function eddaLink(key, label = "Model card") {
     aria-label="${escapeHtml(`${label} for ${card.name}`)}">${label} ↗</a>`;
 }
 
-/* ---------- freshness strip ---------- */
+/* ---------- freshness strip ----------
+   Verdict first: on a phone five chips used to push the first pick below the fold. Only what
+   needs attention stays above the verdict — a failing or overdue source, an archived one, an
+   assumed credit rate. Every source, with its link, age and next poll, is in the disclosure
+   under the cards, and its summary says how many are current. */
 
-function renderFreshness(sources) {
-  const box = $("#freshness");
-  box.innerHTML = "";
-  Object.entries(sources).forEach(([id, source]) => {
-    if (source.retired) {
-      // Not polled, so it is neither due nor failing: an archive, and the chip says so in words.
-      box.append(
-        tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
-               title="${escapeHtml(source.label)} — retired: stopped on ${escapeHtml(source.retired_on)}, when ${escapeHtml(source.retired_reason)}. Last reading ${escapeHtml((source.captured_at || "").slice(0, 16).replace("T", " "))} UTC.">
-               <i class="dot retired"></i>${escapeHtml(source.label)}
-               <b class="dim" style="font-weight:400">archived · last read ${escapeHtml(dayMonth(source.captured_at))}</b>
-             </a>`)
-      );
-      return;
-    }
-    const failing = Boolean(source.last_error);
-    const overdue =
-      source.last_run &&
-      (Date.now() - new Date(source.last_run).getTime()) / 60000 > source.interval_minutes * 2.5;
-    const dot = failing ? "bad" : overdue ? "stale" : "";
-    const every =
-      source.interval_minutes >= 60
-        ? `every ${Math.round(source.interval_minutes / 60)} h`
-        : `every ${source.interval_minutes} min`;
-    const due = until(source.next_run) || every;
-    box.append(
-      tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
-             title="${escapeHtml(source.label)} — last change ${escapeHtml(ago(source.captured_at))}, ${escapeHtml(due)}, polled ${every}">
-             <i class="dot ${dot}"></i>${escapeHtml(source.label)}
-             <b class="dim" style="font-weight:400">${escapeHtml(ago(source.captured_at))}</b>
-           </a>`)
-    );
+function sourceState(source) {
+  if (source.retired) return "retired";
+  if (source.last_error) return "bad";
+  const overdue =
+    source.last_run &&
+    (Date.now() - new Date(source.last_run).getTime()) / 60000 > source.interval_minutes * 2.5;
+  if (overdue || !source.captured_at) return "stale";
+  return "ok";
+}
+
+function sourceChip(source, { full = false } = {}) {
+  const status = sourceState(source);
+  if (status === "retired") {
+    // Not polled, so it is neither due nor failing: an archive, and the chip says so in words.
+    return tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
+           title="${escapeHtml(source.label)} — retired: stopped on ${escapeHtml(source.retired_on)}, when ${escapeHtml(source.retired_reason)}. Last reading ${escapeHtml((source.captured_at || "").slice(0, 16).replace("T", " "))} UTC.">
+           <i class="dot retired"></i>${escapeHtml(source.label)}
+           <b class="dim" style="font-weight:400">archived · last read ${escapeHtml(dayMonth(source.captured_at))}</b>
+         </a>`);
+  }
+  const every =
+    source.interval_minutes >= 60
+      ? `every ${Math.round(source.interval_minutes / 60)} h`
+      : `every ${source.interval_minutes} min`;
+  const due = until(source.next_run) || every;
+  const dot = status === "bad" ? "bad" : status === "stale" ? "stale" : "";
+  const word = status === "bad" ? "failing · " : status === "stale" && source.captured_at ? "stale · " : "";
+  return tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
+         title="${escapeHtml(source.label)} — last change ${escapeHtml(ago(source.captured_at))}, ${escapeHtml(due)}, polled ${every}">
+         <i class="dot ${dot}"></i>${escapeHtml(source.label)}
+         <b class="dim" style="font-weight:400">${escapeHtml(
+           word + (source.captured_at ? ago(source.captured_at) : "not read yet")
+         )}${
+           full ? ` · ${escapeHtml(due)}` : ""
+         }</b>
+       </a>`);
+}
+
+function renderFreshness(view) {
+  const sources = view.sources || {};
+  const alerts = $("#freshness");
+  const all = $("#freshness-all");
+  alerts.innerHTML = "";
+  all.innerHTML = "";
+  const counts = { ok: 0, bad: 0, stale: 0, retired: 0 };
+  Object.values(sources).forEach((source) => {
+    const status = sourceState(source);
+    counts[status] += 1;
+    if (status !== "ok") alerts.append(sourceChip(source));
+    all.append(sourceChip(source, { full: true }));
   });
+  // The tier layer divides by this rate: when GitHub's sentence did not parse, say so up front.
+  if (view.ready && !view.credit_usd_verified) {
+    alerts.append(
+      tag(`<span class="chip" title="GitHub's pricing page did not give the rate today; the tiers use the assumed one">
+        <i class="dot stale"></i>Credit rate assumed
+        <b class="dim" style="font-weight:400">1 credit = $${escapeHtml(view.credit_usd.toFixed(2))}</b>
+      </span>`)
+    );
+  }
+  alerts.hidden = !alerts.children.length;
+  const live = counts.ok + counts.bad + counts.stale;
+  const parts = [
+    counts.bad ? `${counts.bad} failing` : "",
+    counts.stale ? `${counts.stale} stale` : "",
+    counts.ok ? `${counts.ok} of ${live} live ${counts.ok === 1 ? "source" : "sources"} current` : "",
+    counts.retired ? `${counts.retired} archived` : "",
+  ].filter(Boolean);
+  $("#sources-summary").textContent = `Sources: ${parts.join(" · ") || "none read yet"}`;
 }
 
 /* ---------- one-of-several switches ----------
@@ -409,8 +473,9 @@ function renderTierTabs(view) {
 
   const current = plan();
   // The provenance of the credit rate is a method question, not a header one.
+  const twin = sameAsTierText(view);
   $("#tier-note").textContent = current
-    ? `${num(current.credits)} credits a month · about $${num(current.usd)}`
+    ? `${num(current.credits)} credits a month · about $${num(current.usd)}${twin ? `. ${twin}` : ""}`
     : "";
 }
 
@@ -440,18 +505,6 @@ function renderPatienceTabs(view) {
 }
 
 /* ---------- verdict cards ---------- */
-
-function driftBadge(drift) {
-  if (!drift || drift.score === null) return '<span class="badge">not on AI Stupid Level</span>';
-  const arrow = drift.trend === "up" ? "↑" : drift.trend === "down" ? "↓" : "→";
-  const archive = driftArchive();
-  if (archive) {
-    // An old reading in a colour would read as a current warning.
-    return `<span class="badge">drift ${Math.round(drift.score)} ${arrow} · archived ${escapeHtml(dayMonth(archive.captured_at))}</span>`;
-  }
-  const cls = drift.trend === "down" || drift.status === "critical" ? "bad" : drift.status === "warning" ? "warn" : "ok";
-  return `<span class="badge ${cls}">drift ${Math.round(drift.score)} ${arrow}</span>`;
-}
 
 function copilotBadge(copilot) {
   if (!copilot) return '<span class="badge warn">not in Copilot</span>';
@@ -499,7 +552,7 @@ function clock(role, pick, ceiling, animate) {
       : ceiling === null || ceiling === undefined
       ? "a task — no limit set"
       : `a task — limit ${ceiling} min`;
-  const value = `${floorFrom ? "≥ " : ""}${minutes < 10 ? minutes.toFixed(1) : Math.round(minutes)}`;
+  const value = `${floorFrom ? "≥ " : ""}${minutesFigure(pick)}`;
   return `<div class="clock ${floorFrom ? "floor" : ""}">
     <div class="clock-head"><b>${value}<small>min</small></b><span>${escapeHtml(
       floorFrom ? `a task — not timed; ${EFFORT_NAMES[floorFrom] || floorFrom} already takes this long` : limit
@@ -563,14 +616,25 @@ function renderVerdicts(view, animate) {
     if (!slot) return;
     const pick = slot.pick;
     if (!pick) {
+      // An empty seat is an answer too: the server says which rule emptied it. While Copilot's
+      // model list is unread nothing is decided yet, and the card says that instead.
+      const limit =
+        role.id !== "architect" && slot.ceiling_minutes !== null && slot.ceiling_minutes !== undefined
+          ? `<p class="why aside">Loop limit at this patience: ${escapeHtml(ceilingText(slot.ceiling_minutes))} a task.</p>`
+          : "";
       box.append(
-        tag(`<article class="card ${role.id}">
+        tag(`<article class="card ${role.id} empty" style="view-transition-name:card-${role.id}">
           <div class="role-band">
-            <span class="role-name">${escapeHtml(role.name)}</span>
+            <span class="role-name">${escapeHtml(role.name)}<span class="role-mode">${
+              role.id === "subagent" ? "delegated" : "interactive"
+            }</span></span>
             <span class="role-line">${escapeHtml(role.role)}</span>
           </div>
-          <div class="pick-name dim">Nothing fits</div>
-          <p class="why">${escapeHtml(slot.why || "")}</p>
+          <div class="pick-name dim">${view.pending ? "Not decided yet" : "No pick at this setting"}</div>
+          <div class="card-text">
+            <p class="why">${escapeHtml(slot.why || "")}</p>
+            ${view.pending ? "" : limit}
+          </div>
         </article>`)
       );
       return;
@@ -605,7 +669,8 @@ function renderVerdicts(view, animate) {
       const quick = slot.quick;
       asides.push(
         `Renames, commit messages, “where is this”: ${quick.effort_label} — ` +
-          `${minutesText(quick.task_minutes)}, ${credits(quick.per_task_credits)} credits a task.`
+          `${timeText(quick)}${quick.task_minutes_floor_from ? " (not timed; a lower bound)" : ""}, ` +
+          `${credits(quick.per_task_credits)} credits a task.`
       );
     }
     if (role.id === "subagent" && slot.under_bar) {
@@ -616,17 +681,9 @@ function renderVerdicts(view, animate) {
     if (slot.drift_replaced) {
       notes.push(`Drift veto: ${slot.drift_replaced} scores as well but is sliding on AI Stupid Level.`);
     }
-    if (slot.same_as) {
-      notes.push(`Same model and effort as the ${slot.same_as} at this tier — one answer, not two.`);
-    } else {
-      // One model at three efforts is a real answer when it leads at every price point, and
-      // it is worth saying so rather than letting three cards look like three choices.
-      const siblings = Object.entries(roles)
-        .filter(([other, data]) => other !== role.id && data.pick && data.pick.key === pick.key)
-        .map(([other]) => other);
-      if (siblings.length && role.id === "worker") {
-        asides.push(`Same model as the ${siblings.join(" and the ")}, at a different effort.`);
-      }
+    if (role.id === "worker") {
+      const shared = sharedPickText(roles, pick);
+      if (shared) asides.push(shared);
     }
     box.append(
       tag(`<article class="card ${role.id}" style="view-transition-name:card-${role.id}">
@@ -647,7 +704,7 @@ function renderVerdicts(view, animate) {
           <div class="metric"><b data-count="card-${role.id}-task" data-value="${slot.per_task_credits ?? ""}"></b><span>credits / task</span></div>
           ${
             role.id === "subagent"
-              ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>${slot.extra_per_day === 1 ? "run" : "runs"} / day spare</span></div>`
+              ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>extra index ${slot.extra_per_day === 1 ? "task" : "tasks"} / day</span></div>`
               : `<div class="metric"><b data-count="card-${role.id}-month" data-value="${slot.month_credits ?? ""}"></b><span>base credits / mo</span></div>`
           }
         </div>
@@ -668,16 +725,89 @@ function renderVerdicts(view, animate) {
   $("#showing-all-note").hidden = !view.showing_all;
   renderBenchmarkNote(view);
   renderPricingNote(view);
+  renderModelNote();
 
   const tier = plan();
   const level = (view.patience || []).find((p) => p.id === state.patience);
-  $("#verdict-sub").textContent = tier
-    ? `Sized inside the ${tier.name} tier at ${
-        level ? level.label.toLowerCase() : state.patience
-      } patience: ${credits(tier.day_credits)} credits a day, ${credits(
-        tier.spare_day_credits
-      )} of them spare for more runs.`
+  const where = tier
+    ? `Sized inside the ${tier.name} tier at ${level ? level.label.toLowerCase() : state.patience} patience`
     : "";
+  // The pending message is the verdict while Copilot's model list is unread — a render must
+  // not replace it with a sizing sentence about picks that do not exist.
+  $("#verdict-sub").textContent = view.pending
+    ? "Waiting for GitHub Copilot's model list: until it is read, no model is recommended. " +
+      "This page reloads itself every 5 minutes."
+    : !view.ready
+    ? "Collecting from the sources — this page reloads itself every 5 minutes."
+    : !tier
+    ? ""
+    : tier.base_day_complete === false
+    ? `${where}: ${credits(tier.day_credits)} credits a day. A seat is empty, so no spare capacity is claimed.`
+    : `${where}: ${credits(tier.day_credits)} credits a day, ${credits(tier.spare_day_credits)} of them spare for more runs.`;
+}
+
+/* One sentence for the worker when its model serves another role too: the exact same variant
+   (one setting, two roles) said apart from the same model at another effort. */
+function sharedPickText(roles, pick) {
+  const exact = (id) => roles[id] && roles[id].pick && candidateId(roles[id].pick) === candidateId(pick);
+  const sibling = (id) =>
+    roles[id] && roles[id].pick && roles[id].pick.key === pick.key && !exact(id) ? roles[id].pick : null;
+  const parts = [];
+  if (exact("subagent")) {
+    parts.push(
+      `Use ${pick.label} for both loops. It wins on intelligence for interactive work and on ` +
+        "agentic performance for delegation."
+    );
+  }
+  if (exact("architect")) {
+    parts.push(`Same model and effort as the architect at this tier — one answer, not two.`);
+  }
+  const others = ["architect", "subagent"]
+    .map((id) => [id, sibling(id)])
+    .filter(([, other]) => other)
+    .map(([id, other]) => `the ${id} runs it at ${other.effort_label}`);
+  if (others.length) {
+    parts.push(`Same model, other effort: ${others.join("; ")}.`);
+  }
+  return parts.join(" ");
+}
+
+/* Two tiers that seat the same three variants differ only in how much more of them a day buys.
+   Said beside the tier switch, one example per role, "or" between them: the spare is spent on
+   one role at a time, not all three. */
+function spareText(current) {
+  const extra = current.extra_per_day || {};
+  const options = [
+    extra.worker !== undefined && `${num(extra.worker)} more worker tasks`,
+    extra.subagent !== undefined && `${num(extra.subagent)} extra subagent index tasks`,
+    extra.architect !== undefined && `${num(extra.architect)} more plans`,
+  ].filter(Boolean);
+  return options.join(", or ");
+}
+
+function samePicks(a, b) {
+  const ids = (p) =>
+    ["architect", "worker", "subagent"].map((role) => {
+      const pick = p && p.roles && p.roles[role] && p.roles[role].pick;
+      return pick ? candidateId(pick) : "";
+    });
+  const left = ids(a);
+  const right = ids(b);
+  return left.every(Boolean) && left.every((id, i) => id === right[i]);
+}
+
+function sameAsTierText(view) {
+  const current = plan();
+  if (!current || current.pending) return "";
+  const twins = (view.budget_tiers || [])
+    .filter((tier) => tier.id !== state.tier && samePicks(current, plan(tier.id)))
+    .map((tier) => tier.name);
+  if (!twins.length) return "";
+  const spare = spareText(current);
+  return (
+    `Same three picks as ${twins.join(" and ")} at this patience; the difference is spare capacity` +
+    (spare ? ` — here each day also buys ${spare}.` : ".")
+  );
 }
 
 /* The pick as a coding agent, in the same words on all three cards: its own run, or — when
@@ -794,7 +924,6 @@ function frontierCodeLabel(view) {
 function propertyRows(pick, view) {
   const speed = pick.speed || {};
   const scales = view._scales || { speed: 1 };
-  const drift = pick.drift;
   const copilot = pick.copilot;
   const borrowed =
     speed.tokens_per_second && speed.measured_effort && speed.measured_effort !== pick.effort
@@ -835,19 +964,6 @@ function propertyRows(pick, view) {
       "",
     ],
     [
-      "drift",
-      drift && drift.score !== null
-        ? `${Math.round(drift.score)} · ${
-            drift.trend === "up" ? "rising" : drift.trend === "down" ? "falling" : "steady"
-          }${
-            driftArchive()
-              ? ` <span class="dim">archived ${escapeHtml(dayMonth(driftArchive().captured_at))}</span>`
-              : ""
-          }`
-        : '<span class="dim">not tracked</span>',
-      "",
-    ],
-    [
       "per task",
       `${usd(pick.cost_usd)}${
         pick.output_tokens ? ` · ${num(pick.output_tokens)} tokens out` : ""
@@ -873,6 +989,43 @@ function propertyRows(pick, view) {
 
 /* ---------- monthly budget ---------- */
 
+function referenceText(current) {
+  const total =
+    `The shortlist chosen on merit alone would cost ${credits(current.reference_credits)} credits a month — ` +
+    `${current.reference_used_pct}% of the tier`;
+  const missed = Object.entries(current.reference || {}).filter(([, ref]) => ref && !ref.picked);
+  const named = (pairs) =>
+    pairs
+      .map(([role, ref]) => {
+        const actual = current.roles[role] && current.roles[role].pick;
+        return `the ${role} runs ${actual ? actual.label : "nothing"} instead of ${ref.label}`;
+      })
+      .join("; ");
+  switch (current.reference_limited_by) {
+    case null:
+    case undefined:
+      return `${total}, and it is what you run: the budget is not what decides your models.`;
+    case "tier":
+      return `${total}. At ${current.name} the budget, not the benchmark, picks your models: ${named(missed)}.`;
+    case "share": {
+      const short = missed.filter(([, ref]) => !ref.fits_share);
+      const detail = short
+        .map(
+          ([role, ref]) =>
+            `the ${role}'s share allows ${credits(ref.share_per_task_credits)} credits a task and ` +
+            `${ref.label} costs ${credits(ref.per_task_credits)}`
+        )
+        .join("; ");
+      return `${total}, so the month fits — but ${detail}. The share, not the tier total, changed that pick: ${named(short)}.`;
+    }
+    default:
+      return (
+        `${total}, and each role's share affords it, yet ${named(missed)}: the plan's rules — the ` +
+        "architect's bounds and the patience limit — chose otherwise."
+      );
+  }
+}
+
 function renderBudget(view, animate) {
   const current = plan();
   if (!current) return;
@@ -891,30 +1044,26 @@ function renderBudget(view, animate) {
   fill.style.width = `${Math.min(100, used)}%`;
   fill.className = used > 100 ? "over" : "";
 
-  const extra = current.extra_per_day || {};
-  const options = [
-    extra.worker !== undefined && `${num(extra.worker)} more worker tasks`,
-    extra.subagent !== undefined && `${num(extra.subagent)} subagent runs`,
-    extra.architect !== undefined && `${num(extra.architect)} more plans`,
-  ].filter(Boolean);
-  const referenceLine = current.reference_fits
-    ? `The shortlist chosen on merit alone would cost ${credits(current.reference_credits)} credits a month — ${current.reference_used_pct}% of the tier, so the budget is not what decides your models.`
-    : `The shortlist chosen on merit alone would cost ${credits(current.reference_credits)} credits a month — ${current.reference_used_pct}% of this tier. At ${current.name} the budget, not the benchmark, picks your models.`;
-  $("#budget-verdict").textContent =
-    `${num(assumptions.tasks_per_day)} tasks — the base day the models are sized on — take ` +
-    `${credits(current.base_day_credits)} of the ${credits(day)} credits (${used.toFixed(0)}%). ` +
-    (options.length
-      ? `The other ${credits(current.spare_day_credits)} are there to be used: each day they buy ` +
-        `${options.join(", or ")}. Unused credits buy nothing. `
-      : "") +
-    referenceLine;
+  const options = spareText(current);
+  $("#budget-verdict").textContent = current.pending
+    ? "No model is sized yet: GitHub Copilot's model list has not been read, so nothing says which models we can start."
+    : current.base_day_complete === false
+    ? `A seat on the base day is empty at this setting, so no base day is costed and no spare capacity ` +
+      `is claimed. ${referenceText(current)}`
+    : `${num(assumptions.tasks_per_day)} tasks — the base day the models are sized on — take ` +
+      `${credits(current.base_day_credits)} of the ${credits(day)} credits (${used.toFixed(0)}%). ` +
+      (options
+        ? `The other ${credits(current.spare_day_credits)} are there to be used: each day they buy ` +
+          `${options}. Unused credits buy nothing. `
+        : "") +
+      referenceText(current);
 
   const body = $("#budget-table tbody");
   body.innerHTML = "";
   view.tiers.forEach((role) => {
     const slot = current.roles[role.id];
     if (!slot) return;
-    const label = slot.pick ? slot.pick.label : "—";
+    const label = slot.pick ? slot.pick.label : current.pending ? "—" : "No pick";
     const baseTasks = assumptions.tasks_by_role[role.id];
     const perDay =
       slot.month_credits === undefined ? "—" : credits(slot.month_credits / assumptions.working_days);
@@ -925,10 +1074,16 @@ function renderBudget(view, animate) {
         <td class="num">${credits(slot.per_task_credits)}</td>
         <td class="num">${baseTasks === undefined ? "—" : num(baseTasks / assumptions.working_days)}</td>
         <td class="num">${perDay}</td>
-        <td class="num cyan">${slot.extra_per_day === undefined ? "—" : "+" + num(slot.extra_per_day)}</td>
+        <td class="num cyan">${
+          slot.extra_per_day === undefined
+            ? "—"
+            : `+${num(slot.extra_per_day)}${role.id === "subagent" ? ' <span class="dim">index tasks</span>' : ""}`
+        }</td>
       </tr>`)
     );
   });
+
+  renderVerdictChange();
 
   $("#budget-assumptions").textContent =
     `A tier is ${assumptions.working_days} working days of credits, to be used up — credits left at the ` +
@@ -944,6 +1099,76 @@ function renderBudget(view, animate) {
     `variant that takes longer than ${ceilingText((assumptions.patience[state.patience] || {}).worker)} ` +
     `per task cannot take either — the architect is exempt, because a plan is made once and on purpose. ` +
     `Code completions are not billed in credits, so they are not counted here.`;
+}
+
+/* ---------- recent verdict change ----------
+   The verdict log (/api/recommendations) records a decision whenever a pick or its price moves.
+   This compares model and effort per role, an empty seat included, for the selected tier and
+   patience, and names the newest real switch. A record without this tier and patience, or
+   without a role, is skipped for it — nothing is inferred for older records. The log holds the
+   default board only, so the fold-out is hidden while the full board is open. */
+const VERDICT_LOG_DAYS = 60;
+const ROLE_IDS = ["architect", "worker", "subagent"];
+
+async function loadVerdictLog() {
+  const response = await fetch(`/api/recommendations?days=${VERDICT_LOG_DAYS}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const body = await response.json();
+  state.verdictLog = { at: Date.now(), points: body.points || [] };
+}
+
+function seatsOf(record, tier, patience) {
+  const seats = record.plans && record.plans[tier] && record.plans[tier][patience];
+  if (!seats || typeof seats !== "object") return null;
+  return ROLE_IDS.some((role) => role in seats) ? seats : null;
+}
+
+const seatId = (seat) => (seat ? `${seat.key}|${seat.effort}` : "");
+const seatLabel = (seat) => (seat ? seat.label : "no pick");
+const longDate = (iso) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function renderVerdictChange() {
+  const fold = $("#verdict-change");
+  const body = $("#verdict-change-body");
+  if (!fold || !body) return;
+  fold.hidden = state.showAll;
+  if (state.showAll || !fold.open) return;
+  const stale = !state.verdictLog || Date.now() - state.verdictLog.at > 5 * 60 * 1000;
+  if (stale) {
+    if (!state.verdictLog) body.textContent = "Reading the verdict log…";
+    loadVerdictLog().then(renderVerdictChange, () => {
+      body.textContent = "The verdict log could not be read just now.";
+    });
+    if (!state.verdictLog) return;
+  }
+  const current = plan();
+  const where = current ? `${current.name} · ${(patienceLevel() || {}).label || state.patience}` : state.tier;
+  const records = state.verdictLog.points
+    .map((record) => ({ at: record.captured_at, seats: seatsOf(record, state.tier, state.patience) }))
+    .filter((record) => record.seats);
+  if (!records.length) {
+    body.textContent = `The verdict log holds no record for ${where} in the last ${VERDICT_LOG_DAYS} days.`;
+    return;
+  }
+  for (let i = records.length - 1; i > 0; i -= 1) {
+    const before = records[i - 1].seats;
+    const after = records[i].seats;
+    const moved = ROLE_IDS.filter(
+      (role) => role in before && role in after && seatId(before[role]) !== seatId(after[role])
+    );
+    if (moved.length) {
+      body.textContent =
+        `On ${longDate(records[i].at)}, at ${where}: ` +
+        moved.map((role) => `the ${role} went from ${seatLabel(before[role])} to ${seatLabel(after[role])}`).join("; ") +
+        ". Each role is compared on model and effort; a price change alone is not a switch.";
+      return;
+    }
+  }
+  body.textContent =
+    `No role changed model or effort at ${where} in the ${records.length} ` +
+    `${records.length === 1 ? "verdict" : "verdicts"} recorded since ${longDate(records[0].at)} ` +
+    `(the log keeps the last ${VERDICT_LOG_DAYS} days here).`;
 }
 
 /* ---------- the map: intelligence against cost, time or tokens ----------
@@ -963,6 +1188,39 @@ function renderBudget(view, animate) {
 const EFFORT_RANK = { low: 0, medium: 1, high: 2, xhigh: 3, max: 4 };
 const EFFORT_NAMES = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra High", max: "Max" };
 const loopMinutes = (c) => (c && c.speed ? c.speed.task_minutes : c && c.task_minutes !== undefined ? c.task_minutes : null);
+
+/* Seconds decide a patience limit, minutes are for reading. Rounded to a tenth, 182 seconds
+   reads "3.0 min" yet fails the 3-minute limit; within six seconds of a limit the minutes get
+   two decimals, so the number shown agrees with the verdict. */
+function timing(c) {
+  if (!c) return { seconds: null, minutes: null, floor: null };
+  const speed = c.speed || c;
+  return {
+    seconds: speed.task_seconds ?? null,
+    minutes: speed.task_minutes ?? null,
+    floor: speed.task_minutes_floor_from || null,
+  };
+}
+
+function nearLimit(seconds) {
+  return ((state.view && state.view.patience) || []).some(
+    (p) => p.worker && seconds !== p.worker * 60 && Math.abs(seconds - p.worker * 60) < 6
+  );
+}
+
+function minutesFigure(c) {
+  const { seconds, minutes } = timing(c);
+  if (seconds !== null && nearLimit(seconds)) return (seconds / 60).toFixed(2);
+  if (minutes === null) return null;
+  return minutes < 10 ? minutes.toFixed(1) : `${Math.round(minutes)}`;
+}
+
+/* "1.4 min", "3.03 min", or "≥ 2.1 min" for a time borrowed from a lower effort. */
+function timeText(c) {
+  const figure = minutesFigure(c);
+  if (figure === null) return "—";
+  return `${timing(c).floor ? "≥ " : ""}${figure} min`;
+}
 
 const shortTokens = (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
 const minutesText = (v) => (v === null || v === undefined ? "—" : `${v < 10 ? v.toFixed(1) : Math.round(v)} min`);
@@ -1355,7 +1613,8 @@ function showTip(hit) {
 
   const ghost = Boolean(g.dataset.ghost);
   const minutes = loopMinutes(candidate);
-  const floor = !ghost && candidate.speed && candidate.speed.task_minutes_floor_from;
+  // Market points carry their lower bound too: a hollow dot is never read as a measured time.
+  const floor = timing(candidate).floor;
   const roles = ghost ? [] : rolesPickingNow(candidate);
   const onFrontier = !ghost && frontierIds().has(candidateId(candidate));
   tip.innerHTML = `
@@ -1367,8 +1626,8 @@ function showTip(hit) {
       minutes === null || minutes === undefined
         ? "time per task not measured"
         : floor
-        ? `at least ${minutesText(minutes)} a task — untimed, ${escapeHtml(EFFORT_NAMES[floor] || floor)} takes that long`
-        : `${minutesText(minutes)} a task`
+        ? `at least ${minutesFigure(candidate)} min a task — untimed, ${escapeHtml(EFFORT_NAMES[floor] || floor)} takes that long`
+        : `${timeText(candidate)} a task`
     }${candidate.output_tokens ? ` · ${shortTokens(candidate.output_tokens)} tokens` : ""}</span>
     ${ghost ? `<span class="dim">${escapeHtml(candidate.reason || "not available to us")}</span>` : ""}
     ${roles.length ? `<span class="cyan">today's ${escapeHtml(roles.join(" + "))}</span>` : ""}
@@ -1442,13 +1701,16 @@ function renderChartDetail() {
       <span class="badge">${
         candidate.priced ? `${credits(taskCredits(candidate, state.view))} credits / task` : "not priced yet"
       }</span>
-      <span class="badge">${
+      <span class="badge" ${
+        timing(candidate).floor
+          ? `title="Not timed — ${escapeHtml(EFFORT_NAMES[timing(candidate).floor] || timing(candidate).floor)} already takes this long: a lower bound"`
+          : ""
+      }>${
         loopMinutes(candidate) === null || loopMinutes(candidate) === undefined
           ? "time not measured"
-          : `${minutesText(loopMinutes(candidate))} a task`
+          : `${timeText(candidate)} a task${timing(candidate).floor ? " · lower bound" : ""}`
       }</span>
       ${candidate.output_tokens ? `<span class="badge">${num(candidate.output_tokens)} tokens out</span>` : ""}
-      ${driftBadge(candidate.drift)}
       ${copilotBadge(candidate.copilot)}
       ${frontierLine}
       ${standing}
@@ -1476,7 +1738,7 @@ function renderChartDetail() {
                    <span class="headline">${escapeHtml(variant.effort_label)}${vFrontier ? ' <i class="fmark cyan">frontier</i>' : ""}</span>
                    <span class="mono">${idx(variant.score)} · ${
                      variant.priced ? `${credits(taskCredits(variant, state.view))} cr` : "unpriced"
-                   } · ${minutesText(loopMinutes(variant))}</span>
+                   } · ${timeText(variant)}</span>
                  </button>`;
                })
                .join("")}
@@ -1496,44 +1758,13 @@ function renderChartDetail() {
 function renderLadder(view) {
   const box = $("#ladder");
   box.innerHTML = "";
-  const onFrontier = frontierIds();
-
-  /* Frontier only (the default reading), or every loaded variant, cheapest first — the
-     frontier rungs keep their verdict styling, the dominated ones say what beats them. */
-  const rows = state.everyVariant
-    ? view.candidates
-        .filter((c) => c.priced && c.cost_usd > 0)
-        .sort((a, b) => (a.cost_uusd ?? 0) - (b.cost_uusd ?? 0))
-        .map((candidate) => ({
-          id: candidateId(candidate),
-          candidate,
-          rung: view.ladder.find((r) => `${r.key}|${r.effort}` === candidateId(candidate)) || null,
-        }))
-    : view.ladder.map((rung) => ({
-        id: `${rung.key}|${rung.effort}`,
-        candidate: null,
-        rung,
-      }));
-
-  rows.forEach(({ id, candidate, rung }) => {
-    const selected = state.selected === id;
-    const cls = ["rung", rung ? rung.verdict || "fair" : "off", selected ? "here" : ""]
+  /* The frontier only: every variant, frontier or not, is in All models. */
+  view.ladder.forEach((rung) => {
+    const id = `${rung.key}|${rung.effort}`;
+    const cls = ["rung", rung.verdict || "fair", state.selected === id ? "here" : ""]
       .filter(Boolean)
       .join(" ");
-    if (!rung) {
-      /* Off the frontier: dominated by the cheapest frontier variant that scores as much. */
-      const dominator = dominatorOf(candidate);
-      box.append(
-        tag(`<button class="${cls}" data-id="${escapeHtml(id)}">
-          <div><span class="headline">${escapeHtml(candidate.label)}</span>
-            <div class="step">off the frontier — ${escapeHtml(dominator ? dominator.label : "a cheaper variant")} scores at least as much for less</div></div>
-          <div class="price">${idx(candidate.score)} · ${usd(candidate.cost_usd)}</div>
-        </button>`)
-      );
-      return;
-    }
-    /* The cheapest frontier rung has no step before it, so it introduces the ladder instead.
-       In every-variant mode the same rule holds: no verdict field means no step was priced. */
+    /* The cheapest frontier rung has no step before it, so it introduces the ladder instead. */
     if (!rung.verdict) {
       box.append(
         tag(`<button class="${cls}" data-id="${escapeHtml(id)}">
@@ -1560,12 +1791,16 @@ function renderLadder(view) {
   });
 
   box.querySelectorAll(".rung").forEach((rung) => {
-    // The ladder lives on its own tab now; a rung opens its variant on the cost map.
+    // The ladder folds out under the chart; a rung opens its variant on the cost chart above.
     rung.addEventListener("click", () => {
-      state.map = "cost";
-      renderMapTabs();
-      showPanel("map", { scroll: true });
+      if (state.map !== "cost") {
+        state.map = "cost";
+        store("kvasir.map", state.map);
+        hideTip();
+        renderMapTabs();
+      }
       selectVariant(rung.getAttribute("data-id"));
+      $("#scatter").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
     });
   });
 }
@@ -1698,17 +1933,28 @@ function renderDrift(drift, history, source) {
   // half the section is frozen, the section has to say which half.
   const stale = $("#drift-stale");
   const archive = source && source.retired ? source : null;
-  if (stale) stale.classList.toggle("archived", Boolean(archive));
-  if (stale && archive) {
-    const taken = (archive.captured_at || "").slice(0, 16).replace("T", " ");
-    const last = history && history.last_point ? dayMonth(history.last_point) : null;
+  const live = Boolean(state.view && state.view.drift_live);
+  if (stale) stale.classList.toggle("archived", !live);
+  const region = $("#drift-region");
+  if (region) region.hidden = !drift.length;
+  if (stale && !live) {
+    // Policy from the flag, availability from the snapshot: a fresh database has no archived
+    // reading, and the veto is off either way.
     stale.hidden = false;
-    stale.textContent =
-      `AI Stupid Level is retired. Its data API became paid-only on ${archive.retired_on}, so Kvasir ` +
-      `stopped reading it. The scores below are its last reading, taken ${taken} UTC` +
-      (last ? `; the sparklines, Δ7d and min–max cover the seven days up to ${last}` : "") +
-      ". The drift veto is off: no drift score moves a pick, and the verdict above is decided on " +
-      "score, cost and time alone.";
+    if (archive) {
+      const taken = (archive.captured_at || "").slice(0, 16).replace("T", " ");
+      const last = history && history.last_point ? dayMonth(history.last_point) : null;
+      stale.textContent =
+        `AI Stupid Level is retired. Its data API became paid-only on ${archive.retired_on}, so Kvasir ` +
+        `stopped reading it. The scores below are its last reading, taken ${taken} UTC` +
+        (last ? `; the sparklines, Δ7d and min–max cover the seven days up to ${last}` : "") +
+        ". The drift veto is off: no drift score moves a pick, and the verdict is decided on " +
+        "score, cost and time alone.";
+    } else {
+      stale.textContent =
+        "AI Stupid Level is retired, and this archive holds no reading of it. The drift veto is " +
+        "off: no drift score moves a pick.";
+    }
   } else if (stale) {
     // Two separate conditions: the source failing its last poll, and the data being old
     // enough to stop deciding anything. Either is worth a banner; neither is worth one
@@ -1723,19 +1969,18 @@ function renderDrift(drift, history, source) {
         : /api key|401|403/i.test(error)
         ? "the scores endpoint now requires an API key"
         : "the scores endpoint is failing";
-      const suspended =
-        state.view && state.view.drift_trusted === false
-          ? " The drift veto is suspended while the scores are this old, so the verdict above is " +
-            "decided on cost and score alone."
-          : "";
+      const suspended = untrusted
+        ? " The drift veto is suspended while the scores are this old, so the verdict above is " +
+          "decided on cost and score alone."
+        : "";
       stale.textContent =
-        `Scores frozen at ${(source.captured_at || "").slice(0, 16).replace("T", " ")} — ${why}. ` +
+        `Scores frozen at ${((source && source.captured_at) || "").slice(0, 16).replace("T", " ") || "no reading"} — ${why}. ` +
         "The sparklines, Δ7d and min–max below come from the run history, which is still current." +
         suspended;
     }
   }
   const note = $("#drift-refreshed");
-  if (note && archive) {
+  if (note && (archive || !live)) {
     note.textContent = "";
   } else if (note) {
     const every =
@@ -1848,8 +2093,9 @@ function renderModels(view) {
   // switch above the verdict opens the full board: by default the table is what you can start.
   const rows = [...view.candidates, ...(state.showAll ? view.excluded || [] : [])].filter((candidate) => {
     if (state.waitFilter === null) return true;
-    const minutes = loopMinutes(candidate);
-    return minutes !== null && minutes !== undefined && minutes <= state.waitFilter;
+    // Seconds, as the patience rule compares them: 182 s is not within 3 minutes.
+    const seconds = timing(candidate).seconds;
+    return seconds !== null && seconds <= state.waitFilter * 60;
   });
 
   rows.forEach((candidate) => {
@@ -1861,7 +2107,6 @@ function renderModels(view) {
     const first = firstAnswer(candidate);
     const cr = taskCredits(candidate, view);
     const speed = candidate.speed || {};
-    const drift = candidate.drift;
     const copilot = candidate.copilot;
     // A loop under two minutes keeps you in the flow; past six you have gone to do something else.
     const feel = !minutes ? "" : minutes < 2 ? "stay in the flow" : minutes <= 6 ? "a coffee" : "come back later";
@@ -1884,7 +2129,7 @@ function renderModels(view) {
         }</td>
         <td class="num" data-sort="${minutes ?? ""}" ${
           floor ? `title="Not timed — ${escapeHtml(EFFORT_NAMES[floor] || floor)} already takes this long"` : ""
-        }>${floor ? "≥ " : ""}${minutesText(minutes)}</td>
+        }>${timeText(candidate)}</td>
         <td class="wait-cell" data-nosort>${
           minutes
             ? `${bar(clockX(minutes), "violet-fill")}<span class="dim feel">${feel}</span>`
@@ -1893,9 +2138,6 @@ function renderModels(view) {
         <td class="num dim" data-sort="${first ?? ""}">${secs(first)}</td>
         <td class="num" data-sort="${speed.tokens_per_second ?? ""}">${
           speed.tokens_per_second ? Math.round(speed.tokens_per_second) : "—"
-        }</td>
-        <td class="num" data-sort="${drift && drift.score !== null ? drift.score : ""}">${
-          drift && drift.score !== null ? Math.round(drift.score) : "—"
         }</td>
         <td class="num" data-sort="${copilot ? copilot.output_usd : ""}">${
           copilot ? `$${copilot.input_usd} / $${copilot.output_usd}` : "—"
@@ -1915,7 +2157,6 @@ function renderModels(view) {
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td></td>
           <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
-          <td class="num" data-sort="${model.drift ?? ""}">${model.drift ? Math.round(model.drift) : "—"}</td>
           <td class="num" data-sort="${model.output_usd ?? ""}">$${model.input_usd} / $${model.output_usd}</td>
         </tr>`)
       );
@@ -1928,9 +2169,7 @@ function renderModels(view) {
     note.textContent =
       `${rows.length} variants${state.waitFilter === null ? "" : ` finish a task within ${state.waitFilter} min`}; ` +
       `${timed} of them with a measured time per task. Every number comes from Artificial Analysis, run ` +
-      `on their own hardware, except drift (AI Stupid Level, at each provider's default effort` +
-      `${driftArchive() ? `; archived, last read ${dayMonth(driftArchive().captured_at)}` : ""}) and the ` +
-      `Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
+      `on their own hardware, except the Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
       `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
       `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
       `${terminalBenchLabel(view)} — what the subagent is chosen on. ${frontierCodeLabel(view)} ` +
@@ -1940,6 +2179,48 @@ function renderModels(view) {
   $("#models-agentic").title = `Mean of AutomationBench and ${terminalBenchLabel(view)} — what the subagent is chosen on`;
   $("#models-frontiercode").title = `${frontierCodeLabel(view)}: changes a maintainer would merge — coding context only, no pick is made from it`;
   makeSortable("models", { index: 1, dir: -1 });
+  renderCodingAlternative(view);
+}
+
+/* EXP-01 option D: coding context for the selected worker, read from the server's comparison.
+   A variant inside the worker's own bounds (enabled, sold, priced, share, patience, under the
+   architect) that scores higher on FrontierCode-AA at no higher cost per task. It is shown, never
+   picked: the roles stay on the Intelligence Index and the agentic score. */
+function renderCodingAlternative(view) {
+  const box = $("#coding-alt");
+  if (!box) return;
+  const current = plan();
+  const slot = current && current.roles && current.roles.worker;
+  const alt = slot && slot.pick ? slot.coding_alternative : null;
+  box.hidden = !alt;
+  if (!alt) return;
+  const label = escapeHtml(alt.version || frontierCodeLabel(view));
+  const side = (c) =>
+    `<b>${escapeHtml(c.label)}</b> — ${idx(c.frontiercode)}, ${credits(c.per_task_credits)} credits and ` +
+    `${escapeHtml(timeText(c))} a task`;
+  const lead = `<span class="eyebrow">Coding alternative · today's worker</span> `;
+  if (alt.status === "found") {
+    const quicker =
+      alt.faster === true
+        ? " It is also quicker per task, both times measured."
+        : alt.faster === null
+        ? " One of the two times is a lower bound, so nothing is said about which is quicker."
+        : "";
+    box.innerHTML =
+      lead +
+      `On ${label}, ${side(alt.alternative)} against the worker's ${side(alt.pick)}. ` +
+      "Same bounds as the worker: enabled for us, sold and priced, inside its share and patience, at or " +
+      `under the architect.${quicker} <span class="dim">Context only — it changes no pick; the worker is chosen on the Intelligence Index.</span>`;
+  } else if (alt.status === "none") {
+    box.innerHTML =
+      lead +
+      `Nothing within the worker's bounds scores higher on ${label} than ${side(alt.pick)}, for no more ` +
+      "credits a task.";
+  } else if (alt.status === "unscored") {
+    box.innerHTML = lead + `${escapeHtml(slot.pick.label)} has no ${label} score at this effort, so no coding comparison is made.`;
+  } else {
+    box.innerHTML = lead + "This reading does not say which FrontierCode version it scored, so no coding comparison is made.";
+  }
 }
 
 /* ---------- coding agents ----------
@@ -2005,15 +2286,21 @@ function renderAgents(view) {
   }
 
   const best = agents.top;
+  const fallback = (r) =>
+    r.fallback_rate === null || r.fallback_rate === undefined ? "" : ` · fallback ${percent(r.fallback_rate)}`;
   top.innerHTML = best
-    ? `<b>Best coding agent we can start:</b> ${escapeHtml(best.label.split(" · ")[0])} · ${escapeHtml(
+    ? `<b>Highest measured run for an enabled model:</b> ${escapeHtml(best.label.split(" · ")[0])} · ${escapeHtml(
         best.effort_label
       )} in ${escapeHtml(best.harness_label)} — <b>${idx(best.score)}</b> on the index · ` +
-      `<b>${credits(best.per_run_credits)}</b> credits · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run.` +
+      `<b>${credits(best.per_run_credits)}</b> credits · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run` +
+      `${fallback(best)}.` +
       (best.copilot_harness
         ? ""
         : ` <span class="dim">The model is in Copilot; ${escapeHtml(best.harness_label)} is its maker's harness, not Copilot's.</span>`)
+    : agents.availability_known === false
+    ? "Waiting for GitHub Copilot's model list: until it is read, no run is named as one we can start."
     : "No model we can start has a row on the Coding Agent Index.";
+  renderBifrostLink(best);
 
   // Six weeks after a version change, as for the Intelligence Index: scores either side of the
   // date are not the same measurement.
@@ -2081,6 +2368,44 @@ function renderAgents(view) {
   makeSortable("agents", { index: 2, dir: -1 });
 }
 
+/* Bifrost compares the control planes themselves — policy, authentication, what an organisation
+   can switch on. The link is built by the server from a small checked mapping; the page only
+   accepts it on Bifrost's own HTTPS origin and comparator path, and writes it as text. */
+const BIFROST_ORIGIN = "https://bifrost.blinkneuron.eu";
+const BIFROST_PATH = "/harnesses/";
+
+function bifrostHref(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === BIFROST_ORIGIN && parsed.pathname === BIFROST_PATH ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderBifrostLink(best) {
+  const line = $("#agents-compare");
+  if (!line) return;
+  const href = best ? bifrostHref(best.compare_url) : null;
+  line.hidden = !href;
+  line.textContent = "";
+  if (!href) return;
+  const pair = href.includes("&cmp=");
+  const link = document.createElement("a");
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = pair
+    ? `Compare ${best.harness_label} with Copilot CLI in Bifrost ↗`
+    : "Compare Copilot CLI with other harnesses in Bifrost ↗";
+  line.append(
+    link,
+    document.createTextNode(
+      " Organisation mode: what each harness lets an organisation control, beside the run above."
+    )
+  );
+}
+
 /* LiveNerf: one independent drift series for one model, as one attributed line. A note beside
    the archived drift table — it vetoes nothing. */
 function renderLiveNerf(view) {
@@ -2125,13 +2450,16 @@ function renderMethod(view) {
       v${escapeHtml(view.benchmark_version || "?")}, the cost of one index task, and the time one task
       takes — always for the effort level named on the card, and all from the same runs.
       ${
-        driftArchive()
-          ? `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a
-      comparable model that held steady. AI Stupid Level stopped on
-      ${escapeHtml(driftArchive().retired_on)}, when ${escapeHtml(driftArchive().retired_reason)}; the
-      Drift tab keeps its last reading with its date, and the veto is off.`
-          : `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
+        view.drift_live
+          ? `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
       model on the way down loses to a comparable model that is holding steady.`
+          : `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a
+      comparable model that held steady. The veto is off — no drift score moves a pick.${
+        driftArchive()
+          ? ` AI Stupid Level stopped on ${escapeHtml(driftArchive().retired_on)}, when
+      ${escapeHtml(driftArchive().retired_reason)}; Archived drift, below, keeps its last reading with its date.`
+          : " This archive holds no reading of it."
+      }`
       }</div>
     <div>Three roles. The architect and the worker are sized on a small base day inside the tier,
       split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
@@ -2192,7 +2520,7 @@ function renderAll({ animate = false } = {}) {
   const current = plan();
   renderTierTabs(view);
   renderPatienceTabs(view);
-  renderFreshness(view.sources);
+  renderFreshness(view);
   renderVerdicts(view, animate);
   renderBudget(view, animate);
   hideTip();
@@ -2226,25 +2554,25 @@ let viewRequest = 0;
 
 async function load({ animate = false, initial = false } = {}) {
   const request = ++viewRequest;
-  let view = await fetchView(state.showAll);
+  const view = await fetchView(state.showAll);
   if (request !== viewRequest) return;
 
-  if (initial && requestedKey) {
-    let variants = view.candidates.filter((c) => c.key === requestedKey);
-    if (!variants.length && !state.showAll) {
-      setShowAll(true);
-      view = await fetchView(true);
-      if (request !== viewRequest) return;
-      variants = view.candidates.filter((c) => c.key === requestedKey);
-    }
-
+  // A link from Edda (?model=<key>) selects that model. The default verdict stays as it is:
+  // a key the default board does not show gets a note and an explicit button, never a silent
+  // switch to the full board, which would re-plan all nine plans with models we cannot run.
+  if ((initial || state.focusKey) && requestedKey) {
+    const variants = view.candidates.filter((c) => c.key === requestedKey);
     // The API lists candidates in descending score order.
     const pick = variants.find((c) => c.priced) || variants[0];
     if (pick) {
       state.selected = candidateId(pick);
       state.families = [requestedKey, ...state.families.filter((key) => key !== requestedKey)]
         .slice(0, MAX_FAMILIES);
+      state.modelNote = null;
+    } else if (initial) {
+      state.modelNote = absentModel(view, requestedKey);
     }
+    state.focusKey = false;
   }
   state.view = view;
 
@@ -2270,10 +2598,6 @@ async function load({ animate = false, initial = false } = {}) {
     state.patience = levels.includes(remembered) ? remembered : view.default_patience;
   }
 
-  if (!view.ready) {
-    $("#verdict-sub").textContent =
-      "Collecting from the sources — this page reloads itself every 5 minutes.";
-  }
   renderAll({ animate: animate && !reducedMotion() });
   if (initial && requestedKey && state.panel === "models") {
     $("#models tbody .row-focus")?.scrollIntoView({ block: "center", inline: "nearest" });
@@ -2285,6 +2609,50 @@ $("#toggle-all").addEventListener("click", () => {
   load();
 });
 
+/* Why a linked model is not on the default board: switched off for us, not sold by Copilot,
+   sold but never scored at a named effort, or a key nobody here knows. */
+function absentModel(view, key) {
+  const excluded = (view.excluded || []).find((c) => c.key === key);
+  const market = (view.market || []).find((m) => m.key === key);
+  const sold = (view.copilot_only || []).find((m) => m.key === key);
+  if (excluded) return { key, label: excluded.label.split(" · ")[0], reason: excluded.unavailable_reason, open: true };
+  if (market) return { key, label: market.label.split(" · ")[0], reason: market.reason, open: true };
+  if (sold) return { key, label: sold.label, reason: "sold by Copilot but not scored at a named effort", open: true };
+  return { key, label: null, reason: null, open: false };
+}
+
+function renderModelNote() {
+  const note = $("#model-note");
+  if (!note) return;
+  const absent = state.modelNote;
+  note.hidden = !absent || state.showAll;
+  note.textContent = "";
+  if (note.hidden) return;
+  if (!absent.open) {
+    note.append(
+      document.createTextNode(
+        `The link names the model key “${absent.key}”, which no source on this page knows. The verdict below is unchanged.`
+      )
+    );
+    return;
+  }
+  note.append(
+    document.createTextNode(
+      `${absent.label} is not on this board: ${absent.reason}. The verdict below is for the models we can start. `
+    )
+  );
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "text-link";
+  button.textContent = "Open the full board to compare it";
+  button.addEventListener("click", () => {
+    state.focusKey = true;
+    setShowAll(true);
+    load();
+  });
+  note.append(button);
+}
+
 /* The market is context, not choice: it draws behind the board and changes no verdict — the
    switch above the cards is the one that opens the board itself. */
 $("#toggle-market").addEventListener("click", (event) => {
@@ -2294,14 +2662,9 @@ $("#toggle-market").addEventListener("click", (event) => {
   renderMap(state.view);
 });
 
-/* One switch widens the ladder to every variant; clicks on dots and rungs open the shared
-   detail panel. Delegation survives the re-renders. */
-$("#toggle-ladder").addEventListener("click", (event) => {
-  state.everyVariant = !state.everyVariant;
-  event.currentTarget.setAttribute("aria-pressed", String(state.everyVariant));
-  renderLadder(state.view);
-});
+$("#verdict-change").addEventListener("toggle", renderVerdictChange);
 
+/* Clicks on dots and rungs open the shared detail panel. Delegation survives the re-renders. */
 const scatter = $("#scatter");
 scatter.addEventListener("click", (event) => {
   const hit = event.target.closest("[data-id]");
@@ -2383,9 +2746,10 @@ const RETURNING = [SEEN_KEY, TIER_STORAGE_KEY, PATIENCE_STORAGE_KEY, PANEL_STORA
 const UNKNOWN_SINCE_DAYS = 14;
 
 function whereLabel(where) {
-  const panel = PANELS.find((p) => p.id === where.panel);
+  const legacy = Object.hasOwn(LEGACY_PANELS, where.panel) ? LEGACY_PANELS[where.panel] : null;
+  const panel = PANELS.find((p) => p.id === (legacy ? legacy.panel : where.panel));
   const chart = where.panel === "map" && where.map && MAPS[where.map] ? ` — ${MAPS[where.map].tab}` : "";
-  return panel ? `Open ${panel.label}${chart}` : "";
+  return panel ? `Open ${panel.label}${legacy ? ` — ${legacy.label}` : chart}` : "";
 }
 
 function newsEntry(entry, open) {

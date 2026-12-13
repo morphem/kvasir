@@ -23,6 +23,9 @@ a point money cannot buy a better one — only more of them, in parallel.
 
 from __future__ import annotations
 
+from fractions import Fraction
+from math import floor
+
 # The base day the picks are sized on: the smallest day worth planning for, not a forecast of
 # a real one — everything the allowance buys past it is reported as throughput. Twenty working
 # days is the owner's figure (2026-11-19): 200K credits is 10K a day.
@@ -108,16 +111,31 @@ def drifting(candidate: dict) -> bool:
 
 
 def loop_minutes(candidate: dict) -> float | None:
-    """Minutes one task takes on this exact variant — or None if nobody timed it."""
+    """Minutes one task takes on this exact variant, rounded for display — or None if untimed."""
     speed = candidate.get("speed")
     return speed.get("task_minutes") if speed else None
+
+
+def loop_seconds(candidate: dict) -> float | None:
+    """Seconds one task takes on this exact variant, as the source published them.
+
+    The ceiling is compared with these, never with the rounded minutes: 182 seconds rounds to
+    3.0 minutes and would pass a 3-minute ceiling it does not meet.
+    """
+    speed = candidate.get("speed")
+    if not speed:
+        return None
+    if speed.get("task_seconds") is not None:
+        return speed["task_seconds"]
+    minutes = speed.get("task_minutes")
+    return None if minutes is None else minutes * 60
 
 
 def quick_enough(candidate: dict, ceiling: float | None) -> bool:
     if ceiling is None:
         return True
-    minutes = loop_minutes(candidate)
-    return minutes is not None and minutes <= ceiling
+    seconds = loop_seconds(candidate)
+    return seconds is not None and seconds <= ceiling * 60
 
 
 def frontier(candidates: list[dict], score=lambda c: c["score"]) -> list[dict]:
@@ -299,15 +317,71 @@ def quick_option(pick: dict, candidates: list[dict]) -> dict | None:
     For renames, commit messages and "where is this" — the work the scout used to take. The
     best-scoring such effort; None when the pick is untimed or nothing is that quick.
     """
-    minutes = loop_minutes(pick)
-    if minutes is None:
+    seconds = loop_seconds(pick)
+    if seconds is None:
         return None
     quick = [
         c for c in candidates
         if c["key"] == pick["key"] and c is not pick
-        and loop_minutes(c) is not None and loop_minutes(c) <= minutes * QUICK_SHARE
+        and loop_seconds(c) is not None and loop_seconds(c) <= seconds * QUICK_SHARE
     ]
     return max(quick, key=lambda c: (c["score"], -c["cost_uusd"]), default=None)
+
+
+def _coding_view(candidate: dict, credit_usd: float) -> dict:
+    speed = candidate.get("speed") or {}
+    return {
+        "key": candidate["key"],
+        "effort": candidate["effort"],
+        "label": candidate["label"],
+        "effort_label": candidate.get("effort_label"),
+        "frontiercode": candidate.get("frontiercode"),
+        "per_task_credits": round(credits_for(candidate["cost_uusd"], credit_usd), 1),
+        "task_minutes": loop_minutes(candidate),
+        "task_seconds": loop_seconds(candidate),
+        "task_minutes_floor_from": speed.get("task_minutes_floor_from"),
+    }
+
+
+def coding_alternative(
+    pick: dict | None,
+    candidates: list[dict],
+    architect: dict | None,
+    ceiling: float | None,
+    per_task_credits: float,
+    credit_usd: float,
+) -> dict:
+    """Context for the worker, never a pick: a variant that codes better for no more money.
+
+    The pool is the worker's own eligible set — enabled, sold and priced (`candidates`), at or
+    under the architect, inside the worker's share and within patience on the index task
+    clock. From it, the variant with the highest model-level FrontierCode-AA score that beats
+    the worker's and costs no more per task; ties go to the cheaper variant, then key and
+    effort. "Faster" is claimed only when both times were measured, never from a floor. The
+    Coding Agent Index components are a different measurement and are never mixed in.
+    """
+    if pick is None or pick.get("frontiercode") is None:
+        return {"status": "unscored", "pick": None if pick is None else _coding_view(pick, credit_usd)}
+    pool = [
+        c for c in candidates
+        if _variant(c) != _variant(pick)
+        and c.get("frontiercode") is not None
+        and c["frontiercode"] > pick["frontiercode"]
+        and c["cost_uusd"] <= pick["cost_uusd"]
+        and (architect is None or _below(architect, c))
+        and quick_enough(c, ceiling)
+        and _fits(c, per_task_credits, credit_usd)
+    ]
+    best = min(pool, key=lambda c: (-c["frontiercode"], c["cost_uusd"], c["key"], c["effort"]), default=None)
+    out = {"status": "none" if best is None else "found", "pick": _coding_view(pick, credit_usd)}
+    if best is not None:
+        out["alternative"] = _coding_view(best, credit_usd)
+        measured = all(
+            loop_seconds(c) is not None and not (c.get("speed") or {}).get("task_minutes_floor_from")
+            for c in (pick, best)
+        )
+        out["faster"] = (loop_seconds(best) < loop_seconds(pick)) if measured else None
+    return out
 
 
 def _subagent(candidates: list[dict], ceiling: float | None, bar: dict | None, architect: dict | None = None):
@@ -362,12 +436,128 @@ def _reference(candidates: list[dict], credit_usd: float, patience: dict) -> dic
     board, the worker climbs its ladder as far as the per-point discipline lets it. Its cost is
     the number that says whether the tier, and not the data, picks your models.
     """
+    architect = max(candidates, key=lambda c: (c["score"], -c["cost_uusd"]), default=None)
+    bounded = [c for c in candidates if architect is None or _below(architect, c)]
     return {
-        "architect": max(candidates, key=lambda c: (c["score"], -c["cost_uusd"]), default=None),
+        "architect": architect,
         "worker": _walk_ladder(
-            _loop_pool(candidates, patience["worker"]), float("inf"), credit_usd, FAIR_USD_PER_PP
+            _loop_pool(bounded, patience["worker"]), float("inf"), credit_usd, FAIR_USD_PER_PP
         ),
     }
+
+
+def _exact(value) -> Fraction:
+    """A workload constant or a rate as an exact fraction: 1.15 is 23/20, not a binary float."""
+    return Fraction(str(value))
+
+
+def _exact_credits(cost_uusd: int, credit_usd: float) -> Fraction:
+    """A task's price in AI credits, exactly: integer micro-dollars over the quoted rate."""
+    return Fraction(cost_uusd) / (1_000_000 * _exact(credit_usd))
+
+
+def _variant(candidate: dict | None) -> tuple[str, str] | None:
+    return None if candidate is None else (candidate["key"], candidate["effort"])
+
+
+def _label_list(candidates: list[dict], singular: str, plural: str, limit: int = 2) -> str:
+    """"Loop · Max costs" / "A · Max, B · Low and 3 more cost": names, then the verb."""
+    names = [c["label"] for c in sorted(candidates, key=lambda c: -c["score"])[:limit]]
+    more = len(candidates) - len(names)
+    text = ", ".join(names) + (f" and {more} more" if more > 0 else "")
+    return f"{text} {singular if len(candidates) == 1 else plural}"
+
+
+def _empty_worker_why(
+    candidates: list[dict],
+    above: dict | None,
+    ceiling: float | None,
+    per_task: float,
+    credit_usd: float,
+    tasks: float,
+) -> str:
+    """Why no variant can take the worker's seat: each filter in the order the planner applies it."""
+    share = (
+        f"Nothing on the board runs {tasks:g} tasks a month inside this tier's "
+        f"{int(BUDGET_SHARES['worker'] * 100)}% share — that is {round(per_task)} credits a task."
+    )
+    quick = [c for c in candidates if quick_enough(c, ceiling)]
+    bounded = [c for c in quick if above is None or _below(above, c)]
+    if not candidates or bounded:
+        return share  # something passes time and the architect's bounds: the share decides
+    if not quick:
+        return (
+            f"Nothing on the board finishes a task within the {ceiling:g} min this patience "
+            "allows, or nobody timed it."
+        )
+    architect_price = credits_for(above["cost_uusd"], credit_usd)
+    text = (
+        f"Nothing on the board fits: within the {ceiling:g} min this patience allows, "
+        f"{_label_list(quick, 'scores or costs', 'score or cost')} more per task than the architect "
+        f"({above['label']}, {above['score']:.1f}, {architect_price:.0f} cr/task)."
+    )
+    if not quick_enough(above, ceiling):
+        text += f" The architect itself takes longer than {ceiling:g} min a task."
+    return text
+
+
+def _empty_subagent_why(candidates: list[dict], ceiling: float | None, architect: dict | None, credit_usd: float) -> str:
+    """Why no variant can take the subagent's seat — never "no scores" when there are scores."""
+    scored = [c for c in candidates if agentic_score(c) is not None]
+    if not scored:
+        return "No model on the board has been run on both agentic evaluations."
+    reasons = []
+    rest = scored
+    if architect is not None:
+        own = [c for c in rest if _variant(c) == _variant(architect)]
+        rest = [c for c in rest if _variant(c) != _variant(architect)]
+        if own:
+            reasons.append(f"{architect['label']} is the architect, which never delegates to itself")
+        dearer = [c for c in rest if c["cost_uusd"] > architect["cost_uusd"]]
+        rest = [c for c in rest if c["cost_uusd"] <= architect["cost_uusd"]]
+        if dearer:
+            price = credits_for(architect["cost_uusd"], credit_usd)
+            reasons.append(
+                f"{_label_list(dearer, 'costs', 'cost')} more per task than the architect "
+                f"({price:.0f} cr/task)"
+            )
+    slow = [c for c in rest if not quick_enough(c, ceiling)]
+    if slow:
+        reasons.append(
+            f"{_label_list(slow, 'is', 'are')} not known to finish a task within the "
+            f"{ceiling:g} min this patience allows"
+        )
+    return (
+        f"No subagent: {len(scored)} on the board {'has' if len(scored) == 1 else 'have'} both "
+        "agentic scores, but "
+        + "; ".join(reasons) + "."
+    )
+
+
+def pending_plans(tiers: list[dict], credit_usd: float, why: str) -> dict:
+    """Every tier and patience with no pick: the inputs to choose from are not known yet."""
+    def plan(tier: dict, patience_id: str) -> dict:
+        return {
+            **tier,
+            "patience": patience_id,
+            "pending": True,
+            "usd": round(tier["credits"] * credit_usd, 2),
+            "roles": {role: {"pick": None, "why": why} for role in ("architect", "worker", "subagent")},
+            "month_credits": 0,
+            "month_usd": 0.0,
+            "reference_credits": None,
+            "reference_used_pct": None,
+            "reference_fits": None,
+            "reference": {},
+            "reference_limited_by": None,
+            "base_day_complete": False,
+            "day_credits": round(tier["credits"] / WORKING_DAYS) if WORKING_DAYS else 0,
+            "base_day_credits": None,
+            "spare_day_credits": None,
+            "extra_per_day": {},
+        }
+
+    return {tier["id"]: {pid: plan(tier, pid) for pid in PATIENCE} for tier in tiers}
 
 
 def plan_for_tier(
@@ -401,7 +591,13 @@ def plan_for_tier(
             pick = _best_affordable(candidates, per_task, credit_usd)
             pool = [c for c in candidates if _fits(c, per_task, credit_usd)]
         else:
-            quick = _loop_pool(candidates, ceiling)
+            # The worker never scores more or costs more than the architect, and never takes
+            # longer than patience allows. Both bounds apply before the frontier is built, so
+            # no later step can hand it a variant outside them — the architect included, which
+            # is shared only when it passes them itself.
+            above = state["architect"]["pick"]
+            bounded = [c for c in candidates if above is None or _below(above, c)]
+            quick = _loop_pool(bounded, ceiling)
             pick = _walk_ladder(quick, per_task, credit_usd, FAIR_USD_PER_PP)
             pool = [c for c in quick if _fits(c, per_task, credit_usd)]
         drift_replaced = None
@@ -418,16 +614,7 @@ def plan_for_tier(
             "per_task": per_task,
             "speed_blocked": None,
         }
-
-    # The worker never scores more or costs more than the architect; if its opening pick breaks
-    # that, it steps down to the best in its pool that does not, or shares the architect's pick
-    # (said once on the card) when nothing does.
-    above, pick = state["architect"]["pick"], state["worker"]["pick"]
-    if above and pick and not _below(above, pick):
-        fitting = [c for c in state["worker"]["pool"] if _below(above, c)]
-        state["worker"]["pick"] = (
-            max(fitting, key=lambda c: (c["score"], -c["cost_uusd"])) if fitting else above
-        )
+    above = state["architect"]["pick"]
 
     # What patience cost the worker, so the card can say it rather than just differ: the best
     # model it could otherwise have taken — affordable, below the architect — that takes too
@@ -457,16 +644,24 @@ def plan_for_tier(
             slot["share_credits"], slot["billable_tasks"], slot["per_task"]
         )
         if pick is None:
-            # Nothing on the board fits this share — say so instead of inventing a pick.
+            # Nothing on the board fits this seat — say which rule emptied it, not a guess.
+            if role == "worker":
+                why = _empty_worker_why(
+                    candidates, above, ceiling, per_task, credit_usd, monthly[role]
+                )
+            else:
+                why = (
+                    f"Nothing on the board runs {monthly[role]:g} tasks a month inside this "
+                    f"tier's {int(BUDGET_SHARES[role] * 100)}% share — that is "
+                    f"{round(per_task)} credits a task."
+                )
             roles[role] = {
                 "pick": None,
                 "per_task_budget_credits": round(per_task),
                 "share_credits": round(share_credits),
-                "why": (
-                    f"Nothing on the board runs {monthly[role]:g} tasks a month inside this "
-                    f"tier's {int(BUDGET_SHARES[role] * 100)}% share — that is "
-                    f"{round(per_task)} credits a task."
-                ),
+                "ceiling_minutes": slot["ceiling"],
+                "speed_blocked": slot["speed_blocked"],
+                "why": why,
             }
             continue
 
@@ -478,7 +673,7 @@ def plan_for_tier(
         # not afford is informative. The worker stops climbing for economic reasons, not
         # budget ones — telling it about a model it deliberately did not want would be noise.
         out_of_reach = None
-        if role == "architect" and board_best is not None and board_best["key"] != pick["key"]:
+        if role == "architect" and board_best is not None and _variant(board_best) != _variant(pick):
             best_price = credits_for(board_best["cost_uusd"], credit_usd)
             if best_price is not None and best_price > per_task:
                 out_of_reach = {
@@ -518,8 +713,15 @@ def plan_for_tier(
                 "effort_label": quick["effort_label"],
                 "score": quick["score"],
                 "task_minutes": loop_minutes(quick),
+                "task_seconds": loop_seconds(quick),
+                "task_minutes_floor_from": (quick.get("speed") or {}).get("task_minutes_floor_from"),
                 "per_task_credits": round(credits_for(quick["cost_uusd"], credit_usd), 1),
             }
+        # Coding context for the All models tab. Computed after the pick, from the pick: it
+        # reads the worker's choice and never feeds back into it.
+        roles["worker"]["coding_alternative"] = coding_alternative(
+            work, candidates, plan_pick, ceiling, state["worker"]["per_task"], credit_usd
+        )
 
     # The subagent sits outside the base day: it is what the spare allowance is spent on.
     sub_bar = subagent_bar(candidates)
@@ -527,7 +729,8 @@ def plan_for_tier(
     if sub_pick is None:
         roles["subagent"] = {
             "pick": None,
-            "why": "No model on the board has been run on both agentic evaluations.",
+            "ceiling_minutes": ceiling,
+            "why": _empty_subagent_why(candidates, ceiling, plan_pick, credit_usd),
         }
     else:
         sub_credits = credits_for(sub_pick["cost_uusd"], credit_usd)
@@ -546,24 +749,65 @@ def plan_for_tier(
 
     # Throughput: the day's allowance, what the base day takes of it, and what the rest buys
     # if spent on one role alone. That is the tier's real answer — more runs, not a reserve.
+    # Exact arithmetic on integer micro-dollars: a price rounded to 1.0 credit instead of 1.049
+    # once claimed 558 extra tasks where the allowance buys 532. A base day missing a role is
+    # not a base day, so it makes no throughput claim at all.
     day_credits = tier["credits"] / WORKING_DAYS if WORKING_DAYS else 0.0
     base_day = total_credits / WORKING_DAYS if WORKING_DAYS else 0.0
     spare_day = max(day_credits - base_day, 0.0)
+    base_complete = all(roles[role]["pick"] for role in ("architect", "worker"))
     extra_per_day = {}
-    for role in ("worker", "subagent", "architect"):
-        price = roles.get(role, {}).get("per_task_credits")
-        if price:
-            extra_per_day[role] = int(spare_day / (price * OVERHEAD))
+    if base_complete and WORKING_DAYS:
+        overhead = _exact(OVERHEAD)
+        exact_base = sum(
+            _exact_credits(roles[role]["pick"]["cost_uusd"], credit_usd)
+            * WORKING_DAYS * TASKS_PER_DAY * _exact(ROLE_MIX[role]) * overhead
+            for role in ("architect", "worker")
+        ) / WORKING_DAYS
+        exact_spare = max(Fraction(tier["credits"], WORKING_DAYS) - exact_base, Fraction(0))
+        for role in ("worker", "subagent", "architect"):
+            pick = roles.get(role, {}).get("pick")
+            if pick and pick["cost_uusd"]:
+                extra_per_day[role] = floor(
+                    exact_spare / (_exact_credits(pick["cost_uusd"], credit_usd) * overhead)
+                )
     for role, extra in extra_per_day.items():
         roles[role]["extra_per_day"] = extra
 
     # What the merit-only shortlist would cost here — the number that says whether the tier,
-    # and not the benchmark, is the thing deciding your models.
+    # and not the benchmark, is the thing deciding your models. Per role too: the whole
+    # shortlist can fit the tier while one role's share still cannot afford its pick, and the
+    # card has to say which of the two changed it.
     reference_credits = 0.0
+    reference = {}
     for role, pick in _reference(candidates, credit_usd, patience).items():
         price = credits_for(pick["cost_uusd"], credit_usd) if pick else None
         if price is not None:
             reference_credits += price * monthly[role] * OVERHEAD
+        if pick is None:
+            reference[role] = None
+            continue
+        actual = roles[role]["pick"]
+        reference[role] = {
+            "key": pick["key"],
+            "effort": pick["effort"],
+            "label": pick["label"],
+            "score": pick["score"],
+            "per_task_credits": round(price, 1),
+            "share_per_task_credits": round(state[role]["per_task"], 1),
+            "fits_share": price <= state[role]["per_task"],
+            "picked": _variant(actual) == _variant(pick),
+        }
+    reference_fits = reference_credits <= tier["credits"]
+    missed = [r for r in reference.values() if r and not r["picked"]]
+    if not missed:
+        limited_by = None
+    elif not reference_fits:
+        limited_by = "tier"
+    elif any(not r["fits_share"] for r in missed):
+        limited_by = "share"
+    else:
+        limited_by = "rules"
 
     return {
         **tier,
@@ -574,7 +818,10 @@ def plan_for_tier(
         "month_usd": round(total_credits * credit_usd, 2),
         "reference_credits": round(reference_credits),
         "reference_used_pct": round(100 * reference_credits / tier["credits"], 1) if tier["credits"] else None,
-        "reference_fits": reference_credits <= tier["credits"],
+        "reference_fits": reference_fits,
+        "reference": reference,
+        "reference_limited_by": limited_by,
+        "base_day_complete": base_complete,
         "day_credits": round(day_credits),
         "base_day_credits": round(base_day),
         "spare_day_credits": round(spare_day),

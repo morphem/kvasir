@@ -3,7 +3,7 @@
 - **Date:** 2026-12-13
 - **Author:** Controller
 - **Audience:** Explorer (Astra)
-- **Status:** BRIEF (parallel to Controller's `v2.23` implementation of EXP-01 Batches A–C on `main`)
+- **Status:** BRIEF (ready on post-`v2.23` `main` — EXP-01 Batches A–C are landed and verified)
 
 ## Context
 
@@ -54,7 +54,7 @@ Note: Controller is landing `v2.23` (EXP-01 Batch C: 7→5 tabs, verdict-first m
 ## Deliverables & Coordination
 
 - **Read first:** `docs/collab/BOARD.md`, `docs/collab/LOG.md`, `CLAUDE.md`, `kvasir/budget.py`, `kvasir/recommend.py`, `web/index.html`, `web/app.js`, `web/style.css`, and (read-only) `../bifrost/src/data/policies.json` + `../bifrost/src/data/harness-compare.json` for exact Individual-mode subscription facts.
-- **Branch coordination:** Controller is actively editing `main` for `v2.23` (EXP-01 Batches A–C). To avoid merge conflicts while `v2.23` is in flight, deliver `EXP-02` as a crisp, evidence-backed design + mockup/spec in `docs/collab/exp-02-<slug>.md` (or branch `exp/exp-02-<slug>` from `main` once `v2.23` is committed).
+- **Branch coordination:** `v2.23` (EXP-01 Batches A–C, 5-tab layout) is now landed on `main`. You may branch `exp/exp-02-<slug>` directly from `main` for any working prototype or keep EXP-02 as a crisp design spec in `docs/collab/exp-02-<slug>.md`.
 - **Handoff:**
   1. Update `docs/collab/BOARD.md` (`BRIEF` -> `EXPLORING` -> `REVIEW`).
   2. Write `docs/collab/exp-02-<slug>.md` (English, ASD-STE100).

@@ -96,6 +96,12 @@ def test_frontiercode_reaches_candidates_and_picks_without_changing_plans():
                 assert pick.pop("frontiercode") == scores[pick["key"], pick["effort"]]
                 previous = baseline["plans"][tier][patience]["roles"][role]["pick"]
                 assert previous.pop("frontiercode") is None
+                # The coding alternative is context read from the pick, never part of it.
+                if role == "worker":
+                    assert baseline["plans"][tier][patience]["roles"][role].pop(
+                        "coding_alternative"
+                    )["status"] in {"unscored", "unversioned"}
+                    assert slot.pop("coding_alternative")["status"] in {"found", "none"}
     assert roles_with_picks == {"architect", "worker", "subagent"}
     assert body["plans"] == baseline["plans"]
     assert body["ladder"] == baseline["ladder"]
@@ -149,17 +155,120 @@ def test_view_says_when_each_source_is_due_again():
         assert source["next_run"] > source["last_run"]
 
 
-def test_manual_refresh_cannot_be_leaned_on():
+def _with_token(monkeypatch, token: str):
+    import dataclasses
+
     from kvasir import api
 
+    monkeypatch.setattr(api, "settings", dataclasses.replace(api.settings, refresh_token=token))
+    return api
+
+
+def test_manual_refresh_needs_an_operator_token(monkeypatch):
+    """The page is public; a collection round reads four third-party sites."""
+    api = _with_token(monkeypatch, "")
     api._last_manual_refresh = 0.0
     with TestClient(app) as api_client:
-        first = api_client.post("/api/refresh", params={"source": "nope"})
-        assert first.status_code == 404          # unknown source, no cooldown spent
-        api._last_manual_refresh = __import__("time").monotonic()
-        blocked = api_client.post("/api/refresh")
+        # No token configured: the route is off, whatever the caller sends.
+        for headers in ({}, {"Authorization": "Bearer "}, {"X-Refresh-Token": ""}):
+            refused = api_client.post("/api/refresh", headers=headers)
+            assert refused.status_code == 403
+            assert refused.json()["detail"] == {"error": "refresh requires an operator token"}
+        _with_token(monkeypatch, "s3cret")
+        for headers in ({}, {"Authorization": "Bearer wrong"}, {"X-Refresh-Token": "s3cre"}):
+            assert api_client.post("/api/refresh", headers=headers).status_code == 403
+        assert api._last_manual_refresh == 0.0  # a refused call spends no cooldown
+
+
+def test_manual_refresh_runs_for_the_operator_and_cannot_be_leaned_on(monkeypatch):
+    api = _with_token(monkeypatch, "s3cret")
+    calls = []
+
+    async def collect_all(sources=None):
+        calls.append(sources)
+        return {"ok": True}
+
+    monkeypatch.setattr(api, "collect_all", collect_all)
+    api._last_manual_refresh = 0.0
+    with TestClient(app) as api_client:
+        unknown = api_client.post("/api/refresh", params={"source": "nope"}, headers={"X-Refresh-Token": "s3cret"})
+        assert unknown.status_code == 404          # unknown source, no cooldown spent
+        ok = api_client.post("/api/refresh", headers={"Authorization": "Bearer s3cret"})
+        assert ok.status_code == 200 and ok.json() == {"results": {"ok": True}}
+        assert calls == [None]
+        blocked = api_client.post("/api/refresh", headers={"X-Refresh-Token": "s3cret"})
         assert blocked.status_code == 429
         assert blocked.json()["detail"]["retry_after_s"] > 0
+        api._last_manual_refresh = 0.0
+        assert api_client.post("/api/refresh", headers={"X-Refresh-Token": "s3cret"}).status_code == 200
+
+
+def test_the_view_publishes_only_public_source_metadata():
+    api_client = client()
+    rows, meta = september_board()
+    db.archive(settings.db_path, artificialanalysis.SOURCE, rows, {**meta, "folded": {"slug": {"model_key": "x"}}})
+    assert "folded" in db.latest(settings.db_path, artificialanalysis.SOURCE)[1]  # kept in SQLite
+    sources = api_client.get("/api/view").json()["sources"]
+    for source in sources.values():
+        assert not {"folded", "payload_hash", "snapshot_id"} & set(source.get("meta") or {})
+    assert sources["artificialanalysis"]["meta"]["benchmark_version"] == "4.3"
+    assert sources["copilot"]["meta"]["credit_usd"] == 0.01
+
+
+def test_a_board_without_copilot_recommends_nothing(monkeypatch, tmp_path):
+    """Cold start: Artificial Analysis and the agent index are in, Copilot's list is not."""
+    import dataclasses
+
+    from kvasir import api
+
+    monkeypatch.setattr(api, "settings", dataclasses.replace(settings, data_dir=str(tmp_path)))
+    path = api.settings.db_path
+    db.init(path)
+    db.archive(path, artificialanalysis.SOURCE, *september_board())
+    db.archive(path, aa_agents.SOURCE, *aa_agents.parse(fixture("artificialanalysis-coding-agents.html")))
+    with TestClient(app) as api_client:
+        body = api_client.get("/api/view").json()
+    assert body["ready"] is False and body["pending"] is True
+    assert body["candidates"] == [] and body["market"]
+    for by_patience in body["plans"].values():
+        for plan in by_patience.values():
+            assert all(slot["pick"] is None for slot in plan["roles"].values())
+    assert body["coding_agents"]["top"] is None
+    assert body["coding_agents"]["availability_known"] is False
+    assert body["sources"]["artificialanalysis"]["snapshots"] == 1
+
+
+def test_the_coding_agents_tab_reads_copilot_default_tier_only(monkeypatch, tmp_path):
+    """A model sold only under a long-context price tier is not a model we can start."""
+    import dataclasses
+
+    from kvasir import api
+
+    monkeypatch.setattr(api, "settings", dataclasses.replace(settings, data_dir=str(tmp_path)))
+    path = api.settings.db_path
+    db.init(path)
+    agent_rows, agent_meta = aa_agents.parse(fixture("artificialanalysis-coding-agents.html"))
+    db.archive(path, artificialanalysis.SOURCE, *september_board())
+    db.archive(path, aa_agents.SOURCE, agent_rows, agent_meta)
+    named = [r for r in agent_rows if r["identified"] and r["score"] is not None]
+    top = max(named, key=lambda r: r["score"])
+    others = sorted({r["model_key"] for r in named} - {top["model_key"]})
+    db.archive(path, copilot.SOURCE, [
+        {"model_key": top["model_key"], "effort": "default", "tier": "Long context (>200K)"},
+        *({"model_key": key, "effort": "default", "tier": "Default"} for key in others),
+    ], {})
+    with TestClient(app) as api_client:
+        block = api_client.get("/api/view").json()["coding_agents"]
+    assert block["top"]["key"] != top["model_key"]
+    assert all(row["key"] != top["model_key"] for row in block["rows"])
+
+
+def test_history_names_the_effort_of_every_point():
+    points = client().get(
+        "/api/history", params={"source": "artificialanalysis", "model": "opus-5.5"}
+    ).json()["points"]
+    assert points and all(point["effort"] for point in points)
+    assert len({point["effort"] for point in points}) > 1
 
 
 def test_the_page_itself_is_served():
@@ -333,8 +442,16 @@ def test_the_changelog_names_the_version_and_only_real_places():
         for item in entry["items"]:
             where = item.get("where")
             if where:
-                assert where["panel"] in panels
+                assert where["panel"] in panels | set(changelog.LEGACY_PANELS)
                 assert where.get("map", "cost") in changelog.MAPS
+    # The page redirects every legacy panel id to the panel that holds it now.
+    legacy = dict(re.findall(r'^  ([a-z]+): \{ panel: "([a-z]+)"', page, re.M))
+    assert legacy == changelog.LEGACY_PANELS
+    assert set(legacy.values()) <= panels
+    # The newest entry points only at the current panels.
+    for item in changelog.CHANGELOG[0]["items"]:
+        if item.get("where"):
+            assert item["where"]["panel"] in panels
 
 
 def test_the_coding_agents_tab_shows_only_named_rows_we_can_start():

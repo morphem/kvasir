@@ -101,14 +101,29 @@ def _records(stream: str) -> dict[str, dict]:
     return found
 
 
+def _dict(value) -> dict:
+    """A nested record, or an empty one when it is absent.
+
+    Next.js serializes an undefined value as the string "$undefined" in the RSC stream; on
+    2026-12-13 three coding agent rows carried `"effort": "$undefined"`. Treat that string, and
+    anything else that is not an object, as absent.
+    """
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value) -> str:
+    """A string field, or "" when it is absent or the RSC "$undefined" placeholder."""
+    return value if isinstance(value, str) and value != "$undefined" else ""
+
+
 def _effort(record: dict) -> str:
     """The effort this variant ran at, on our ladder.
 
     A non-reasoning variant is not "low effort", it is a different mode, so it gets no effort
     at all — and the board never shows a number without one.
     """
-    slug = (record.get("effort") or {}).get("slug")
-    if not record.get("isReasoning") or not slug:
+    slug = _text(_dict(record.get("effort")).get("slug"))
+    if record.get("isReasoning") is not True or not slug:
         return "default"
     return split_effort(f"model {slug}")[1]
 
@@ -375,7 +390,11 @@ async def fetch(client) -> tuple[list[dict], dict]:
     response = await client.get(URL, follow_redirects=True)
     response.raise_for_status()
     board = parse_board(response.text)
-    version = _benchmark_version(response.text)
+    # The leaderboard's own version is authoritative. A variant or release page can still name
+    # an older index (an off-board model's page may not have been re-run), and it must not
+    # relabel the whole board. Page versions count only when the board names none.
+    board_version = _benchmark_version(response.text)
+    page_versions: list[str] = []
 
     archived, meta = db.latest(settings.db_path, SOURCE)
     known = {row["source_slug"]: row for row in archived if row.get("source_slug")}
@@ -402,7 +421,7 @@ async def fetch(client) -> tuple[list[dict], dict]:
         page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
         page.raise_for_status()
         pages[slug], page_version = parse_variant(page.text, slug)
-        version = max(version, page_version, key=_version_key)
+        page_versions.append(page_version)
         await asyncio.sleep(PAGE_PAUSE_S)
 
     for release, entries in releases.items():
@@ -411,7 +430,7 @@ async def fetch(client) -> tuple[list[dict], dict]:
         page = await client.get(f"{SITE_URL}/{release}", follow_redirects=True)
         page.raise_for_status()
         rows, page_version = parse_release(page.text)
-        version = max(version, page_version, key=_version_key)
+        page_versions.append(page_version)
         for entry in entries:
             row = rows.get(entry.get("id"))
             if row is None:
@@ -421,6 +440,7 @@ async def fetch(client) -> tuple[list[dict], dict]:
             entry["slug"] = row["source_slug"]
             pages[entry["slug"]] = row
         await asyncio.sleep(PAGE_PAUSE_S)
+    version = board_version or max(page_versions, key=_version_key, default="")
     rows, meta = merge(board, known, folded, pages, version)
 
     sold = {row["model_key"] for row in db.latest(settings.db_path, "copilot")[0]}
@@ -431,8 +451,14 @@ async def fetch(client) -> tuple[list[dict], dict]:
             continue  # the site retired it: it joins the models nobody scores
         page.raise_for_status()
         found, page_version = parse_release(page.text)
-        version = max(version, page_version, key=_version_key)
-        extra.extend(row for row in found.values() if row["model_key"] == key)
+        matching = [row for row in found.values() if row["model_key"] == key]
+        if not matching:
+            # A 200 with no record of this model is a page that changed shape or moved, not a
+            # retirement: only a 404 says that. Dropping the model here would take a model we
+            # can start off the board without a word.
+            raise ValueError(f"artificialanalysis: no record for {key} on its page {slug}")
+        page_versions.append(page_version)
+        extra.extend(matching)
         await asyncio.sleep(PAGE_PAUSE_S)
     if extra:
         rows, losers = fold(rows + extra)
@@ -445,6 +471,13 @@ async def fetch(client) -> tuple[list[dict], dict]:
                 for slug, row in losers.items()
             }
         )
+    # After the fold too: the guards in parse_board count entries, and folding can merge them.
+    priced = sum(1 for row in rows if row["cost_uusd"] is not None)
+    if len(rows) < MIN_ROWS or priced < MIN_PRICED:
+        raise ValueError(
+            f"artificialanalysis: {len(rows)} variants, {priced} priced after folding — refused"
+        )
+    version = board_version or max(page_versions, key=_version_key, default="")
     meta["benchmark_version"] = version or archived_version
     meta["terminal_bench_label"] = (
         "Terminal-Bench 4.1" if any(row.get("terminal_bench") is not None for row in rows) else None

@@ -119,10 +119,12 @@ def archive(db_path: str, source: str, rows: list[dict], meta: dict) -> tuple[in
             "SELECT id, payload_hash, meta_json FROM snapshot WHERE source=? ORDER BY id DESC LIMIT 1",
             (source,),
         ).fetchone()
-        if previous and previous["payload_hash"] == digest:
+        if previous and previous["payload_hash"] == digest and not _version_moved(
+            previous["meta_json"], meta
+        ):
             # Same reading, so no new snapshot — but metadata we learned to extract since the
-            # last write (a benchmark version, the AI-credit rate) must not be stuck in the
-            # past just because the numbers held still.
+            # last write (a benchmark version the parser could not read before, the AI-credit
+            # rate) must not be stuck in the past just because the numbers held still.
             fresh_meta = json.dumps(meta, default=str)
             if fresh_meta != previous["meta_json"]:
                 conn.execute(
@@ -154,6 +156,21 @@ def archive(db_path: str, source: str, rows: list[dict], meta: dict) -> tuple[in
             ],
         )
         return snapshot_id, True
+
+
+def _version_moved(previous_meta_json: str, meta: dict) -> bool:
+    """Did a known benchmark version change to another known one?
+
+    Then identical rows are still a new reading: rewriting the old snapshot's version in place
+    would relabel points already shown under the old one. A version learned for the first time
+    (previously missing) is metadata enrichment, and stays in place.
+    """
+    try:
+        before = (json.loads(previous_meta_json or "{}") or {}).get("benchmark_version")
+    except json.JSONDecodeError:
+        return False
+    after = meta.get("benchmark_version")
+    return bool(before) and bool(after) and str(before) != str(after)
 
 
 def archive_recommendation(db_path: str, payload: dict) -> tuple[int | None, bool]:
@@ -247,7 +264,7 @@ def history(
     # scales, and a chart that does not know this draws a cliff and calls it a trend.
     # A coding agent reading is one per harness, so its rows carry the harness and can be
     # narrowed to one: two harnesses at one effort are two series, not one noisy line.
-    query = """SELECT o.captured_at, o.score, o.cost_uusd,
+    query = """SELECT o.captured_at, o.effort, o.score, o.cost_uusd,
                       json_extract(o.data_json, '$.harness') AS harness,
                       json_extract(s.meta_json, '$.benchmark_version') AS benchmark_version
                FROM observation o JOIN snapshot s ON s.id = o.snapshot_id

@@ -155,7 +155,7 @@ def test_the_drift_veto_applies_inside_a_tier_plan_too(monkeypatch):
          "is_stale": False, "last_updated": now},
     ]
     settings = Settings(tiers=[{"id": "roomy", "name": "Roomy", "credits": 1_000_000}])
-    payload = recommend.build(rows, ai, [], settings, [], credit_usd=0.01)
+    payload = recommend.build(rows, ai, sold("falling", "steady"), settings, [], credit_usd=0.01)
     architect = payload["plans"]["roomy"][budget.DEFAULT_PATIENCE]["roles"]["architect"]
     assert architect["pick"]["key"] == "steady"
     assert architect["drift_replaced"] == "Falling · High"

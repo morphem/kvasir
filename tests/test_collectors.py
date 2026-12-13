@@ -308,17 +308,25 @@ def test_artificialanalysis_reads_terminal_bench_4_1_and_never_4_0():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("page_version", "expected_version"),
-    [(None, "5.0.2"), ("4.1", "5.0.2"), ("5.0.10", "5.0.10")],
+    ("board_text", "page_version", "expected_version"),
+    [
+        ("Intelligence Index v4.1. Intelligence Index v5.0.2.", None, "5.0.2"),
+        ("Intelligence Index v4.1. Intelligence Index v5.0.2.", "4.1", "5.0.2"),
+        # The board's own version is authoritative: an off-board page never relabels it.
+        ("Intelligence Index v4.1. Intelligence Index v5.0.2.", "5.0.10", "5.0.2"),
+        # A board that names no version takes the pages' newest, then the archive's.
+        ("", "5.0.10", "5.0.10"),
+        ("", None, "4.3"),
+    ],
 )
 async def test_artificialanalysis_fetch_reads_current_measurements_and_versions(
-    monkeypatch, page_version, expected_version
+    monkeypatch, board_text, page_version, expected_version
 ):
     board = artificialanalysis.parse_board(fixture(AA_BOARD))
     archive = list(aa_known(board).values())
     entry = next(row for row in board if row["slug"] == "claude-haiku-5-5-low")
     entry["scores"] = {"frontiercode-2-0": 0.443797727, "terminalbench-4-1": 0.52}
-    board_raw = "Intelligence Index v4.1. Intelligence Index v5.0.2." + _rsc_script(
+    board_raw = board_text + _rsc_script(
         json.dumps({"initialModels": board}, separators=(",", ":"))
     )
     pages = {artificialanalysis.URL: board_raw}
@@ -373,6 +381,102 @@ async def test_artificialanalysis_fetch_reads_current_measurements_and_versions(
         assert row["effort"] == "low"
         assert row["frontiercode"] == 0.0
         assert (row["tokens_per_second"], row["first_answer_seconds"]) == (116.9, 334.6)
+
+
+async def _fetch_with_off_board_page(monkeypatch, status: int, text: str):
+    """A warm archive that knows every board variant, plus one sold model the board dropped."""
+    board = artificialanalysis.parse_board(fixture(AA_BOARD))
+    archive = list(aa_known(board).values())
+    slug = "separate-model"
+    archive.append({"source_slug": slug, "model_key": slug})
+    pages = {
+        artificialanalysis.URL: "Intelligence Index v5.0.2."
+        + _rsc_script(json.dumps({"initialModels": board}, separators=(",", ":"))),
+        f"{artificialanalysis.SITE_URL}/{slug}": (status, text),
+    }
+
+    def latest(_path, source):
+        if source == artificialanalysis.SOURCE:
+            return archive, {"benchmark_version": "5.0.2"}
+        return [{"model_key": slug}], {}
+
+    monkeypatch.setattr("kvasir.db.latest", latest)
+    monkeypatch.setattr(artificialanalysis, "PAGE_PAUSE_S", 0)
+
+    def respond(request):
+        page = pages[str(request.url)]
+        code, body = page if isinstance(page, tuple) else (200, page)
+        return httpx.Response(code, text=body)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        return await artificialanalysis.fetch(client)
+
+
+def _separate_model_page(name: str = "Separate Model") -> str:
+    record = artificialanalysis._records(artificialanalysis._payload(fixture(AA_VARIANT)))[
+        "claude-haiku-5-5-low"
+    ]
+    record.update(slug="separate-model", name=name, release={"name": name})
+    return "Intelligence Index v4.1" + _rsc_script(json.dumps(record, separators=(",", ":")))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["", "<html><body>Moved</body></html>"])
+async def test_an_off_board_page_that_answers_without_the_model_fails_the_run(monkeypatch, text):
+    """HTTP 200 with no record of the model is a changed page, not a retirement."""
+    with pytest.raises(ValueError, match="no record for separate-model"):
+        await _fetch_with_off_board_page(monkeypatch, 200, text)
+
+
+@pytest.mark.asyncio
+async def test_an_off_board_page_for_a_different_release_fails_the_run(monkeypatch):
+    with pytest.raises(ValueError, match="no record for separate-model"):
+        await _fetch_with_off_board_page(monkeypatch, 200, _separate_model_page("Other Model"))
+
+
+@pytest.mark.asyncio
+async def test_an_off_board_page_that_still_lists_the_model_keeps_it(monkeypatch):
+    rows, meta = await _fetch_with_off_board_page(monkeypatch, 200, _separate_model_page())
+    assert meta["off_board"] == ["separate-model"]
+    assert any(row["model_key"] == "separate-model" for row in rows)
+    assert meta["benchmark_version"] == "5.0.2"  # the board's, not the page's older 4.1
+
+
+@pytest.mark.asyncio
+async def test_an_off_board_page_that_is_gone_retires_the_model(monkeypatch):
+    rows, meta = await _fetch_with_off_board_page(monkeypatch, 404, "Not found")
+    assert "off_board" not in meta
+    assert not any(row["model_key"] == "separate-model" for row in rows)
+
+
+@pytest.mark.asyncio
+async def test_artificialanalysis_refuses_a_board_that_folds_below_the_minimum(monkeypatch):
+    """parse_board counts entries; the fold can merge them, so the minimum holds after it too."""
+    board = artificialanalysis.parse_board(fixture(AA_BOARD))
+    known = aa_known(board)
+    for row in known.values():
+        row["model_key"] = "one-model"  # every variant folds into one (model, effort)
+    pages = {
+        artificialanalysis.URL: "Intelligence Index v5.0.2."
+        + _rsc_script(json.dumps({"initialModels": board}, separators=(",", ":")))
+    }
+    monkeypatch.setattr(
+        "kvasir.db.latest",
+        lambda _p, source: (list(known.values()), {}) if source == artificialanalysis.SOURCE else ([], {}),
+    )
+    monkeypatch.setattr(artificialanalysis, "PAGE_PAUSE_S", 0)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text=pages[str(request.url)]))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ValueError, match="after folding"):
+            await artificialanalysis.fetch(client)
+
+
+def test_artificialanalysis_treats_an_undefined_effort_as_absent():
+    """Next.js writes an undefined value as "$undefined"; it is no effort, not a crash."""
+    assert artificialanalysis._effort({"isReasoning": True, "effort": "$undefined"}) == "default"
+    assert artificialanalysis._effort({"isReasoning": True, "effort": {"slug": "$undefined"}}) == "default"
+    assert artificialanalysis._effort({"isReasoning": "$undefined", "effort": {"slug": "high"}}) == "default"
+    assert artificialanalysis._effort({"isReasoning": True, "effort": {"slug": "high"}}) == "high"
 
 
 # ---- Artificial Analysis Coding Agent Index ----
@@ -506,6 +610,62 @@ def test_aa_agents_refuses_a_half_read_page():
     with pytest.raises(ValueError, match="named rows"):
         aa_agents.parse(_agents_page(blanked))
     assert aa_agents.parse(_agents_page(entries))[1]["row_count"] == 68
+
+
+def test_aa_agents_refuses_an_unresolved_comparison_row(split_agent_entries):
+    main, comparisons = split_agent_entries
+    comparisons[0]["rows"][1] = "$69:999"
+    with pytest.raises(ValueError, match="row"):
+        aa_agents.parse(_agents_page(main, comparisons=comparisons))
+
+
+def test_aa_agents_refuses_a_row_without_an_id():
+    entries = _agent_entries()
+    entries[0].pop("id")
+    with pytest.raises(ValueError, match="row"):
+        aa_agents.parse(_agents_page(entries))
+
+
+def test_aa_agents_refuses_an_identified_run_without_a_harness():
+    entries = _agent_entries()
+    entry = next(e for e in entries if e["agentSlug"] == "codex")
+    entry["agentSlug"] = entry["harnessSlug"] = ""
+    with pytest.raises(ValueError, match="harness"):
+        aa_agents.parse(_agents_page(entries))
+
+
+def test_aa_agents_requires_scores_for_the_named_minimum():
+    entries = _agent_entries()
+    for entry in entries:
+        entry.pop("indexScore", None)
+    with pytest.raises(ValueError, match="named rows"):
+        aa_agents.parse(_agents_page(entries))
+
+
+def test_aa_agents_refuses_mixed_versions_of_one_component():
+    entries = _agent_entries()
+    component = next(e for e in entries[1]["evals"] if e["datasetIndexName"] == "frontiercode-v2.0")
+    component["datasetIndexName"] = "frontiercode-v3.0"
+    with pytest.raises(ValueError, match="components"):
+        aa_agents.parse(_agents_page(entries))
+
+
+def test_aa_agents_archives_a_row_with_an_undefined_effort_unnamed():
+    """Live on 2026-12-13: three reasoning rows carried `"effort": "$undefined"`. Each is
+    archived without an identity, never shown with numbers, and the page still parses."""
+    entries = _agent_entries()
+    targets = [e for e in entries if isinstance(e.get("model"), dict)][:3]
+    for entry in targets:
+        entry["model"] = {**entry["model"], "effort": "$undefined"}
+    targets[0]["agentCreator"] = "$undefined"
+    targets[0]["mean"] = {**targets[0]["mean"], "costUsd": "$undefined"}
+    rows, meta = aa_agents.parse(_agents_page(entries))
+    by_id = {row["source_id"]: row for row in rows}
+    for entry in targets:
+        row = by_id[entry["id"]]
+        assert (row["identified"], row["model_key"], row["effort"]) == (False, "", "default")
+    assert by_id[targets[0]["id"]]["cost_uusd"] is None
+    assert meta["row_count"] == 68
 
 
 def test_aa_agents_refuses_a_page_without_its_index_version():

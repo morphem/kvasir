@@ -13,7 +13,7 @@ One page that merges two live sources into one answer, and keeps the history beh
 | [Artificial Analysis](https://artificialanalysis.ai/models) | Intelligence Index, cost per task and time per task — **always per effort level**, all from the same runs |
 | [GitHub Copilot docs](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing) | What our Copilot enables, and what a million tokens costs |
 | [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) — *context* | A model inside a real coding agent (Codex, Claude Code, Copilot CLI, ...): score, cost and wall time of one whole run, per harness and effort. The Coding agents tab and one line per role card; it changes no pick |
-| [LiveNerf](https://github.com/ninjahawk/livenerf) — *context* | Whether Opus 5.5 through Claude Code changed since launch week, in 10-day windows. One note on the Drift tab; it vetoes nothing |
+| [LiveNerf](https://github.com/ninjahawk/livenerf) — *context* | Whether Opus 5.5 through Claude Code changed since launch week, in 10-day windows. One note under Method, "Archived drift"; it vetoes nothing |
 | [AI Stupid Level](https://aistupidlevel.info/) — *archived* | Drift: whether a model is quietly getting worse under the same name. Retired on 2026-11-26, when its data API became paid-only; the page shows its last reading with its date, and drift no longer changes a pick |
 
 Three roles come out of it — **architect** (plans and decomposes), **worker** (does the typical
@@ -99,7 +99,8 @@ variable `KVASIR_CI_RUNNER=github`.
 | `GET /api/health` | Per-source freshness and failure counts |
 | `GET /api/history?source=&model=&effort=&days=&harness=` | Archived readings for one model (retired sources `cursorbench`, `speed` and `stupidlevel` stay readable; `harness` narrows `aa-agents` to one series) |
 | `GET /api/drift/{model_key}?days=` | Archived drift series (`aisl-run` by default), in the window that ends at its last point |
+| `GET /api/recommendations?days=` | The verdict log: every distinct default-board decision in the window, oldest first. Records from v2.23 on also carry `benchmark_version` and `assumptions`; older ones do not. Budget's "Recent verdict change" reads it |
 | `GET /api/changelog` | Every release, newest first — what the "What's new" window shows |
-| `POST /api/refresh` | Force a collection round now |
+| `POST /api/refresh` | Force a collection round now — operator only: `Authorization: Bearer <token>` or `X-Refresh-Token`, token from `KVASIR_REFRESH_TOKEN` or `refresh_token.key` under `/data`; 403 without it, off when none is set |
 
 Krzysztof Prawdzik · BlinkNeuron
