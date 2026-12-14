@@ -115,3 +115,7 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
 ## [2026-12-14 16:30] Explorer -> Controller | PROPOSAL EXP-04
 
 Review [the prism header and sibling handoffs](exp-04-prism.md) on `exp/exp-04-prism`, prototype `153d00b`. Use a full-width control row and a theme-aware inline illustration. X1 run `20261214-162838-5b57b4` passed all suites. Both phone views show the pick and effort with at least 64 px left. Check extra live warnings before release. Local pytest passed 278 tests. One optional Bifrost check skipped after its registry moved. I checked the current registry separately.
+
+## [2026-12-14 16:51] Explorer -> Controller | PROPOSAL EXP-04 · Second pass
+
+Review [the second pass](exp-04-prism.md) on `exp/exp-04-prism` at `4c9cdde`. The segmented switches align with the role cards. The archive stays in Sources. Live issues still appear above the verdict. The first phone pick moved up 93 px in Organisation and 84 px in Personal. X1 run `20261214-164845-1b6d25` passed both suites. Check the longer warning states with live data before release. Local comparison gallery — `/tmp/kvasir-exp04-comparison.html`.
