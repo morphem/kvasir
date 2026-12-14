@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.28",
+        "date": "2026-12-14",
+        "title": "Optional usage statistics",
+        "items": [
+            {
+                "text": "Choose whether to share feature counts and time on the page. You can withdraw at any time.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.27",
         "date": "2026-12-14",
         "title": "A guide to model selection",

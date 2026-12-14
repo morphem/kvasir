@@ -149,6 +149,7 @@ function setChart(id) {
 }
 
 function selectVariant(id) {
+  if (id) window.bnMeasure?.("model_selected");
   state.selected = id;
   renderMapPanel();
 }
@@ -185,6 +186,7 @@ const actions = {
     if (!LENSES.includes(id) || id === state.lens) return;
     // The full board is a hypothetical of one audience; it never carries over to the other.
     setShowAll(false);
+    window.bnMeasure?.("audience_changed");
     load({ lens: id, animate: true });
   },
   togglePause(id) {
@@ -196,12 +198,14 @@ const actions = {
   },
   setTier(id) {
     if (state.tier === id) return;
+    window.bnMeasure?.("budget_changed");
     state.tier = id;
     store(TIER_STORAGE_KEY, id);
     rerender();
   },
   setPatience(id) {
     if (state.patience === id) return;
+    window.bnMeasure?.("patience_changed");
     state.patience = id;
     store(PATIENCE_STORAGE_KEY, id);
     syncUrl();
@@ -211,6 +215,7 @@ const actions = {
      focus on the detail, which says so when this chart has no point for it. */
   jumpToMap(id) {
     if (!findCandidate(state.view, id)) return;
+    window.bnMeasure?.("recommendation_opened");
     showPanel("map");
     selectVariant(id);
     focusRegion($("#chart-detail"));
@@ -225,6 +230,7 @@ const actions = {
     scrollToChart();
   },
   setMap(id, { focusDetail = false } = {}) {
+    window.bnMeasure?.("chart_changed");
     setChart(id);
     renderMapPanel();
     if (focusDetail) focusRegion($("#chart-detail"));
@@ -265,6 +271,7 @@ const actions = {
   compareWith(id, { from = "map" } = {}) {
     if (!state.pinned || id === state.pinned || !findCandidate(state.view, id)) return;
     announce("");
+    window.bnMeasure?.("comparison_opened");
     state.against = id;
     state.selected = id;
     remember(id);

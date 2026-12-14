@@ -248,3 +248,12 @@ docker build -t kvasir . && docker run -p 8688:8688 -v $PWD/data:/data kvasir
 | `kvasir/api.py` | One payload (`/api/view`) for the whole page, plus `/api/history` and `/api/drift` over the archive, and `/api/changelog`. |
 | `kvasir/changelog.py` | What changed, release by release, in the page's words — and the app's version. |
 | `web/` | The page: `index.html` skeleton, `app.js` rendering, `style.css` in BlinkNeuron colours (cyan = it fits, violet = it is a gap, sky = delegated, the subagent — semantic, never decorative; the cards share row tracks through `subgrid`, so their rows line up). Two faces, dark and light, switched the blinkneuron.eu way (`bn.theme`, `data-theme`, system preference until chosen, applied before first paint). Every colour is a token on `:root` — never a hex literal in `app.js`, where it would stay dark on white; SVG takes tokens through `style=""`, since presentation attributes cannot hold `var()`. |
+
+## Optional product counts
+
+Visitors can use every feature without making a choice. The local usage module reads a
+site-specific preference. Only explicit opt-in permits fixed event names. Never add form
+values, addresses, identifiers or raw URLs. Keep the release constant in usage.js and the
+SWAG allowlist in deploy/ in sync when a measurement cohort changes. Deploy the allowlist
+before the client. Keep prior categories while older clients are active. Run the live browser
+checks documented in the BlinkNeuron landing repository after deployment.

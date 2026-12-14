@@ -1,0 +1,41 @@
+/* Keep the choice in document flow. Both answers have the same weight. */
+[data-usage][hidden], .bn-choice button[hidden] { display: none; }
+.bn-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: 1.1rem 0;
+  padding: .8rem 1rem;
+  background: var(--raise);
+  color: var(--text, var(--ink));
+  border: 1px solid var(--edge);
+  border-radius: .875rem;
+  font: normal .9rem/1.45 system-ui, sans-serif;
+  text-align: left;
+}
+.bn-choice > div { flex: 1 1 20rem; min-width: 0; }
+.bn-choice strong { font-weight: 650; }
+.bn-choice span:not(:empty) { display: block; color: var(--dim); }
+.bn-choice button, .bn-choice summary {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: .55rem .8rem;
+  min-height: 2.75rem;
+  border-radius: .6rem;
+}
+.bn-choice button { border: 1px solid currentColor; min-width: 7.5rem; }
+.bn-choice summary { text-decoration: underline; text-underline-offset: .2em; }
+.bn-choice button:hover, .bn-choice summary:hover { background: var(--edge); }
+.bn-choice :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.bn-choice details { margin: 0; padding: 0; border: 0; }
+.bn-choice details[open] { flex-basis: 100%; }
+.bn-choice p { margin: .4rem 0; max-width: 85ch; font: inherit; color: inherit; }
+@media (max-width: 38rem) {
+  .bn-choice > div { flex-basis: 100%; }
+  .bn-choice button { flex: 1; min-width: 0; padding-inline: .35rem; }
+  .bn-choice details { flex-basis: 100%; }
+  .bn-choice summary { padding-inline: 0; }
+}
