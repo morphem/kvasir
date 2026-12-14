@@ -1,7 +1,7 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (in progress on `main`):** Implement **EXP-02 Stage 1 (`v2.24`)**: split `web/app.js` into native ES modules under `web/js/` (zero framework, zero build step), add **verdict-card jump to Map**, and add **inline 2-variant head-to-head comparison** ("Pin for comparison") with full `pytest` + `tools/x1-run` verification.
+1. **Controller (completed on `main`, ready to push/deploy):** Implemented and verified **EXP-02 Stage 1 (`v2.24`)** (`214` pytest tests including Node ESM unit tests, `tools/x1-run` passed in 22 s with desktop + `390×844` comparison screenshots verified): split `web/app.js` into 13 native ES modules under `web/js/` (zero framework, zero build step), added verdict-card jump to Map, and added inline 2-variant head-to-head comparison ("Pin for comparison").
 2. **Next (`v2.25`):** Run the **EXP-02 Stage 2 evidence gate** (verify exact effort coverage on public ChatGPT Plus/Codex, Claude Pro/Claude Code, and Paid Google AI Pro/Antigravity CLI docs) and implement the **Personal (3×$20 subscriptions) lens** using Option C, native routes, 48-hour grace period, session-only plan pause, and Bifrost `#mode=ind` link.
 
 ## Guardrails (Controller)

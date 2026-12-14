@@ -17,6 +17,25 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.24",
+        "date": "2026-12-14",
+        "title": "Jump to the map, compare two variants",
+        "items": [
+            {
+                "text": "Click any role card's model name to jump straight to that exact variant "
+                "on the Map, with its detail panel open and focused.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "Pin a variant on the Map or in All models to compare two variants side by "
+                "side — Intelligence, Agentic, FrontierCode, task cost, decode time, first answer, "
+                "model card links, and Coding Agent Index runs in a separate row. Differences are "
+                "shown only between measured numbers of the same kind.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.23",
         "date": "2026-12-13",
         "title": "Stricter picks, five tabs, the verdict first on a phone",

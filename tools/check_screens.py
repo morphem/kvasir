@@ -125,6 +125,29 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
             report(f"?model={key} opened the full board.")
         if not page.locator("#model-note").is_visible():
             report(f"?model={key} shows no note.")
+
+    # Jump from a verdict card to the Map and compare two variants side by side.
+    page.goto(f"{url}/?check=compare")
+    page.locator("#version-link").wait_for()
+    page.locator('#section-tabs [data-panel="budget"]').click()
+    page.locator("#verdicts .pick-jump").first.click()
+    if not page.locator('section[data-panel="map"]').is_visible():
+        report("Card jump did not open the Map panel.")
+    page.locator("#chart-detail").wait_for()
+    page.locator("#detail-pin").click()
+    page.locator('#section-tabs [data-panel="models"]').click()
+    page.locator('#models tbody .pin-btn[data-pin="compare"]').first.click()
+    page.locator("#compare").wait_for()
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
+    if overflow:
+        report(f"Comparison overflows horizontally at {width}x{height}.")
+    page.locator("#compare").scroll_into_view_if_needed()
+    path = output / f"compare-{suffix}.png"
+    page.screenshot(path=path, animations="disabled")
+    print(path.name)
+    page.locator('#compare [data-action="clear-compare"]').click()
+    if page.locator("#compare").is_visible():
+        report("Clear comparison did not hide #compare.")
     # Leave the next capture on the default panel.
     page.evaluate("localStorage.clear()")
 

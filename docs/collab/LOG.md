@@ -67,3 +67,8 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
     - **Stage 1 (`v2.24`, in progress):** Native ES-module split of `web/app.js` into `web/js/` (zero build step), verdict-card jump to Map, and inline 2-variant head-to-head comparison ("Pin for comparison").
     - **Stage 2 (`v2.25`, next):** Run the public-doc effort-coverage gate across all three plans first, then implement the Personal lens behind the explicit `Organisation Copilot | Personal` audience switch.
 - **Keep deferred:** 6th tab, quota gauges, auto-rotation, blended coding scores, score-history chart.
+
+## [2026-12-14 01:21] Controller | NOTE v2.24 LANDED (EXP-02 Stage 1)
+
+- **Completed on `main`:** Split `web/app.js` into 13 native ES modules under `web/js/` with strict one-way boundaries (`app.js` -> panels -> shared helpers), added verdict-card jump to Map, and added inline 2-variant head-to-head comparison ("Pin for comparison") with strict delta suppression rules and responsive `@container` phone layout.
+- **Verification:** `214` pytest tests (real Node ESM imports + per-module HTTP 200 / MIME / `Cache-Control: no-cache` checks) and `tools/x1-run` (`20261214-012029-6d62bc`, 22 s, zero browser errors, desktop + `390×844` screenshots visually verified). Ready to deploy `v2.24` and proceed to EXP-02 Stage 2 (`v2.25` Personal 3×$20 evidence gate).

@@ -272,15 +272,21 @@ def test_history_names_the_effort_of_every_point():
 
 
 def test_the_page_itself_is_served():
+    import pathlib
+
     api = client()
     response = api.get("/")
     assert response.status_code == 200
     assert "Kvasir" in response.text
     assert response.headers.get("cache-control") == "no-cache"
-    for asset in ("/style.css", "/app.js"):
+    modules = sorted(p.name for p in (pathlib.Path(__file__).parents[1] / "web" / "js").glob("*.js"))
+    assert modules
+    for asset in ("/style.css", "/app.js", *(f"/js/{name}" for name in modules)):
         asset_response = api.get(asset)
-        assert asset_response.status_code == 200
-        assert asset_response.headers.get("cache-control") == "no-cache"
+        assert asset_response.status_code == 200, asset
+        assert asset_response.headers.get("cache-control") == "no-cache", asset
+        if asset.endswith(".js"):
+            assert "javascript" in asset_response.headers.get("content-type", ""), asset
 
 
 def test_the_run_history_job_has_its_own_clock_and_shows_its_age():
@@ -434,8 +440,8 @@ def test_the_changelog_names_the_version_and_only_real_places():
     dates = [entry["date"] for entry in changelog.CHANGELOG]
     assert dates == sorted(dates, reverse=True)
 
-    page = (pathlib.Path(__file__).parents[1] / "web" / "app.js").read_text(encoding="utf-8")
-    panels = set(re.findall(r'\{ id: "([a-z]+)", label:', page))
+    nav = (pathlib.Path(__file__).parents[1] / "web" / "js" / "navigation.js").read_text(encoding="utf-8")
+    panels = set(re.findall(r'\{ id: "([a-z]+)", label:', nav))
     assert panels == changelog.PANELS
     for entry in changelog.CHANGELOG:
         assert entry["title"] and entry["items"]
@@ -445,7 +451,7 @@ def test_the_changelog_names_the_version_and_only_real_places():
                 assert where["panel"] in panels | set(changelog.LEGACY_PANELS)
                 assert where.get("map", "cost") in changelog.MAPS
     # The page redirects every legacy panel id to the panel that holds it now.
-    legacy = dict(re.findall(r'^  ([a-z]+): \{ panel: "([a-z]+)"', page, re.M))
+    legacy = dict(re.findall(r'^  ([a-z]+): \{ panel: "([a-z]+)"', nav, re.M))
     assert legacy == changelog.LEGACY_PANELS
     assert set(legacy.values()) <= panels
     # The newest entry points only at the current panels.

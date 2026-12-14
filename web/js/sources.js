@@ -1,0 +1,344 @@
+/* Sources: the freshness strip and its fold, Method, the archived drift table and the
+   LiveNerf note.
+
+   Verdict first: on a phone five chips used to push the first pick below the fold. Only what
+   needs attention stays above the verdict — a failing or overdue source, an archived one, an
+   assumed credit rate. Every source, with its link, age and next poll, is in the disclosure
+   under the cards, and its summary says how many are current. */
+
+import { ago, ceilingText, dayMonth, frontierCodeLabel, num, terminalBenchLabel, until } from "./format.js";
+import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
+
+/* AI Stupid Level is retired (its data API became paid-only on 2026-11-26). Its last reading
+   stays on the page, always with its date, and never reads as current. */
+function driftArchive(view) {
+  const source = view && view.sources && view.sources.stupidlevel;
+  return source && source.retired ? source : null;
+}
+
+function sourceState(source) {
+  if (source.retired) return "retired";
+  if (source.last_error) return "bad";
+  const overdue =
+    source.last_run &&
+    (Date.now() - new Date(source.last_run).getTime()) / 60000 > source.interval_minutes * 2.5;
+  if (overdue || !source.captured_at) return "stale";
+  return "ok";
+}
+
+function sourceChip(source, { full = false } = {}) {
+  const status = sourceState(source);
+  if (status === "retired") {
+    // Not polled, so it is neither due nor failing: an archive, and the chip says so in words.
+    return tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
+           title="${escapeHtml(source.label)} — retired: stopped on ${escapeHtml(source.retired_on)}, when ${escapeHtml(source.retired_reason)}. Last reading ${escapeHtml((source.captured_at || "").slice(0, 16).replace("T", " "))} UTC.">
+           <i class="dot retired"></i>${escapeHtml(source.label)}
+           <b class="dim" style="font-weight:400">archived · last read ${escapeHtml(dayMonth(source.captured_at))}</b>
+         </a>`);
+  }
+  const every =
+    source.interval_minutes >= 60
+      ? `every ${Math.round(source.interval_minutes / 60)} h`
+      : `every ${source.interval_minutes} min`;
+  const due = until(source.next_run) || every;
+  const dot = status === "bad" ? "bad" : status === "stale" ? "stale" : "";
+  const word = status === "bad" ? "failing · " : status === "stale" && source.captured_at ? "stale · " : "";
+  return tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
+         title="${escapeHtml(source.label)} — last change ${escapeHtml(ago(source.captured_at))}, ${escapeHtml(due)}, polled ${every}">
+         <i class="dot ${dot}"></i>${escapeHtml(source.label)}
+         <b class="dim" style="font-weight:400">${escapeHtml(
+           word + (source.captured_at ? ago(source.captured_at) : "not read yet")
+         )}${
+           full ? ` · ${escapeHtml(due)}` : ""
+         }</b>
+       </a>`);
+}
+
+export function renderFreshness(snap) {
+  const { view } = snap;
+  const sources = view.sources || {};
+  const alerts = $("#freshness");
+  const all = $("#freshness-all");
+  alerts.innerHTML = "";
+  all.innerHTML = "";
+  const counts = { ok: 0, bad: 0, stale: 0, retired: 0 };
+  Object.values(sources).forEach((source) => {
+    const status = sourceState(source);
+    counts[status] += 1;
+    if (status !== "ok") alerts.append(sourceChip(source));
+    all.append(sourceChip(source, { full: true }));
+  });
+  // The tier layer divides by this rate: when GitHub's sentence did not parse, say so up front.
+  if (view.ready && !view.credit_usd_verified) {
+    alerts.append(
+      tag(`<span class="chip" title="GitHub's pricing page did not give the rate today; the tiers use the assumed one">
+        <i class="dot stale"></i>Credit rate assumed
+        <b class="dim" style="font-weight:400">1 credit = $${escapeHtml(view.credit_usd.toFixed(2))}</b>
+      </span>`)
+    );
+  }
+  alerts.hidden = !alerts.children.length;
+  const live = counts.ok + counts.bad + counts.stale;
+  const parts = [
+    counts.bad ? `${counts.bad} failing` : "",
+    counts.stale ? `${counts.stale} stale` : "",
+    counts.ok ? `${counts.ok} of ${live} live ${counts.ok === 1 ? "source" : "sources"} current` : "",
+    counts.retired ? `${counts.retired} archived` : "",
+  ].filter(Boolean);
+  $("#sources-summary").textContent = `Sources: ${parts.join(" · ") || "none read yet"}`;
+}
+
+/* ---------- archived drift ---------- */
+
+function sparkline(points, delta) {
+  if (!points || points.length < 2) return '<span class="dim mono" style="font-size:.75rem">no history yet</span>';
+  const values = points.map((p) => p[1]);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const W = 132;
+  const H = 30;
+  const sx = (i) => (i / (points.length - 1)) * W;
+  const sy = (value) => H - 3 - ((value - min) / span) * (H - 6);
+  const raw = values.map((value, i) => `${sx(i).toFixed(1)},${sy(value).toFixed(1)}`).join(" ");
+  const window = 5;
+  const smooth = values
+    .map((_, i) => {
+      const slice = values.slice(Math.max(0, i - window + 1), i + 1);
+      return slice.reduce((a, b) => a + b, 0) / slice.length;
+    })
+    .map((value, i) => `${sx(i).toFixed(1)},${sy(value).toFixed(1)}`)
+    .join(" ");
+  const colour = delta === null || delta === undefined ? "var(--dim)" : delta < 0 ? "var(--violet)" : "var(--cyan)";
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:132px;height:30px">
+    <polyline points="${raw}" fill="none" style="stroke:var(--dot)" stroke-width="1"/>
+    <polyline points="${smooth}" fill="none" style="stroke:${colour}" stroke-width="2"/>
+  </svg>`;
+}
+
+export function renderDrift(snap) {
+  const view = snap.view || {};
+  const drift = view.drift || [];
+  const history = view.drift_history;
+  const source = view.sources && view.sources.stupidlevel;
+  // The score column and the sparklines come from different endpoints of the same site, and
+  // since September they fail apart: scores went key-only, the run history stayed open. If
+  // half the section is frozen, the section has to say which half.
+  const stale = $("#drift-stale");
+  const archive = source && source.retired ? source : null;
+  const live = Boolean(view.drift_live);
+  if (stale) stale.classList.toggle("archived", !live);
+  const region = $("#drift-region");
+  if (region) region.hidden = !drift.length;
+  if (stale && !live) {
+    // Policy from the flag, availability from the snapshot: a fresh database has no archived
+    // reading, and the veto is off either way.
+    stale.hidden = false;
+    if (archive) {
+      const taken = (archive.captured_at || "").slice(0, 16).replace("T", " ");
+      const last = history && history.last_point ? dayMonth(history.last_point) : null;
+      stale.textContent =
+        `AI Stupid Level is retired. Its data API became paid-only on ${archive.retired_on}, so Kvasir ` +
+        `stopped reading it. The scores below are its last reading, taken ${taken} UTC` +
+        (last ? `; the sparklines, Δ7d and min–max cover the seven days up to ${last}` : "") +
+        ". The drift veto is off: no drift score moves a pick, and the verdict is decided on " +
+        "score, cost and time alone.";
+    } else {
+      stale.textContent =
+        "AI Stupid Level is retired, and this archive holds no reading of it. The drift veto is " +
+        "off: no drift score moves a pick.";
+    }
+  } else if (stale) {
+    // Two separate conditions: the source failing its last poll, and the data being old
+    // enough to stop deciding anything. Either is worth a banner; neither is worth one
+    // once the source has recovered and the numbers are current again.
+    const failing = source && (source.failing || source.last_error);
+    const untrusted = view.drift_trusted === false;
+    const error = failing ? source.last_error : null;
+    stale.hidden = !(failing || untrusted);
+    if (failing || untrusted) {
+      const why = !error
+        ? "the last reading is older than the drift check trusts"
+        : /api key|401|403/i.test(error)
+        ? "the scores endpoint now requires an API key"
+        : "the scores endpoint is failing";
+      const suspended = untrusted
+        ? " The drift veto is suspended while the scores are this old, so the verdict above is " +
+          "decided on cost and score alone."
+        : "";
+      stale.textContent =
+        `Scores frozen at ${((source && source.captured_at) || "").slice(0, 16).replace("T", " ") || "no reading"} — ${why}. ` +
+        "The sparklines, Δ7d and min–max below come from the run history, which is still current." +
+        suspended;
+    }
+  }
+  const note = $("#drift-refreshed");
+  if (note && (archive || !live)) {
+    note.textContent = "";
+  } else if (note) {
+    const every =
+      history && history.interval_minutes
+        ? `every ${Math.round(history.interval_minutes / 60)} h`
+        : "";
+    note.textContent =
+      history && history.last_run
+        ? ` Run history pulled ${ago(history.last_run)}, ${every}.`
+        : " Run history has not been pulled yet.";
+  }
+  const body = $("#drift tbody");
+  body.innerHTML = "";
+
+  // A model can look excellent here and still be unusable at work. Saying so in the row
+  // stops the table from arguing for a model the verdict is not allowed to pick.
+  const offBoard = new Map((view.excluded || []).map((c) => [c.key, c.unavailable_reason]));
+  // Anything Copilot sells, benchmarked or not. A drift row in neither list is a model this
+  // page cannot put to work at all — retired from Copilot, or never carried.
+  const sold = new Set([
+    ...(view.candidates || []).map((c) => c.key),
+    ...(view.excluded || []).filter((c) => c.copilot).map((c) => c.key),
+    ...(view.copilot_only || []).map((c) => c.key),
+  ]);
+
+  drift.forEach((row) => {
+    const arrow = row.trend === "up" ? "↑ rising" : row.trend === "down" ? "↓ falling" : "→ steady";
+    const trendRank = row.trend === "up" ? 1 : row.trend === "down" ? -1 : 0;
+    const cls = row.trend === "down" ? "violet" : row.trend === "up" ? "cyan" : "dim";
+    const delta =
+      row.delta_7d === null || row.delta_7d === undefined
+        ? "—"
+        : `${row.delta_7d > 0 ? "+" : ""}${row.delta_7d}`;
+    const deltaCls = row.delta_7d < 0 ? "violet" : row.delta_7d > 0 ? "cyan" : "dim";
+    const spread =
+      row.min_7d === null || row.min_7d === undefined || row.max_7d === null || row.max_7d === undefined
+        ? ""
+        : row.max_7d - row.min_7d;
+    const reason = offBoard.get(row.key) || (sold.has(row.key) ? null : "not in Copilot");
+    if (reason && !snap.showAll) return;
+    const marks = [
+      row.stale ? "· not refreshed" : "",
+      reason ? `· ${reason}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    body.append(
+      tag(`<tr>
+        <td data-sort="${escapeHtml(row.label)}">${escapeHtml(row.label)}${roleChips(snap.current, view.tiers, row.key)}
+          ${marks ? `<span class="dim mono" style="font-size:.68rem"> ${escapeHtml(marks)}</span>` : ""}</td>
+        <td class="num" data-sort="${row.score ?? ""}"><b>${row.score === null ? "—" : Math.round(row.score)}</b></td>
+        <td data-nosort>${sparkline(row.points, row.delta_7d)}</td>
+        <td class="num ${deltaCls}" data-sort="${row.delta_7d ?? ""}">${delta}</td>
+        <td class="num dim" data-sort="${spread}">${row.min_7d ?? "—"}–${row.max_7d ?? "—"}</td>
+        <td class="${cls} mono" style="font-size:.78rem" data-sort="${trendRank}">${arrow}</td>
+      </tr>`)
+    );
+  });
+  makeSortable("drift", { index: 1, dir: -1 });
+}
+
+/* LiveNerf: one independent drift series for one model, as one attributed line. A note beside
+   the archived drift table — it vetoes nothing. */
+export function renderLiveNerf(snap) {
+  const { view } = snap;
+  const note = $("#livenerf-note");
+  if (!note) return;
+  const live = view.livenerf;
+  note.hidden = !live;
+  if (!live) return;
+  const latest = live.latest;
+  const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±");
+  const delta =
+    latest.delta_pp === null
+      ? "no delta published"
+      : `Δ ${sign(latest.delta_pp)}${Math.abs(latest.delta_pp).toFixed(1)} ± ${latest.delta_se_pp.toFixed(1)} points`;
+  const span = `days ${latest.days[0]}–${latest.days[1]}, ${dayMonth(latest.starts)}–${dayMonth(latest.ends)}`;
+  const verdict = live.changes.length
+    ? `${escapeHtml(live.changes[live.changes.length - 1].decision)} in window ${
+        live.changes[live.changes.length - 1].window
+      }; ${live.no_change} of ${live.windows} windows since launch week show no change`
+    : `no change in ${live.windows} windows since launch week`;
+  note.innerHTML =
+    `<b>${escapeHtml(live.label)} through Claude Code</b> (<a href="${escapeHtml(live.url)}" target="_blank" rel="noopener">LiveNerf</a>, ` +
+    `${escapeHtml(live.license)}): ${verdict}; latest window ${escapeHtml(span)}: ${escapeHtml(delta)} against launch week. ` +
+    `<span class="dim">It measures knowledge and reasoning questions (GPQA, MMLU-Pro, competition math), not coding, ` +
+    "through a Claude Max subscription, not Copilot; its table publishes no effort. A note only: it changes no pick.</span>";
+}
+
+/* ---------- Method, and the archive line in the footer ---------- */
+
+export function renderMethod(snap) {
+  const { view } = snap;
+  const archived = driftArchive(view);
+  const method = $("#method");
+  const thresholds = view.thresholds;
+  const assumptions = view.assumptions;
+  const disabled = (view.disabled_by_config || []).join(", ");
+  const levels = (view.patience || [])
+    .map((p) =>
+      p.worker === null ? `${p.label} (no limit)` : `${p.label} (${ceilingText(p.worker)})`
+    )
+    .join(", ");
+  method.innerHTML = `
+    <div>Quality, cost and time come from Artificial Analysis — Intelligence Index
+      v${escapeHtml(view.benchmark_version || "?")}, the cost of one index task, and the time one task
+      takes — always for the effort level named on the card, and all from the same runs.
+      ${
+        view.drift_live
+          ? `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
+      model on the way down loses to a comparable model that is holding steady.`
+          : `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a
+      comparable model that held steady. The veto is off — no drift score moves a pick.${
+        archived
+          ? ` AI Stupid Level stopped on ${escapeHtml(archived.retired_on)}, when
+      ${escapeHtml(archived.retired_reason)}; Archived drift, below, keeps its last reading with its date.`
+          : " This archive holds no reading of it."
+      }`
+      }</div>
+    <div>Three roles. The architect and the worker are sized on a small base day inside the tier,
+      split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
+      the architect takes the best model its share affords, the worker climbs the value ladder while
+      a point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}, and never scores or costs more
+      than the architect. For mechanical work the worker's card names a quicker effort of the same
+      model — one that takes half the time or less. The rest of the tier's daily credits is shown as
+      throughput: more runs, not dearer models.</div>
+    <div>The subagent is what the architect hands a sub-task to and does not watch. It is chosen on
+      Artificial Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench
+      (multi-step work across tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal),
+      averaged. It starts at the cheapest model that reaches
+      ${Math.round(assumptions.subagent_bar * 100)}% of the agentic leader and climbs while an agentic
+      point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}. Both evaluations run in
+      Artificial Analysis's own agent harness, and cost and time per task still come from the
+      Intelligence Index runs.</div>
+    <div>${escapeHtml(frontierCodeLabel(view))} — Artificial Analysis's coding evaluation of changes a
+      maintainer would merge — is shown on every card and in the Models table as coding context, at
+      the same effort as the other numbers. No role is chosen on it, and it changes no pick; "not
+      run" means the variant has no score at that effort.</div>
+    <div>Patience sets the longest the worker and the subagent may take over one task — Artificial
+      Analysis's time per index task, reasoning included: ${escapeHtml(levels)}. They are the loops,
+      so one slow loop makes the whole session slow; the architect plans once and is never on this
+      clock. A variant nobody has timed cannot take a loop role while a limit is set — nothing says
+      it keeps to it — and the card names it; at Any pace it competes. An untimed effort is held to
+      the time of a lower effort of the same model when that one was timed.</div>
+    <div>The board is limited to models we can actually start: a model has to appear on GitHub's
+      Copilot pricing page, and not be one this organisation has switched off
+      (${escapeHtml(disabled || "none")}). A model Artificial Analysis has scored but not yet priced is
+      shown but never planned. Anything else is collected and archived, but never recommended — the
+      switch above the verdict opens the full board so the cost of that restriction stays visible.</div>
+    <div>Coding agents: Artificial Analysis's Coding Agent Index runs a model inside a real coding
+      agent — Codex, Claude Code, Antigravity CLI, Copilot CLI and others — on three agentic
+      evaluations, and publishes one row per harness, model and effort. Each card names its pick's
+      run, or the nearest effort of the same model that was run, with its harness; nothing is
+      estimated, and no pick is made from it. Its minutes are the wall time of a whole run, a longer
+      clock than the loop patience is set on. Claude Code rows ran with its default fallback: a share
+      of attempts refused for safety was finished by another model, shown as Fallback.</div>
+    <div>Credits: 1 AI credit = $${view.credit_usd.toFixed(2)}, ${
+      view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
+    } GitHub's pricing page${
+      view.credit_usd_quote ? `: <i class="dim">“${escapeHtml(view.credit_usd_quote)}”</i>` : ""
+    }</div>`;
+
+  const archive = view.archive;
+  $("#archive").innerHTML = `<p class="mono" style="font-size:.75rem;letter-spacing:.1em">
+      ARCHIVE: ${archive.snapshots} SNAPSHOTS · ${num(archive.observations)} READINGS · SINCE ${escapeHtml(
+    (archive.since || "").slice(0, 16).replace("T", " ")
+  )} · ${(archive.db_bytes / 1024).toFixed(0)} KB</p>`;
+}

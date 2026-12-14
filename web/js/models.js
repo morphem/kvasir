@@ -1,0 +1,207 @@
+/* All models: score, price and time in one table, one row per variant, filtered by the minutes
+   per task you will accept. Each row we can start can be pinned, or compared with the pinned
+   one — the comparison opens on the Map, beside the selected variant's detail.
+
+   The time filter uses the same ceilings as the patience switch, so the two speak one
+   vocabulary. */
+
+import {
+  EFFORT_NAMES, agentic, clockTicks, clockX, credits, firstAnswer, frontierCodeLabel, idx, loopMinutes, secs,
+  taskCredits, terminalBenchLabel, timeText, timing,
+} from "./format.js";
+import { $, bar, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
+import { eddaLink } from "./links.js";
+import { candidateId, findCandidate } from "./view.js";
+
+let actions = {};
+
+export function initModels(callbacks) {
+  actions = callbacks;
+  $("#wait-filter").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-limit]");
+    if (!button) return;
+    const raw = button.getAttribute("data-limit");
+    actions.setWaitFilter(raw === "" ? null : Number(raw));
+  });
+  $("#models tbody").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-pin]");
+    if (!button) return;
+    const act = button.dataset.pin;
+    if (act === "pin") actions.pin(button.dataset.id, { from: "models" });
+    else if (act === "unpin") actions.unpin({ from: "models" });
+    else if (act === "compare") actions.compareWith(button.dataset.id, { from: "models" });
+  });
+}
+
+export function renderWaitFilter(snap) {
+  const box = $("#wait-filter");
+  if (!box) return;
+  box.innerHTML = [null, ...clockTicks(snap.view)]
+    .map(
+      (limit) =>
+        `<button type="button" class="toggle" data-limit="${limit ?? ""}" aria-pressed="${snap.waitFilter === limit}">${
+          limit === null ? "Any time" : `≤ ${limit} min`
+        }</button>`
+    )
+    .join("");
+}
+
+/* Pin, Pinned, or Compare with the pinned one. Only for variants on the board. */
+function pinButton(snap, candidate, pinned) {
+  const id = candidateId(candidate);
+  if (!pinned) {
+    return `<button type="button" class="pin-btn" data-pin="pin" data-id="${escapeHtml(id)}" aria-pressed="false"
+      aria-label="${escapeHtml(`Pin ${candidate.label} for comparison`)}">Pin</button>`;
+  }
+  if (candidateId(pinned) === id) {
+    return `<button type="button" class="pin-btn" data-pin="unpin" aria-pressed="true"
+      aria-label="${escapeHtml(`${candidate.label} is pinned; unpin`)}">Pinned</button>`;
+  }
+  return `<button type="button" class="pin-btn" data-pin="compare" data-id="${escapeHtml(id)}"
+    aria-label="${escapeHtml(`Compare ${candidate.label} with ${pinned.label}`)}">Compare</button>`;
+}
+
+export function renderModels(snap) {
+  const { view } = snap;
+  const body = $("#models tbody");
+  if (!body) return;
+  body.innerHTML = "";
+  const ceilings = snap.ceilings;
+  const pinned = findCandidate(view, snap.pinned);
+  const onBoard = new Set(view.candidates.map(candidateId));
+
+  // The models switched off for us, and the ones nobody has scored, are listed only when the
+  // switch above the verdict opens the full board: by default the table is what you can start.
+  const rows = [...view.candidates, ...(snap.showAll ? view.excluded || [] : [])].filter((candidate) => {
+    if (snap.waitFilter === null) return true;
+    // Seconds, as the patience rule compares them: 182 s is not within 3 minutes.
+    const seconds = timing(candidate).seconds;
+    return seconds !== null && seconds <= snap.waitFilter * 60;
+  });
+
+  rows.forEach((candidate) => {
+    const label = escapeHtml(candidate.label);
+    const availability = candidate.available === false ? "off" : "";
+    const focus = candidate.key === snap.requestedKey ? " row-focus" : "";
+    const minutes = loopMinutes(candidate);
+    const floor = candidate.speed && candidate.speed.task_minutes_floor_from;
+    const first = firstAnswer(candidate);
+    const cr = taskCredits(candidate, view);
+    const speed = candidate.speed || {};
+    const copilot = candidate.copilot;
+    // A loop under two minutes keeps you in the flow; past six you have gone to do something else.
+    const feel = !minutes ? "" : minutes < 2 ? "stay in the flow" : minutes <= 6 ? "a coffee" : "come back later";
+    const marks = [
+      candidate.available === false ? candidate.unavailable_reason : "",
+      candidate.deprecated ? "retired by its vendor" : "",
+    ].filter(Boolean);
+    const pin = onBoard.has(candidateId(candidate)) ? pinButton(snap, candidate, pinned) : "";
+    body.append(
+      tag(`<tr class="${availability}${focus}">
+        <td data-sort="${label}">${label}${eddaLink(view, candidate.key, "Card")}${roleChips(
+          snap.current, view.tiers, candidate.key, candidate.effort
+        )}${
+          marks.length ? `<span class="dim" style="font-size:.75rem"> · ${escapeHtml(marks.join(" · "))}</span>` : ""
+        }${pin}</td>
+        <td class="num" data-sort="${candidate.score ?? ""}">${idx(candidate.score)}</td>
+        <td class="num dim" data-sort="${agentic(candidate) ?? ""}">${idx(agentic(candidate))}</td>
+        <td class="num dim" data-sort="${candidate.frontiercode ?? ""}">${idx(candidate.frontiercode)}</td>
+        <td class="num" data-sort="${cr ?? ""}">${
+          cr === null ? '<span class="dim" title="Artificial Analysis has not priced it">not priced</span>' : credits(cr)
+        }</td>
+        <td class="num" data-sort="${minutes ?? ""}" ${
+          floor ? `title="Not timed — ${escapeHtml(EFFORT_NAMES[floor] || floor)} already takes this long"` : ""
+        }>${timeText(candidate, ceilings)}</td>
+        <td class="wait-cell" data-nosort>${
+          minutes
+            ? `${bar(clockX(minutes), "violet-fill")}<span class="dim feel">${feel}</span>`
+            : '<span class="dim feel">not timed</span>'
+        }</td>
+        <td class="num dim" data-sort="${first ?? ""}">${secs(first)}</td>
+        <td class="num" data-sort="${speed.tokens_per_second ?? ""}">${
+          speed.tokens_per_second ? Math.round(speed.tokens_per_second) : "—"
+        }</td>
+        <td class="num" data-sort="${copilot ? copilot.output_usd : ""}">${
+          copilot ? `$${copilot.input_usd} / $${copilot.output_usd}` : "—"
+        }</td>
+      </tr>`)
+    );
+  });
+
+  // Sold by GitHub, but nobody has scored it at a named effort: its price is a fact, its
+  // quality is not known. Only shown while no time filter is on — it has no time to filter.
+  if (snap.waitFilter === null && snap.showAll) {
+    (view.copilot_only || []).forEach((model) => {
+      body.append(
+        tag(`<tr class="off${model.key === snap.requestedKey ? " row-focus" : ""}">
+          <td data-sort="${escapeHtml(model.label)}">${escapeHtml(model.label)}${eddaLink(view, model.key, "Card")}
+            <span class="dim" style="font-size:.75rem"> · not scored at a named effort</span></td>
+          <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
+          <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td><td></td>
+          <td class="num" data-sort="">—</td><td class="num" data-sort="">—</td>
+          <td class="num" data-sort="${model.output_usd ?? ""}">$${model.input_usd} / $${model.output_usd}</td>
+        </tr>`)
+      );
+    });
+  }
+
+  const note = $("#models-note");
+  if (note) {
+    const timed = rows.filter((c) => loopMinutes(c) !== null && loopMinutes(c) !== undefined).length;
+    note.textContent =
+      `${rows.length} variants${snap.waitFilter === null ? "" : ` finish a task within ${snap.waitFilter} min`}; ` +
+      `${timed} of them with a measured time per task. Every number comes from Artificial Analysis, run ` +
+      `on their own hardware, except the Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
+      `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
+      `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
+      `${terminalBenchLabel(view)} — what the subagent is chosen on. ${frontierCodeLabel(view)} ` +
+      `(changes a maintainer would merge) is shown for context; no pick is made from it. Pin a variant, ` +
+      `then Compare another: the two open side by side on the Map.` +
+      (snap.showAll ? "" : " Models switched off for us, or never scored, appear with the full board.");
+  }
+  $("#models-agentic").title = `Mean of AutomationBench and ${terminalBenchLabel(view)} — what the subagent is chosen on`;
+  $("#models-frontiercode").title = `${frontierCodeLabel(view)}: changes a maintainer would merge — coding context only, no pick is made from it`;
+  makeSortable("models", { index: 1, dir: -1 });
+  renderCodingAlternative(snap);
+}
+
+/* EXP-01 option D: coding context for the selected worker, read from the server's comparison.
+   A variant inside the worker's own bounds (enabled, sold, priced, share, patience, under the
+   architect) that scores higher on FrontierCode-AA at no higher cost per task. It is shown, never
+   picked: the roles stay on the Intelligence Index and the agentic score. */
+function renderCodingAlternative(snap) {
+  const box = $("#coding-alt");
+  if (!box) return;
+  const { view } = snap;
+  const slot = snap.current && snap.current.roles && snap.current.roles.worker;
+  const alt = slot && slot.pick ? slot.coding_alternative : null;
+  box.hidden = !alt;
+  if (!alt) return;
+  const label = escapeHtml(alt.version || frontierCodeLabel(view));
+  const side = (c) =>
+    `<b>${escapeHtml(c.label)}</b> — ${idx(c.frontiercode)}, ${credits(c.per_task_credits)} credits and ` +
+    `${escapeHtml(timeText(c, snap.ceilings))} a task`;
+  const lead = `<span class="eyebrow">Coding alternative · today's worker</span> `;
+  if (alt.status === "found") {
+    const quicker =
+      alt.faster === true
+        ? " It is also quicker per task, both times measured."
+        : alt.faster === null
+        ? " One of the two times is a lower bound, so nothing is said about which is quicker."
+        : "";
+    box.innerHTML =
+      lead +
+      `On ${label}, ${side(alt.alternative)} against the worker's ${side(alt.pick)}. ` +
+      "Same bounds as the worker: enabled for us, sold and priced, inside its share and patience, at or " +
+      `under the architect.${quicker} <span class="dim">Context only — it changes no pick; the worker is chosen on the Intelligence Index.</span>`;
+  } else if (alt.status === "none") {
+    box.innerHTML =
+      lead +
+      `Nothing within the worker's bounds scores higher on ${label} than ${side(alt.pick)}, for no more ` +
+      "credits a task.";
+  } else if (alt.status === "unscored") {
+    box.innerHTML = lead + `${escapeHtml(slot.pick.label)} has no ${label} score at this effort, so no coding comparison is made.`;
+  } else {
+    box.innerHTML = lead + "This reading does not say which FrontierCode version it scored, so no coding comparison is made.";
+  }
+}

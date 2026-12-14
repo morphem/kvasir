@@ -11,7 +11,7 @@
      same rule as blinkneuron.eu: an explicit choice wins, otherwise the system setting does. -->
 <script>try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0e14'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' fill='%23e8ecf1' text-anchor='middle'>n</text></svg>">
-<link rel="stylesheet" href="/style.css?v=2.23">
+<link rel="stylesheet" href="/style.css?v=2.24">
 </head>
 <body>
 <div class="wrap">
@@ -118,7 +118,9 @@
         <div class="tip" id="scatter-tip" hidden></div>
       </div>
     </div>
+    <p class="note" id="compare-status" role="status" aria-live="polite" hidden></p>
     <p class="note" id="unpriced-note" hidden></p>
+    <div class="chart-detail compare-box" id="compare" hidden></div>
     <div class="chart-detail" id="chart-detail" hidden></div>
     <details class="fold" id="ladder-fold">
       <summary>Value ladder <span class="dim">— what each next point of Intelligence costs</span></summary>
@@ -291,6 +293,6 @@
     <button class="toggle primary" id="news-ok" type="button">Got it</button>
   </div>
 </dialog>
-<script src="/app.js?v=2.23"></script>
+<script type="module" src="/app.js?v=2.24"></script>
 </body>
 </html>
