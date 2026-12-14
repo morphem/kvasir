@@ -384,19 +384,24 @@ def merge(
 
 
 async def fetch(client) -> tuple[list[dict], dict]:
+    """Read the board, then only the pages a run needs. Each boundary is tagged with its stage
+    (`failures.stage`) so the run log says where a failure happened, never what it said."""
     from .. import db
     from ..config import settings
+    from ..failures import stage
 
-    response = await client.get(URL, follow_redirects=True)
-    response.raise_for_status()
-    board = parse_board(response.text)
+    with stage("board"):
+        response = await client.get(URL, follow_redirects=True)
+        response.raise_for_status()
+        board = parse_board(response.text)
     # The leaderboard's own version is authoritative. A variant or release page can still name
     # an older index (an off-board model's page may not have been re-run), and it must not
     # relabel the whole board. Page versions count only when the board names none.
     board_version = _benchmark_version(response.text)
     page_versions: list[str] = []
 
-    archived, meta = db.latest(settings.db_path, SOURCE)
+    with stage("archive"):
+        archived, meta = db.latest(settings.db_path, SOURCE)
     known = {row["source_slug"]: row for row in archived if row.get("source_slug")}
     folded = meta.get("folded") or {}
     archived_version = meta.get("benchmark_version") or ""
@@ -418,65 +423,71 @@ async def fetch(client) -> tuple[list[dict], dict]:
         if entry.get("release"):
             releases.setdefault(entry["release"].get("slug") or "", []).append(entry)
             continue
-        page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
-        page.raise_for_status()
-        pages[slug], page_version = parse_variant(page.text, slug)
+        with stage("variant"):
+            page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
+            page.raise_for_status()
+            pages[slug], page_version = parse_variant(page.text, slug)
         page_versions.append(page_version)
         await asyncio.sleep(PAGE_PAUSE_S)
 
     for release, entries in releases.items():
-        if not release:
-            raise ValueError(f"artificialanalysis: {entries[0]['name']} has no slug and no release")
-        page = await client.get(f"{SITE_URL}/{release}", follow_redirects=True)
-        page.raise_for_status()
-        rows, page_version = parse_release(page.text)
-        page_versions.append(page_version)
-        for entry in entries:
-            row = rows.get(entry.get("id"))
-            if row is None:
-                raise ValueError(
-                    f"artificialanalysis: no record for {entry['name']} on the {release} page"
-                )
-            entry["slug"] = row["source_slug"]
-            pages[entry["slug"]] = row
+        with stage("release"):
+            if not release:
+                raise ValueError(f"artificialanalysis: {entries[0]['name']} has no slug and no release")
+            page = await client.get(f"{SITE_URL}/{release}", follow_redirects=True)
+            page.raise_for_status()
+            rows, page_version = parse_release(page.text)
+            page_versions.append(page_version)
+            for entry in entries:
+                row = rows.get(entry.get("id"))
+                if row is None:
+                    raise ValueError(
+                        f"artificialanalysis: no record for {entry['name']} on the {release} page"
+                    )
+                entry["slug"] = row["source_slug"]
+                pages[entry["slug"]] = row
         await asyncio.sleep(PAGE_PAUSE_S)
     version = board_version or max(page_versions, key=_version_key, default="")
-    rows, meta = merge(board, known, folded, pages, version)
+    with stage("merge"):
+        rows, meta = merge(board, known, folded, pages, version)
 
-    sold = {row["model_key"] for row in db.latest(settings.db_path, "copilot")[0]}
+    with stage("archive"):
+        sold = {row["model_key"] for row in db.latest(settings.db_path, "copilot")[0]}
     extra: list[dict] = []
     for key, slug in sorted(off_board(rows, sold, archived).items()):
-        page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
-        if page.status_code == 404:
-            continue  # the site retired it: it joins the models nobody scores
-        page.raise_for_status()
-        found, page_version = parse_release(page.text)
-        matching = [row for row in found.values() if row["model_key"] == key]
-        if not matching:
-            # A 200 with no record of this model is a page that changed shape or moved, not a
-            # retirement: only a 404 says that. Dropping the model here would take a model we
-            # can start off the board without a word.
-            raise ValueError(f"artificialanalysis: no record for {key} on its page {slug}")
+        with stage("off_board"):
+            page = await client.get(f"{SITE_URL}/{slug}", follow_redirects=True)
+            if page.status_code == 404:
+                continue  # the site retired it: it joins the models nobody scores
+            page.raise_for_status()
+            found, page_version = parse_release(page.text)
+            matching = [row for row in found.values() if row["model_key"] == key]
+            if not matching:
+                # A 200 with no record of this model is a page that changed shape or moved, not a
+                # retirement: only a 404 says that. Dropping the model here would take a model we
+                # can start off the board without a word.
+                raise ValueError(f"artificialanalysis: no record for {key} on its page {slug}")
         page_versions.append(page_version)
         extra.extend(matching)
         await asyncio.sleep(PAGE_PAUSE_S)
-    if extra:
-        rows, losers = fold(rows + extra)
-        meta["row_count"] = len(rows)
-        meta["priced_count"] = sum(1 for row in rows if row["cost_uusd"] is not None)
-        meta["off_board"] = sorted({row["model_key"] for row in extra})
-        meta["folded"].update(
-            {
-                slug: {key: row.get(key) for key in ("model_key", "effort", "vendor", "released", "source_id")}
-                for slug, row in losers.items()
-            }
-        )
-    # After the fold too: the guards in parse_board count entries, and folding can merge them.
-    priced = sum(1 for row in rows if row["cost_uusd"] is not None)
-    if len(rows) < MIN_ROWS or priced < MIN_PRICED:
-        raise ValueError(
-            f"artificialanalysis: {len(rows)} variants, {priced} priced after folding — refused"
-        )
+    with stage("merge"):
+        if extra:
+            rows, losers = fold(rows + extra)
+            meta["row_count"] = len(rows)
+            meta["priced_count"] = sum(1 for row in rows if row["cost_uusd"] is not None)
+            meta["off_board"] = sorted({row["model_key"] for row in extra})
+            meta["folded"].update(
+                {
+                    slug: {key: row.get(key) for key in ("model_key", "effort", "vendor", "released", "source_id")}
+                    for slug, row in losers.items()
+                }
+            )
+        # After the fold too: the guards in parse_board count entries, and folding can merge them.
+        priced = sum(1 for row in rows if row["cost_uusd"] is not None)
+        if len(rows) < MIN_ROWS or priced < MIN_PRICED:
+            raise ValueError(
+                f"artificialanalysis: {len(rows)} variants, {priced} priced after folding — refused"
+            )
     version = board_version or max(page_versions, key=_version_key, default="")
     meta["benchmark_version"] = version or archived_version
     meta["terminal_bench_label"] = (

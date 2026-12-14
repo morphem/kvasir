@@ -78,10 +78,12 @@ def test_an_archived_drift_window_ends_at_its_last_point():
 
 def test_a_failed_run_is_recorded_and_visible():
     path = fresh_db()
-    db.log_run(path, "artificialanalysis", db.now_iso(), False, False, 0, "HTTPError: 503", None)
+    db.log_run(path, "artificialanalysis", db.now_iso(), False, False, 0, "upstream", None, stage="board", http_class=5)
     status = db.source_status(path)["artificialanalysis"]
     assert status["failures"] == 1
-    assert status["last_error"].startswith("HTTPError")
+    assert status["error_category"] == "upstream" and status["stage"] == "board"
+    assert status["http_class"] == 5
+    assert status["last_error"] == "The source answered with an HTTP error."
 
 
 def test_drift_delta_ignores_a_single_loud_run():
@@ -179,13 +181,15 @@ def test_recommendations_are_counted_in_the_archive_stats():
 def test_a_recovered_source_stops_reporting_an_error():
     """A healed source kept the banner up: the query read the last failure, not the last run."""
     path = fresh_db()
-    db.log_run(path, "stupidlevel", db.now_iso(), False, False, 0, "HTTPError: 401", None)
+    db.log_run(path, "stupidlevel", db.now_iso(), False, False, 0, "HTTPStatusError: 401", None)
     failing = db.source_status(path)["stupidlevel"]
     assert failing["failing"] is True
-    assert failing["last_error"].startswith("HTTPError")
+    assert failing["error_category"] == "upstream"  # a legacy row: its type name, nothing else
+    assert "401" not in failing["last_error"]
 
     db.log_run(path, "stupidlevel", db.now_iso(), True, True, 24, None, None)
     healed = db.source_status(path)["stupidlevel"]
     assert healed["failing"] is False
     assert "last_error" not in healed
     assert healed["failures"] == 1  # the history is still counted
+    assert healed["consecutive_failures"] == 0

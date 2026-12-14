@@ -20,13 +20,10 @@ KV_SERVER="${KV_SERVER:-root@192.168.88.98}"
 KV_NAME="${KV_NAME:-kvasir}"
 KV_PORT="${KV_PORT:-8688}"
 KV_APPDATA="${KV_APPDATA:-/mnt/user/appdata/kvasir}"
-# The AI Stupid Level key is a secret: it lives in a root-only file on the server and never
-# in this repo, in the Unraid template, or in a container label. When given in the
-# environment, it is written to that file; the deploy itself never passes it. Inside the data
-# volume on purpose: the container reads it from there when no environment variable is set,
-# so the key survives every rebuild, whoever does it.
-KV_SECRETS="${KV_SECRETS:-${KV_APPDATA:-/mnt/user/appdata/kvasir}/secrets.env}"
-KV_ASL_KEY="${KVASIR_STUPIDLEVEL_API_KEY:-}"
+# Secrets are not this script's job. The operator token for POST /api/refresh is read by the
+# container from KVASIR_REFRESH_TOKEN, else refresh_token.key or secrets.env in the data volume
+# (kvasir/config.py, _secret). Put it there by hand, readable by 99:100; a deploy never
+# writes or replaces it.
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -38,17 +35,11 @@ if [ "${1:-}" = "--template" ]; then
   echo "template + swag conf copied"
 fi
 
-if [ -n "$KV_ASL_KEY" ]; then
-  ssh "$KV_SERVER" "install -d -m 750 -o 99 -g 100 \"$(dirname "$KV_SECRETS")\" \
-    && printf 'KVASIR_STUPIDLEVEL_API_KEY=%s\n' \"$KV_ASL_KEY\" > \"$KV_SECRETS\" \
-    && chown 99:100 \"$KV_SECRETS\" && chmod 600 \"$KV_SECRETS\""
-  echo "api key stored on the server"
-fi
-
 # The container is built by Unraid itself, from the template, exactly as the Docker tab's
 # "Apply update" builds it. A plain `docker pull` + `docker run` from here left Unraid's own
 # record of the image digest stale, so the tab offered an update that was already running,
-# and two recipes for one container drifted apart (the API key went missing that way).
+# and two recipes for one container drifted apart (a secret set by one recipe went missing
+# that way).
 ssh "$KV_SERVER" bash -s <<REMOTE
 set -euo pipefail
 mkdir -p "$KV_APPDATA"

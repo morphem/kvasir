@@ -194,8 +194,9 @@ What stays: the snapshots and both drift series are in the archive and readable 
 `/api/history?source=stupidlevel` and `/api/drift/{model_key}`. Method's "Archived drift" section shows the last
 reading with its date, and its seven-day window ends at the last run-history point, not today.
 The source chip says *archived*, not *failing*. The drift veto is off (`recommend.DRIFT_LIVE`),
-so no drift score moves a pick. The collector module stays for its parser test. A replacement
-is a separate decision.
+so no drift score moves a pick. The collector module keeps only its parser (for the archive and
+its fixture test): the network readers, the run-history backfill and the
+`KVASIR_STUPIDLEVEL_API_KEY` setting were removed in v2.25. A replacement is a separate decision.
 
 What follows describes the source as it was read until then.
 

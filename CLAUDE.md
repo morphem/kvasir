@@ -96,7 +96,8 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
   shipped it, because "fable-5" did not match it. Point releases arrive faster than lists get
   updated; match families.
 - **Secrets live in the data volume, not only in an environment variable.** `_secret()` reads
-  `KVASIR_STUPIDLEVEL_API_KEY`, then `secrets.env` / `*.key` under `/data`. The deploy script once
+  `KVASIR_REFRESH_TOKEN` (the operator token for `POST /api/refresh`), then `refresh_token.key` /
+  `secrets.env` under `/data`. The deploy script never writes a secret. The deploy script once
   built its own `docker run`, unlike the Unraid template, so a variable set by one was absent in
   the other: the key installed on 8 September was gone by the 12th, with the file still on disk.
   The volume is the only thing every path keeps. The file must be readable by 99:100 — the

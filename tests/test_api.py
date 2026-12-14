@@ -289,28 +289,41 @@ def test_the_page_itself_is_served():
             assert "javascript" in asset_response.headers.get("content-type", ""), asset
 
 
-def test_the_run_history_job_has_its_own_clock_and_shows_its_age():
-    """The sparklines froze once because this job ran daily while the score moved hourly."""
+def test_the_archived_run_history_job_keeps_its_metadata():
+    """Nothing polls the AI Stupid Level run history any more; its last run and cadence stay
+    readable as legacy metadata, and no scheduler entry is left for it."""
     from kvasir import scheduler
     from kvasir.collect import BACKFILL_SOURCE
 
-    assert scheduler.interval_minutes(BACKFILL_SOURCE) == settings.interval_backfill
-    assert settings.interval_backfill <= 12 * 60
-
+    assert scheduler.interval_minutes(BACKFILL_SOURCE) == 720  # the generic default, unused
     api = client()
     db.log_run(settings.db_path, BACKFILL_SOURCE, db.now_iso(), True, True, 22, None, None)
     body = api.get("/api/view").json()
     assert body["drift_history"]["last_run"]
-    assert body["drift_history"]["interval_minutes"] == settings.interval_backfill
+    assert body["drift_history"]["interval_minutes"] == settings.interval_backfill == 360
+    assert body["drift_history"]["retired"] is True
 
 
-def test_a_backfill_that_is_overdue_is_scheduled_again():
+def test_the_interval_override_reaches_the_scheduler(monkeypatch):
+    import importlib
+
+    from kvasir import cadence, config
+
+    monkeypatch.setenv("KVASIR_INTERVAL_AA", "45")
+    local = importlib.reload(config).Settings()
+    importlib.reload(config)  # leave the module as the other tests found it
+    monkeypatch.setattr(cadence, "settings", local)
+    assert cadence.interval_minutes("artificialanalysis") == 45
+
+
+def test_a_live_source_that_is_overdue_is_due():
     from kvasir import scheduler
-    from kvasir.collect import BACKFILL_SOURCE
 
     stale = {"last_run": "2026-01-01T00:00:00+00:00"}
-    assert scheduler.due(BACKFILL_SOURCE, {BACKFILL_SOURCE: stale}) is True
-    assert scheduler.due(BACKFILL_SOURCE, {BACKFILL_SOURCE: {"last_run": db.now_iso()}}) is False
+    for source in ("artificialanalysis", "copilot", "aa-agents", "livenerf"):
+        assert scheduler.due(source, {source: stale}) is True
+        assert scheduler.due(source, {source: {"last_run": db.now_iso()}}) is False
+        assert scheduler.due(source, {}) is True  # never run: due at once
 
 
 def test_recommendations_are_served_from_the_archive():
@@ -332,30 +345,31 @@ def test_recommendations_are_served_from_the_archive():
                 assert pick["key"] and pick["effort"]
 
 
-def test_the_api_key_survives_a_container_rebuild():
-    """The key vanished once because it lived only in an env var one rebuild path sets."""
+def test_the_refresh_token_survives_a_container_rebuild():
+    """A secret vanished once because it lived only in an env var one rebuild path sets.
+    Precedence: environment, then refresh_token.key, then secrets.env in the data volume."""
     import os
     import tempfile
 
     from kvasir.config import Settings, _secret
 
     data_dir = tempfile.mkdtemp(prefix="kvasir-secret-")
-    assert _secret("KVASIR_STUPIDLEVEL_API_KEY", data_dir) == ""
+    assert _secret("KVASIR_REFRESH_TOKEN", data_dir) == ""
 
     with open(os.path.join(data_dir, "secrets.env"), "w", encoding="utf-8") as handle:
-        handle.write("# written by the deploy script\nKVASIR_STUPIDLEVEL_API_KEY=asl_live_file\n")
-    assert _secret("KVASIR_STUPIDLEVEL_API_KEY", data_dir) == "asl_live_file"
+        handle.write("# written by hand\nOTHER=x\nKVASIR_REFRESH_TOKEN='tok_file'\n")
+    assert _secret("KVASIR_REFRESH_TOKEN", data_dir) == "tok_file"
 
-    with open(os.path.join(data_dir, "stupidlevel_api_key.key"), "w", encoding="utf-8") as handle:
-        handle.write("asl_live_bare\n")
-    assert _secret("KVASIR_STUPIDLEVEL_API_KEY", data_dir) == "asl_live_bare"
+    with open(os.path.join(data_dir, "refresh_token.key"), "w", encoding="utf-8") as handle:
+        handle.write("tok_bare\n")
+    assert _secret("KVASIR_REFRESH_TOKEN", data_dir) == "tok_bare"
 
-    os.environ["KVASIR_STUPIDLEVEL_API_KEY"] = "asl_live_env"
+    os.environ["KVASIR_REFRESH_TOKEN"] = "tok_env"
     try:
-        assert _secret("KVASIR_STUPIDLEVEL_API_KEY", data_dir) == "asl_live_env"
-        assert Settings().stupidlevel_api_key == "asl_live_env"
+        assert _secret("KVASIR_REFRESH_TOKEN", data_dir) == "tok_env"
+        assert Settings().refresh_token == "tok_env"
     finally:
-        del os.environ["KVASIR_STUPIDLEVEL_API_KEY"]
+        del os.environ["KVASIR_REFRESH_TOKEN"]
 
 
 def test_two_ticks_at_once_poll_each_source_once(monkeypatch):
@@ -373,17 +387,12 @@ def test_two_ticks_at_once_poll_each_source_once(monkeypatch):
     monkeypatch.setattr(scheduler, "settings", local)
     polled = []
 
-    async def fake_collect(source, http):
+    async def fake_collect(source, http, retry_of=None):
         polled.append(source)
         await asyncio.sleep(0.01)  # long enough for the other tick to queue on the lock
         db.log_run(local.db_path, source, db.now_iso(), True, False, 1, None, None)
 
-    async def fake_backfill(http):
-        polled.append("backfill")
-        db.log_run(local.db_path, scheduler.BACKFILL_SOURCE, db.now_iso(), True, False, 1, None, None)
-
     monkeypatch.setattr(scheduler, "collect_source", fake_collect)
-    monkeypatch.setattr(scheduler, "backfill_drift", fake_backfill)
     monkeypatch.setattr(scheduler, "capture_recommendation", lambda: False)
 
     async def both():
@@ -394,7 +403,7 @@ def test_two_ticks_at_once_poll_each_source_once(monkeypatch):
 
 
 def test_a_retired_source_is_never_polled(monkeypatch):
-    """An empty archive makes every source due; a retired one, and its backfill, stay silent."""
+    """An empty archive makes every source due; a retired one stays silent."""
     import asyncio
     import tempfile
 
@@ -411,17 +420,14 @@ def test_a_retired_source_is_never_polled(monkeypatch):
     monkeypatch.setattr(scheduler, "settings", local)
     polled = []
 
-    async def fake_collect(source, http):
+    async def fake_collect(source, http, retry_of=None):
         polled.append(source)
 
-    async def fake_backfill(http):
-        polled.append(BACKFILL_SOURCE)
-
     monkeypatch.setattr(scheduler, "collect_source", fake_collect)
-    monkeypatch.setattr(scheduler, "backfill_drift", fake_backfill)
     monkeypatch.setattr(scheduler, "capture_recommendation", lambda: False)
     asyncio.run(scheduler.tick())
-    assert polled and not set(polled) & set(RETIRED_SOURCES)
+    assert sorted(polled) == sorted(MODULES)
+    assert not set(polled) & set(RETIRED_SOURCES)
 
 
 def test_the_changelog_names_the_version_and_only_real_places():
@@ -554,3 +560,28 @@ def test_coding_agent_history_is_one_series_per_harness():
     ).json()["points"]
     assert len(points) == 1
     assert points[0]["harness"] == "copilot-cli" and points[0]["benchmark_version"] == "2.1"
+
+
+def test_the_archived_drift_stays_readable_and_moves_no_pick():
+    """Both archived series and the snapshot history read back after the polling was removed;
+    an extreme archived drift reading changes no pick, because the veto is off."""
+    from kvasir import recommend
+    from kvasir.collect import DASHBOARD_SERIES, DRIFT_SERIES
+
+    api = client()
+    before = api.get("/api/view").json()["plans"]
+    rows, _ = db.latest(settings.db_path, "stupidlevel")
+    key = rows[0]["model_key"]
+    stamp = db.now_iso()
+    for series, score in ((DRIFT_SERIES, 1.0), (DASHBOARD_SERIES, 99.0)):
+        db.store_drift_points(settings.db_path, key, series, [{"captured_at": stamp, "score": score}])
+    assert recommend.DRIFT_LIVE is False
+    run_points = api.get(f"/api/drift/{key}", params={"series": DRIFT_SERIES}).json()["points"]
+    dash_points = api.get(f"/api/drift/{key}", params={"series": DASHBOARD_SERIES}).json()["points"]
+    assert [p["score"] for p in run_points if p["captured_at"] == stamp] == [1.0]
+    assert [p["score"] for p in dash_points if p["captured_at"] == stamp] == [99.0]  # never merged
+    history = api.get("/api/history", params={"source": "stupidlevel", "model": key, "days": 3650}).json()
+    assert history["points"]
+    body = api.get("/api/view").json()
+    assert body["drift_live"] is False and body["sources"]["stupidlevel"]["retired"] is True
+    assert body["plans"] == before

@@ -226,59 +226,31 @@ def test_stupidlevel_rejects_a_failed_response():
         stupidlevel.parse('{"success": false, "data": []}')
 
 
-def test_stupidlevel_says_what_a_401_means():
-    """The source went key-only in September; the run log must say that in words."""
-    import asyncio
+def test_ai_stupid_level_is_a_parser_only_and_never_polled():
+    """Retired on 2026-11-26: the module keeps its parser and identity, and has no way left to
+    reach the network."""
+    from kvasir import collect
+    from kvasir.collectors import ARCHIVED_ON_PAGE, MODULES, RETIRED_SOURCES
 
-    class Response:
-        status_code = 401
-        text = '{"error": "api_key_required"}'
-
-    class Client:
-        def __init__(self):
-            self.headers_seen = None
-
-        async def get(self, url, headers=None):
-            self.headers_seen = headers
-            return Response()
-
-    with pytest.raises(PermissionError) as failure:
-        asyncio.run(stupidlevel.fetch(Client()))
-    assert "API key" in str(failure.value)
-    assert "KVASIR_STUPIDLEVEL_API_KEY" in str(failure.value)
+    assert stupidlevel.SOURCE == "stupidlevel" and stupidlevel.SITE_URL.startswith("https://")
+    assert stupidlevel.MIN_ROWS == 3 and stupidlevel.LABEL == "AI Stupid Level"
+    for gone in ("fetch", "fetch_history", "URL", "URL_V1", "HISTORY_URL", "SIGNUP_URL", "KEY_REQUIRED"):
+        assert not hasattr(stupidlevel, gone), gone
+    for gone in ("backfill_drift", "_store_dashboard_points"):
+        assert not hasattr(collect, gone), gone
+    assert "stupidlevel" in RETIRED_SOURCES and "stupidlevel-history" in RETIRED_SOURCES
+    assert "stupidlevel" not in MODULES and "stupidlevel" in ARCHIVED_ON_PAGE
+    assert set(MODULES) == {"artificialanalysis", "copilot", "aa-agents", "livenerf"}
+    assert all(callable(getattr(module, "fetch", None)) for module in MODULES.values())
 
 
-def test_stupidlevel_uses_the_v1_endpoint_when_a_key_is_set(monkeypatch):
-    import asyncio
-
+def test_the_settings_no_longer_carry_an_ai_stupid_level_key_or_interval():
     from kvasir.config import Settings
 
-    # Settings is frozen, and the collector reads the module singleton at call time.
-    monkeypatch.setattr("kvasir.config.settings", Settings(stupidlevel_api_key="asl_live_test"))
-
-    class Response:
-        status_code = 200
-        text = None
-
-        def raise_for_status(self):
-            pass
-
-    calls = {}
-
-    class Client:
-        async def get(self, url, headers=None):
-            calls["url"] = url
-            calls["headers"] = headers or {}
-            response = Response()
-            response.text = open(
-                "tests/fixtures/stupidlevel-scores.json", encoding="utf-8"
-            ).read()
-            return response
-
-    rows, _ = asyncio.run(stupidlevel.fetch(Client()))
-    assert calls["url"] == stupidlevel.URL_V1
-    assert calls["headers"]["Authorization"] == "Bearer asl_live_test"
-    assert rows
+    fields = set(Settings.__dataclass_fields__)
+    assert not {"stupidlevel_api_key", "interval_stupidlevel"} & fields
+    assert {"refresh_token", "interval_backfill"} <= fields
+    assert Settings().interval_backfill == 360
 
 
 def test_a_model_we_can_buy_is_read_from_its_page_when_the_table_drops_it():

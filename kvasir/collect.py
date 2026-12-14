@@ -3,30 +3,33 @@
 Every poll produces a source_run row whether it worked or not. A source that has been
 failing for two days must be visible on the page — a stale number presented as current is
 the one failure mode this project cannot have.
+
+A failure is stored as a closed category, the stage that broke and the HTTP status class —
+never as exception text (`failures.py`). A first transient failure of a source in
+`cadence.RETRY_SOURCES` stores one early retry deadline with the run; the scheduler claims it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-
 import httpx
 
-from . import db, recommend
+from . import cadence, db, recommend
 from .collectors import MODULES
 from .config import settings
+from .failures import classify, public_error, stage
 
 log = logging.getLogger("kvasir.collect")
 
-# Boot-time catch-up and the scheduler tick can land at the same moment; without this they
-# would both walk the whole model list against someone else's API.
+# Scheduler ticks and manual refreshes take this lock, and "due" is decided under it, so two
+# of them never walk the same source against someone else's site at once.
 LOCK = asyncio.Lock()
 
+# Read identifiers of the archived AI Stupid Level series. Nothing writes them any more; the
+# drift tab and /api/drift still read them.
 DRIFT_SERIES = "aisl-run"
 DASHBOARD_SERIES = "aisl-dashboard"
-
-# The run history is its own job with its own cadence, and it is logged like any other so a
-# silent failure cannot leave the sparklines quietly frozen while the headline number moves.
 BACKFILL_SOURCE = "stupidlevel-history"
 
 
@@ -55,85 +58,98 @@ def capture_recommendation() -> bool:
         return False
 
 
-async def collect_source(source: str, http: httpx.AsyncClient) -> dict:
+async def collect_source(source: str, http: httpx.AsyncClient, retry_of: int | None = None) -> dict:
+    """Run one collector once and log the attempt. `retry_of` is the failed run it retries."""
     module = MODULES[source]
-    started = db.now_iso()
+    started = cadence.iso(cadence.clock())
     try:
         rows, meta = await module.fetch(http)
-        snapshot_id, changed = db.archive(settings.db_path, source, rows, meta)
-        db.log_run(settings.db_path, source, started, True, changed, len(rows), None, snapshot_id)
-        if source == "stupidlevel":
-            _store_dashboard_points(rows)
-        log.info("collected %s: %d rows, changed=%s", source, len(rows), changed)
+        with stage("archive"):
+            snapshot_id, changed = db.archive(settings.db_path, source, rows, meta)
+            run_id = db.log_run(
+                settings.db_path,
+                source,
+                started,
+                True,
+                changed,
+                len(rows),
+                None,
+                snapshot_id,
+                retry_of=retry_of,
+                finished_at=cadence.iso(cadence.clock()),
+            )
+        log.info("collected %s: run %s, %d rows, changed=%s", source, run_id, len(rows), changed)
         return {"source": source, "ok": True, "rows": len(rows), "changed": changed}
     except Exception as exc:  # noqa: BLE001 - any failure is a data point, not a crash
-        message = f"{type(exc).__name__}: {exc}"[:500]
-        db.log_run(settings.db_path, source, started, False, False, 0, message, None)
-        log.warning("collect %s failed: %s", source, message)
-        return {"source": source, "ok": False, "error": message}
-
-
-def _store_dashboard_points(rows: list[dict]) -> None:
-    """Archive the headline drift score against the source's own timestamp."""
-    for row in rows:
-        if row.get("score") is None or not row.get("last_updated"):
-            continue
-        db.store_drift_points(
-            settings.db_path,
-            row["model_key"],
-            DASHBOARD_SERIES,
-            [{"captured_at": row["last_updated"], "score": row["score"]}],
-        )
-
-
-async def backfill_drift(http: httpx.AsyncClient, period: str = "7d") -> dict:
-    """Pull the published run history for every model we track.
-
-    Idempotent — the primary key drops points we already have — so this can run on every
-    boot and on every interval without duplicating anything.
-    """
-    from .collectors import stupidlevel
-
-    started = db.now_iso()
-    rows, _ = db.latest(settings.db_path, "stupidlevel")
-    added = 0
-    models = 0
-    failures = 0
-    for row in rows:
-        model_id = row.get("source_id")
-        if not model_id:
-            continue
+        finished = cadence.clock()
+        failure = classify(exc, now=finished)
+        retry_at = cadence.retry_deadline(source, started, finished, failure, retry_of is not None)
+        run_id = None
         try:
-            points = await stupidlevel.fetch_history(http, model_id, period)
-        except Exception as exc:  # noqa: BLE001
-            failures += 1
-            log.warning("drift backfill for %s failed: %s", row.get("model_key"), exc)
-            continue
-        added += db.store_drift_points(settings.db_path, row["model_key"], DRIFT_SERIES, points)
-        models += 1
-        await asyncio.sleep(0.2)  # be a polite guest on someone else's API
+            run_id = db.log_run(
+                settings.db_path,
+                source,
+                started,
+                False,
+                False,
+                0,
+                failure["category"],
+                None,
+                stage=failure["stage"],
+                http_class=failure["http_class"],
+                retry_at=retry_at,
+                retry_of=retry_of,
+                finished_at=cadence.iso(finished),
+            )
+        except Exception as log_exc:  # noqa: BLE001 - never recurse into the store that failed
+            log.error(
+                "collect %s: the run log could not be written (storage, %s)",
+                source,
+                type(log_exc).__name__,
+            )
+        # Only closed values: no exception text, URL, header or body reaches the log.
+        log.warning(
+            "collect %s failed: run=%s stage=%s class=%s category=%s type=%s retry_at=%s",
+            source,
+            run_id,
+            failure["stage"],
+            failure["http_class"],
+            failure["category"],
+            failure["type"],
+            retry_at,
+        )
+        public = public_error(failure["category"], failure["stage"], failure["http_class"])
+        return {"source": source, "ok": False, "error": public["last_error"], **public}
 
-    ok = models > 0 and failures < models
-    db.log_run(
-        settings.db_path,
-        BACKFILL_SOURCE,
-        started,
-        ok,
-        added > 0,
-        models,
-        None if ok else f"{failures} of {models + failures} models failed",
-        None,
-    )
-    log.info("drift backfill: %d models, %d new points, %d failures", models, added, failures)
-    return {"models": models, "points_added": added, "failures": failures}
 
+async def collect_all(sources: list[str] | None = None) -> list[dict]:
+    """A manual round, under the scheduler's lock.
 
-async def collect_all(sources: list[str] | None = None, with_backfill: bool = False) -> list[dict]:
+    It consumes a pending early retry (the run is logged as that retry, so no second one is
+    scheduled) and honours a pause the server asked for.
+    """
     async with LOCK, client() as http:
         results = []
+        status = db.source_status(settings.db_path)
         for source in sources or list(MODULES):
-            results.append(await collect_source(source, http))
-        if with_backfill and any(r["source"] == "stupidlevel" and r["ok"] for r in results):
-            await backfill_drift(http)
+            entry = status.get(source) or {}
+            pause = cadence.server_backoff(source, entry, cadence.clock())
+            if pause is not None:
+                results.append(
+                    {
+                        "source": source,
+                        "ok": False,
+                        "skipped": True,
+                        "error": "The source asked for a pause; the next attempt waits for it.",
+                        "retry_at": cadence.iso(pause),
+                    }
+                )
+                continue
+            parent = None
+            _, kind = cadence.next_due(source, entry)
+            if kind == "retry" and entry.get("failing") and entry.get("last_run_id"):
+                if db.claim_retry(settings.db_path, source, entry["last_run_id"]):
+                    parent = entry["last_run_id"]
+            results.append(await collect_source(source, http, retry_of=parent))
         capture_recommendation()
         return results

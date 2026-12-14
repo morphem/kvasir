@@ -26,6 +26,13 @@ function sourceState(source) {
   return "ok";
 }
 
+/* "failed 1/8 in 7 d · 3/240 in 30 d": failed attempts of all attempts, retries included,
+   in rolling UTC windows. */
+function failureCounts(source) {
+  const n = (value) => Number(value) || 0;
+  return `failed ${n(source.failures_7d)}/${n(source.runs_7d)} in 7 d · ${n(source.failures_30d)}/${n(source.runs_30d)} in 30 d`;
+}
+
 function sourceChip(source, { full = false } = {}) {
   const status = sourceState(source);
   if (status === "retired") {
@@ -40,16 +47,19 @@ function sourceChip(source, { full = false } = {}) {
     source.interval_minutes >= 60
       ? `every ${Math.round(source.interval_minutes / 60)} h`
       : `every ${source.interval_minutes} min`;
-  const due = until(source.next_run) || every;
+  const due = (source.retry_pending ? "retry " : "") + (until(source.next_run) || every);
+  // Failure counts belong to the detail list, never to the alert strip above the verdict.
+  const counts = full && source.runs_7d != null ? ` · ${failureCounts(source)}` : "";
+  const why = source.last_error ? ` Last error: ${source.last_error}` : "";
   const dot = status === "bad" ? "bad" : status === "stale" ? "stale" : "";
   const word = status === "bad" ? "failing · " : status === "stale" && source.captured_at ? "stale · " : "";
   return tag(`<a class="chip" href="${escapeHtml(source.url)}" target="_blank" rel="noopener"
-         title="${escapeHtml(source.label)} — last change ${escapeHtml(ago(source.captured_at))}, ${escapeHtml(due)}, polled ${every}">
+         title="${escapeHtml(source.label)} — last change ${escapeHtml(ago(source.captured_at))}, ${escapeHtml(due)}, polled ${every}.${escapeHtml(why)}">
          <i class="dot ${dot}"></i>${escapeHtml(source.label)}
          <b class="dim" style="font-weight:400">${escapeHtml(
            word + (source.captured_at ? ago(source.captured_at) : "not read yet")
          )}${
-           full ? ` · ${escapeHtml(due)}` : ""
+           full ? ` · ${escapeHtml(due)}${escapeHtml(counts)}` : ""
          }</b>
        </a>`);
 }

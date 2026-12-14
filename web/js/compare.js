@@ -11,6 +11,7 @@ import {
   EFFORT_NAMES, agentic, credits, firstAnswer, frontierCodeLabel, idx, percent, secs, signed,
   taskCredits, timeText, timing, usd, minutesText,
 } from "./format.js";
+import { bifrostPairHref } from "./links.js";
 import { candidateId, codingRuns, codingRunFor } from "./view.js";
 
 const absent = (value) => value === null || value === undefined;
@@ -57,6 +58,26 @@ export function sharedHarness(agents, a, b) {
       (y.score ?? 0) + (yo.score ?? 0) - ((x.score ?? 0) + (xo.score ?? 0))
   );
   return { left: pairs[0][0], right: pairs[0][1] };
+}
+
+/* Each variant's best run at its own effort, by the card's rule — only when it is unique. */
+function bestExactRun(agents, candidate) {
+  const found = codingRunFor(agents, candidate);
+  if (!found || !found.exact || !found.run) return null;
+  const [first, second] = found.runs;
+  if (second && (second.score ?? null) === (first.score ?? null)) return null; // a tie names no harness
+  return first;
+}
+
+/* "Compare harness controls in Bifrost": the two best exact runs' harnesses, in selection
+   order, side by side in Bifrost's organisation view. Null for a nearest effort, a missing run,
+   a tie, a harness without a verified Bifrost id, or the same harness twice. */
+export function harnessCompareHref(agents, a, b) {
+  if (!agents || !a || !b) return null;
+  const left = bestExactRun(agents, a);
+  const right = bestExactRun(agents, b);
+  if (!left || !right) return null;
+  return bifrostPairHref(left.bifrost_id, right.bifrost_id);
 }
 
 function codingSide(agents, candidate, forced) {
@@ -137,6 +158,7 @@ export function compareVariants(a, b, { view, ceilings = [] } = {}) {
     left: { ...left, text: codingText(left), minutes: left.run ? minutesText(left.run.wall_minutes) : null },
     right: { ...right, text: codingText(right), minutes: right.run ? minutesText(right.run.wall_minutes) : null },
     delta: codingDelta(left, right),
+    bifrost: harnessCompareHref(agents, a, b),
   };
   return {
     left: { id: candidateId(a), key: a.key, name: a.label.split(" · ")[0], effort: a.effort_label, label: a.label },

@@ -23,8 +23,8 @@ def _secret(name: str, data_dir: str) -> str:
     The volume is the only thing that survives every way this container gets recreated: the
     Unraid template, the Docker tab's Apply button, and the deploy script all build the run
     command differently, and an environment variable set by one of them is simply absent in
-    the others. That is how the key installed on 8 September was gone by the 12th, with the
-    file still sitting on disk. A secret that lives beside the state it belongs to cannot be
+    the others. That is how an API key installed on 8 September 2026 was gone by the 12th,
+    with the file still sitting on disk. A secret that lives beside the state it belongs to cannot be
     lost by a redeploy.
 
     Accepts either a bare key on one line, or KEY=value lines.
@@ -76,11 +76,7 @@ class Settings:
     data_dir: str = os.environ.get("KVASIR_DATA_DIR", "/data")
     port: int = _int("KVASIR_PORT", 8688)
 
-    # Poll intervals, in minutes. AI Stupid Level re-scores hourly; the other two
-    # move with model releases, on the scale of days.
-    # Hourly until the source went key-only; the free tier now allows 10 requests a day, so
-    # six-a-day leaves room for retries. Lower it if a paid key ever arrives.
-    interval_stupidlevel: int = _int("KVASIR_INTERVAL_STUPIDLEVEL", 240)
+    # Poll intervals, in minutes.
     # Artificial Analysis re-runs a model when it ships, and prices a new release some hours or
     # days after timing it. Every three hours puts a newly priced model on the board the same
     # morning rather than up to half a day late, and is still only eight page reads a day.
@@ -89,8 +85,8 @@ class Settings:
     # The coding agent page changes about once a day at most; LiveNerf adds one window in ten days.
     interval_aa_agents: int = _int("KVASIR_INTERVAL_AA_AGENTS", 720)
     interval_livenerf: int = _int("KVASIR_INTERVAL_LIVENERF", 1440)
-    # AI Stupid Level's published run history, which draws the sparklines. Daily was too
-    # slow: the headline score moves hourly, so the chart beside it was up to a day behind.
+    # The archived AI Stupid Level run-history job's cadence. Nothing polls on it since the
+    # source retired (2026-11-26); the drift tab still reports it as that job's interval.
     interval_backfill: int = _int("KVASIR_INTERVAL_BACKFILL", 360)
 
     # Models GitHub sells but our own Copilot subscription does not enable. Everything else
@@ -118,18 +114,8 @@ class Settings:
     # names in budget.PATIENCE (fast, balanced, any).
     default_patience: str = os.environ.get("KVASIR_DEFAULT_PATIENCE", "balanced")
 
-    # AI Stupid Level closed its scores endpoint behind a key in September 2026. Without
-    # one the page keeps the last good scores and says how old they are; with one it polls
-    # the v1 API. The free tier allows 10 requests a day, which is why the interval above
-    # is hours rather than minutes.
-    stupidlevel_api_key: str = field(
-        default_factory=lambda: _secret(
-            "KVASIR_STUPIDLEVEL_API_KEY", os.environ.get("KVASIR_DATA_DIR", "/data")
-        )
-    )
-
     # The operator token for POST /api/refresh. Empty means the route is off: the page is
-    # public, and a manual round reads four third-party sites. Read like the key above, from
+    # public, and a manual round reads four third-party sites. Read by `_secret()`, from
     # the environment or from refresh_token.key / secrets.env in the data volume.
     refresh_token: str = field(
         default_factory=lambda: _secret("KVASIR_REFRESH_TOKEN", os.environ.get("KVASIR_DATA_DIR", "/data"))

@@ -985,6 +985,15 @@ body::before {
 .cmp-delta.dim { color: var(--dim); font-family: var(--sans); font-size: 0.8rem; white-space: normal; }
 .cmp-delta-lead { display: none; }
 .cmp-foot { margin: 0.8rem 0 0; font-size: 0.8rem; max-width: 82ch; }
+.cmp-bifrost { margin: 0.8rem 0 0; font-size: 0.85rem; max-width: 82ch; }
+.cmp-bifrost a { color: var(--text); text-decoration-color: var(--cyan); text-underline-offset: 0.18em; }
+/* Score and cost history in the variant detail: a short dated list per index version. */
+.history-fold { margin-top: 0.9rem; }
+.history-lead { margin: 0.5rem 0 0; font-size: 0.8rem; max-width: 82ch; }
+.history-version { margin: 0.8rem 0 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
+.history-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.history-table th, .history-table td { text-align: left; padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.history-table thead th { font-weight: 500; color: var(--dim); font-size: 0.78rem; }
 @container (max-width: 620px) {
   .compare-table, .compare-table thead, .compare-table tbody { display: block; }
   .compare-table thead tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; border-bottom: 1px solid var(--edge-hi); padding-bottom: 0.5rem; }

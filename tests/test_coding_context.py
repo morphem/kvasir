@@ -187,3 +187,20 @@ def test_every_agent_row_carries_its_comparator_link():
     }
     view = agents._view(row, 0.01)
     assert view["compare_url"].endswith("cmp=copilot-cli%2Ccodex-cli")
+
+
+def test_a_harness_pair_needs_two_distinct_verified_ids_in_selection_order():
+    base = "https://bifrost.blinkneuron.eu/harnesses/"
+    assert agents.bifrost_pair_url("claude-code", "codex") == f"{base}#mode=org&cmp=claude-code%2Ccodex-cli"
+    assert agents.bifrost_pair_url("codex", "claude-code") == f"{base}#mode=org&cmp=codex-cli%2Cclaude-code"
+    assert agents.bifrost_pair_url("copilot-cli", "grok-build") == f"{base}#mode=org&cmp=copilot-cli%2Ccursor-agent"
+    for left, right in (("codex", "codex"), ("codex", "devin-cli"), (None, "codex"), ("muse-code", "pi"), ("", "")):
+        assert agents.bifrost_pair_url(left, right) is None, (left, right)
+    assert agents.bifrost_id("copilot-cli") == agents.BIFROST_COPILOT
+    assert agents.bifrost_id("codex") == "codex-cli" and agents.bifrost_id("devin-cli") is None
+
+
+def test_an_agent_row_carries_its_bifrost_id_or_none():
+    row = {"model_key": "gpt-6", "effort": "high", "identified": True, "score": 50.0}
+    assert agents._view({**row, "harness": "codex"}, 0.01)["bifrost_id"] == "codex-cli"
+    assert agents._view({**row, "harness": "zcode"}, 0.01)["bifrost_id"] is None

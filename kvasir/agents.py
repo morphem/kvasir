@@ -50,6 +50,25 @@ def bifrost_url(harness: str | None) -> str:
     return f"{BIFROST_HARNESSES}#mode=org&cmp={BIFROST_COPILOT}%2C{other}"
 
 
+def bifrost_id(harness: str | None) -> str | None:
+    """Bifrost's id for an Artificial Analysis harness — the anchor included — or None."""
+    if harness == BIFROST_COPILOT:
+        return BIFROST_COPILOT
+    return BIFROST_IDS.get(harness or "")
+
+
+def bifrost_pair_url(left: str | None, right: str | None) -> str | None:
+    """The comparator with two harnesses side by side, in this order, or None.
+
+    Both must have a verified Bifrost id, and the two ids must differ: a self-pair would open
+    Bifrost's defaults, which compare something else.
+    """
+    a, b = bifrost_id(left), bifrost_id(right)
+    if not a or not b or a == b:
+        return None
+    return f"{BIFROST_HARNESSES}#mode=org&cmp={a}%2C{b}"
+
+
 def _reason(key: str, sold: set[str] | None, disabled: list[str]) -> str | None:
     """Why we cannot start this model, or None when we can. None for `sold` = not known yet."""
     if sold is None:
@@ -82,6 +101,7 @@ def _view(row: dict, credit_usd: float) -> dict:
         "cache_hit_rate": row.get("cache_hit_rate"),
         "fallback_rate": row.get("fallback_rate"),
         "compare_url": bifrost_url(row.get("harness")),
+        "bifrost_id": bifrost_id(row.get("harness")),
     }
 
 

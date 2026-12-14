@@ -21,7 +21,7 @@ ENTRY = (WEB / "app.js").read_text(encoding="utf-8")
 ALL_JS = "\n".join(
     p.read_text(encoding="utf-8") for p in [WEB / "app.js", *sorted(JS_DIR.glob("*.js"))]
 )
-SHARED_MODULES = {"format.js", "view.js", "compare.js", "dom.js", "links.js", "navigation.js", "shell.js"}
+SHARED_MODULES = {"format.js", "view.js", "compare.js", "dom.js", "links.js", "navigation.js", "shell.js", "history.js"}
 PANEL_MODULES = {"verdict.js", "budget.js", "map.js", "models.js", "agents.js", "sources.js"}
 
 
@@ -212,3 +212,183 @@ def test_compare_delta_rules_suppress_incomparable_measurements():
     assert rows["time"]["delta"]["reason"] == "lower bound"
     assert rows["speed"]["delta"]["reason"] == "other effort"
     assert rows["intelligence"]["delta"]["text"] == "+3.0"
+
+
+# ---- score and cost history (EXP-03 section 5) ----
+
+HISTORY_CASES = r"""
+import { summarizeHistory, historyUrl, historyMatches } from "./history.js";
+const p = (t, score, cost, version = "4.3", effort = "high") =>
+  ({ captured_at: `2026-${t}:00+00:00`, effort, score, cost_uusd: cost, benchmark_version: version });
+const opts = { key: "opus-5.5", effort: "high" };
+const out = {
+  unchanged: summarizeHistory([p("10-01T00:00", 60, 2000000), p("10-02T00:00", 60, 2000000), p("10-03T00:00", 60, 2000000)], opts),
+  efforts: summarizeHistory([p("10-01T00:00", 60, 2000000), p("10-01T00:00", 50, 900000, "4.3", "low"), p("10-02T00:00", 61, 2000000)], opts),
+  costOnly: summarizeHistory([p("10-01T00:00", 60, 2000000), p("10-02T00:00", 60, 1500000)], opts),
+  missing: summarizeHistory([p("10-01T00:00", null, null), p("10-02T00:00", 60, null), p("10-03T00:00", 60, 2500000)], opts),
+  versionOnly: summarizeHistory([p("10-01T00:00", 60, 2000000, "4.3"), p("10-02T00:00", 60, 2000000, "4.4")], opts),
+  unknownGap: summarizeHistory([p("10-01T00:00", 60, 2000000), p("10-02T00:00", 70, 1000000, null), p("10-03T00:00", 60, 2000000)], opts),
+  aba: summarizeHistory([p("10-01T00:00", 60, 1, "A"), p("10-02T00:00", 61, 1, "B"), p("10-03T00:00", 60, 1, "A")], opts),
+  empty: summarizeHistory([], opts),
+  noEffort: summarizeHistory([p("10-01T00:00", 60, 1)], { key: "opus-5.5", effort: "" }),
+  conflict: summarizeHistory([p("10-01T00:00", 60, 1), p("10-01T00:00", 62, 1), p("10-02T00:00", 63, 1)], opts),
+  many: summarizeHistory([1, 2, 3, 4, 5, 6, 7].map((d) => p(`10-0${d}T00:00`, 50 + d, 1000000)), opts),
+  unordered: summarizeHistory([p("10-03T00:00", 62, 1), p("10-01T00:00", 60, 1)], opts),
+  url: historyUrl("gpt-6 sol&x", "x high"),
+  urlNoEffort: historyUrl("gpt-6", null),
+  match: historyMatches({ source: "artificialanalysis", model_key: "a", effort: "high", points: [] }, { key: "a", effort: "high" }),
+  staleKey: historyMatches({ source: "artificialanalysis", model_key: "b", effort: "high", points: [] }, { key: "a", effort: "high" }),
+  otherSource: historyMatches({ source: "aa-agents", model_key: "a", effort: "high", points: [] }, { key: "a", effort: "high" }),
+};
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_history_summary_keeps_changes_within_one_version_only():
+    out = json.loads(_node(HISTORY_CASES))
+    rows = lambda s: [(r["date"], r["scoreText"], r["costText"]) for seg in s["segments"] for r in seg["rows"]]  # noqa: E731
+    assert rows(out["unchanged"]) == [("2026-10-01", "60.0", "$2.00")]
+    assert out["unchanged"]["readings"] == 3 and out["unchanged"]["milestones"] == 1
+    assert rows(out["efforts"]) == [("2026-10-01", "60.0", "$2.00"), ("2026-10-02", "61.0", "$2.00")]
+    assert rows(out["costOnly"]) == [("2026-10-01", "60.0", "$2.00"), ("2026-10-02", "60.0", "$1.50")]
+    assert rows(out["missing"]) == [
+        ("2026-10-01", "No score", "Unpriced"),
+        ("2026-10-02", "60.0", "Unpriced"),
+        ("2026-10-03", "60.0", "$2.50"),
+    ]
+    assert [s["version"] for s in out["versionOnly"]["segments"]] == ["4.3", "4.4"]
+    assert rows(out["versionOnly"]) == [("2026-10-01", "60.0", "$2.00"), ("2026-10-02", "60.0", "$2.00")]
+    # A reading with no version is a gap: it is not shown, and the two sides are not one run.
+    assert [s["version"] for s in out["unknownGap"]["segments"]] == ["4.3", "4.3"]
+    assert out["unknownGap"]["gaps"] == 1 and "70.0" not in json.dumps(rows(out["unknownGap"]))
+    assert [s["version"] for s in out["aba"]["segments"]] == ["A", "B", "A"]
+    assert out["empty"]["segments"] == [] and out["empty"]["milestones"] == 0
+    assert out["noEffort"]["segments"] == []
+    assert rows(out["conflict"]) == [("2026-10-02", "63.0", "$0.00")] and out["conflict"]["conflicts"] == 2
+    assert [r[0] for r in rows(out["many"])] == [f"2026-10-0{d}" for d in range(3, 8)]
+    assert out["many"]["milestones"] == 7 and out["many"]["shown"] == 5
+    assert [r[0] for r in rows(out["unordered"])] == ["2026-10-01", "2026-10-03"]
+    assert out["url"] == "/api/history?source=artificialanalysis&model=gpt-6+sol%26x&effort=x+high&days=90"
+    assert out["urlNoEffort"] is None
+    assert out["match"] is True and out["staleKey"] is False and out["otherSource"] is False
+
+
+def test_history_is_requested_only_when_its_disclosure_opens():
+    """Selecting a point or opening Budget sends no history request: the only caller of the
+    request builder is the loader, and the loader runs from the disclosure and its Retry."""
+    assert ALL_JS.count("/api/history") == 1 and "/api/history" in (JS_DIR / "history.js").read_text()
+    history = (JS_DIR / "history.js").read_text(encoding="utf-8")
+    assert "document" not in history and "fetch(" not in history  # pure
+    map_js = (JS_DIR / "map.js").read_text(encoding="utf-8")
+    assert map_js.count("historyUrl(") == 1
+    calls = re.findall(r"(?<!function )loadHistory\(\)", map_js)
+    assert len(calls) == 3  # the toggle, a redraw of an open disclosure, and Retry
+    assert 'class="fold history-fold"' in map_js and "Score and cost history" in map_js
+    assert re.search(r"<details class=\"fold history-fold\"[^>]*\$\{\s*historyOpen === id", map_js)
+    for name in PANEL_MODULES - {"map.js"}:
+        assert "loadHistory" not in (JS_DIR / name).read_text(encoding="utf-8"), name
+
+
+# ---- Bifrost fragments (EXP-03 section 2) ----
+
+BIFROST_CASES = r"""
+import { parseBifrost, bifrostPairHref, bifrostHref, BIFROST_IDS } from "./links.js";
+import { harnessCompareHref } from "./compare.js";
+import fs from "node:fs";
+const base = "https://bifrost.blinkneuron.eu/harnesses/";
+const fixture = JSON.parse(fs.readFileSync("../../tests/fixtures/bifrost-states.json", "utf8"));
+const run = (key, effort, harness, bifrost_id, score) => ({ key, effort, effort_label: effort, harness, harness_label: harness, bifrost_id, score });
+const agents = (...rows) => ({ benchmark_version: "2.1", rows });
+const a = { key: "a", effort: "high", effort_label: "High" };
+const b = { key: "b", effort: "high", effort_label: "High" };
+const out = {
+  fixture: fixture.states.map((s) => parseBifrost(s.url)),
+  reordered: parseBifrost(`${base}#cmp=copilot-cli%2Ccodex-cli&mode=org`),
+  duplicateMode: parseBifrost(`${base}#mode=org&mode=org&cmp=copilot-cli%2Ccodex-cli`),
+  duplicateCmp: parseBifrost(`${base}#mode=org&cmp=copilot-cli%2Ccodex-cli&cmp=pi%2Copencode`),
+  credentials: parseBifrost("https://user:pw@bifrost.blinkneuron.eu/harnesses/#mode=org"),
+  query: parseBifrost(`${base}?x=1#mode=org`),
+  otherPath: parseBifrost("https://bifrost.blinkneuron.eu/other/#mode=org"),
+  otherOrigin: parseBifrost("https://bifrost.example.eu/harnesses/#mode=org"),
+  unknownMode: parseBifrost(`${base}#mode=team`),
+  noMode: parseBifrost(`${base}#cmp=copilot-cli%2Ccodex-cli`),
+  unknownParam: parseBifrost(`${base}#mode=org&x=1`),
+  unknownId: parseBifrost(`${base}#mode=org&cmp=copilot-cli%2Cdevin-cli`),
+  selfPair: parseBifrost(`${base}#mode=org&cmp=codex-cli%2Ccodex-cli`),
+  single: parseBifrost(`${base}#mode=org&cmp=codex-cli`),
+  five: parseBifrost(`${base}#mode=org&cmp=pi%2Copencode%2Ccline%2Cgoose%2Chermes`),
+  orgWithProviders: parseBifrost(`${base}#mode=org&providers=claude-plan`),
+  personalLostProvider: parseBifrost(`${base}#mode=ind&providers=chatgpt-plus%2Cclaude-plan&sanctioned=1&cmp=codex-cli%2Cclaude-code`),
+  personalLostHarness: parseBifrost(`${base}#mode=ind&providers=claude-plan&sanctioned=1&cmp=codex-cli%2Cdevin-cli%2Cclaude-code`),
+  personalNoSanction: parseBifrost(`${base}#mode=ind&providers=claude-plan&cmp=codex-cli%2Cclaude-code`),
+  personalNoProviders: parseBifrost(`${base}#mode=ind&sanctioned=1&cmp=codex-cli%2Cclaude-code`),
+  pair: bifrostPairHref("claude-code", "codex-cli"),
+  pairSelf: bifrostPairHref("codex-cli", "codex-cli"),
+  pairUnknown: bifrostPairHref("codex-cli", "devin-cli"),
+  pairMissing: bifrostPairHref(null, "codex-cli"),
+  href: bifrostHref(`${base}#mode=org`),
+  ids: [...BIFROST_IDS],
+  compareDistinct: harnessCompareHref(
+    agents(run("a", "high", "claude-code", "claude-code", 60), run("b", "high", "codex", "codex-cli", 55)), a, b),
+  compareSame: harnessCompareHref(
+    agents(run("a", "high", "codex", "codex-cli", 60), run("b", "high", "codex", "codex-cli", 55)), a, b),
+  compareNearest: harnessCompareHref(
+    agents(run("a", "high", "claude-code", "claude-code", 60), run("b", "low", "codex", "codex-cli", 55)), a, b),
+  compareUnmapped: harnessCompareHref(
+    agents(run("a", "high", "devin-cli", null, 60), run("b", "high", "codex", "codex-cli", 55)), a, b),
+  compareMissing: harnessCompareHref(agents(run("a", "high", "claude-code", "claude-code", 60)), a, b),
+  compareTie: harnessCompareHref(
+    agents(run("a", "high", "claude-code", "claude-code", 60), run("a", "high", "pi", "pi", 60), run("b", "high", "codex", "codex-cli", 55)), a, b),
+  compareAnchor: harnessCompareHref(
+    agents(run("a", "high", "copilot-cli", "copilot-cli", 60), run("b", "high", "codex", "codex-cli", 55)), a, b),
+};
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_bifrost_fragments_are_decoded_strictly():
+    out = json.loads(_node(BIFROST_CASES))
+    expected = json.loads((pathlib.Path(__file__).parent / "fixtures" / "bifrost-states.json").read_text())
+    for state, want in zip(out["fixture"], expected["states"]):
+        assert state is not None, want["url"]
+        assert {k: state[k] for k in ("mode", "cmp", "providers", "sanctioned")} == {
+            k: want[k] for k in ("mode", "cmp", "providers", "sanctioned")
+        }
+    assert out["reordered"]["cmp"] == ["copilot-cli", "codex-cli"] and out["reordered"]["mode"] == "org"
+    for refused in (
+        "duplicateMode", "duplicateCmp", "credentials", "query", "otherPath", "otherOrigin", "unknownMode",
+        "noMode", "unknownParam", "unknownId", "selfPair", "single", "five", "orgWithProviders",
+        "personalLostProvider", "personalLostHarness", "personalNoSanction", "personalNoProviders",
+    ):
+        assert out[refused] is None, refused
+    assert out["pair"] == "https://bifrost.blinkneuron.eu/harnesses/#mode=org&cmp=claude-code%2Ccodex-cli"
+    assert out["pairSelf"] is None and out["pairUnknown"] is None and out["pairMissing"] is None
+    assert out["href"] == "https://bifrost.blinkneuron.eu/harnesses/#mode=org"
+    # Every id the server maps to, and the anchor, is one the page accepts.
+    assert set(agents.BIFROST_IDS.values()) | {agents.BIFROST_COPILOT} <= set(out["ids"])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_the_map_comparison_links_two_distinct_exact_harnesses_only():
+    out = json.loads(_node(BIFROST_CASES))
+    assert out["compareDistinct"] == "https://bifrost.blinkneuron.eu/harnesses/#mode=org&cmp=claude-code%2Ccodex-cli"
+    assert out["compareAnchor"] == "https://bifrost.blinkneuron.eu/harnesses/#mode=org&cmp=copilot-cli%2Ccodex-cli"
+    for omitted in ("compareSame", "compareNearest", "compareUnmapped", "compareMissing", "compareTie"):
+        assert out[omitted] is None, omitted
+    assert "Compare harness controls in Bifrost" in (JS_DIR / "map.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_every_server_built_bifrost_link_passes_the_strict_reader():
+    urls = sorted(
+        {agents.bifrost_url(h) for h in [*agents.BIFROST_IDS, "copilot-cli", "devin-cli", None]}
+        | {agents.bifrost_pair_url("claude-code", "codex")}
+    )
+    code = (
+        'import { parseBifrost } from "./links.js";\n'
+        f"const urls = {json.dumps(urls)};\n"
+        "process.stdout.write(JSON.stringify(urls.map((u) => parseBifrost(u) && parseBifrost(u).href)));"
+    )
+    assert json.loads(_node(code)) == urls

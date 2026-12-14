@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
-from . import agents, changelog, db, edda, recommend, scheduler
+from . import agents, cadence, changelog, db, edda, recommend, scheduler
 from .collect import (
     BACKFILL_SOURCE,
     DASHBOARD_SERIES,
@@ -78,17 +78,39 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Kvasir", version=__version__, lifespan=lifespan)
 
 
-def _next_run(last_run: str | None, interval_minutes: int) -> str | None:
-    """When this source is due again — the page counts down to it."""
-    if not last_run:
-        return None
-    try:
-        stamp = datetime.fromisoformat(last_run)
-    except ValueError:
-        return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
-    return (stamp + timedelta(minutes=interval_minutes)).isoformat(timespec="seconds")
+def _next_run(source: str, entry: dict | None) -> str | None:
+    """When this source is due again — the page counts down to it. The scheduler's own
+    calculation (`cadence.next_due`), so an early retry or a server's pause shows too."""
+    when, _ = cadence.next_due(source, entry)
+    return cadence.iso(when) if when else None
+
+
+# Run-log fields that may leave the process. `db.source_status` already reduces errors to
+# their public form; this list keeps its internals (run ids, retry deadlines) in SQLite.
+PUBLIC_STATUS = (
+    "last_run",
+    "runs",
+    "failures",
+    "runs_7d",
+    "failures_7d",
+    "runs_30d",
+    "failures_30d",
+    "consecutive_failures",
+    "snapshots",
+    "first_seen",
+    "last_change",
+    "failing",
+    "last_error",
+    "last_error_at",
+    "error_category",
+    "stage",
+    "http_class",
+)
+
+
+def _public_status(entry: dict | None) -> dict:
+    entry = entry or {}
+    return {key: entry[key] for key in PUBLIC_STATUS if key in entry}
 
 
 # Snapshot metadata the page may see. Everything else stays in SQLite: `folded` is the
@@ -130,13 +152,22 @@ def _sources_block() -> dict:
             "interval_minutes": interval,
             "captured_at": meta.get("captured_at"),
             "last_run": entry.get("last_run"),
-            "next_run": _next_run(entry.get("last_run"), interval),
+            "next_run": _next_run(source, entry),
+            "retry_pending": cadence.next_due(source, entry)[1] == "retry",
             "last_change": entry.get("last_change"),
             "snapshots": entry.get("snapshots", 0),
             "runs": entry.get("runs", 0),
             "failures": entry.get("failures", 0),
+            "runs_7d": entry.get("runs_7d", 0),
+            "failures_7d": entry.get("failures_7d", 0),
+            "runs_30d": entry.get("runs_30d", 0),
+            "failures_30d": entry.get("failures_30d", 0),
+            "consecutive_failures": entry.get("consecutive_failures", 0),
             "failing": bool(entry.get("failing")),
             "last_error": entry.get("last_error"),
+            "error_category": entry.get("error_category"),
+            "stage": entry.get("stage"),
+            "http_class": entry.get("http_class"),
             "meta": _public_meta(meta),
         }
     # A retired source the page still quotes keeps its chip, as archived rather than failing:
@@ -240,7 +271,11 @@ def health():
     healthy = all(
         (status.get(source, {}).get("snapshots") or 0) > 0 for source in MODULES
     )
-    return {"ok": healthy, "version": __version__, "sources": {s: status.get(s, {}) for s in MODULES}}
+    return {
+        "ok": healthy,
+        "version": __version__,
+        "sources": {s: _public_status(status.get(s)) for s in MODULES},
+    }
 
 
 @app.get("/api/view")
@@ -295,8 +330,9 @@ def view(all: bool = Query(False, description="include models hidden by configur
             "drift": _drift_block(ai_rows),
             "archive": db.archive_stats(settings.db_path),
             "drift_history": {
-                **(db.source_status(settings.db_path).get(BACKFILL_SOURCE) or {}),
-                "interval_minutes": scheduler.interval_minutes(BACKFILL_SOURCE),
+                **_public_status(db.source_status(settings.db_path).get(BACKFILL_SOURCE)),
+                # Legacy metadata: the archived job's cadence. Nothing polls on it any more.
+                "interval_minutes": settings.interval_backfill,
                 "retired": BACKFILL_SOURCE in RETIRED_SOURCES,
                 "last_point": db.drift_last(settings.db_path, DRIFT_SERIES),
             },
@@ -366,13 +402,14 @@ async def refresh(
     authorization: str | None = Header(None),
     x_refresh_token: str | None = Header(None),
 ):
-    """Collect now. Operator only, rate limited, and it never triggers the history backfill.
+    """Collect now. Operator only and rate limited.
 
     The scheduler already keeps everything current; this exists for the moment after a
     deploy when waiting an hour to see the page populated is silly. The page is public and
     four third-party sites are on the other end of a collection round, so the route needs the
     operator token (`KVASIR_REFRESH_TOKEN`, or `refresh_token.key` under /data) as
     `Authorization: Bearer <token>` or `X-Refresh-Token`. Without a configured token it is off.
+    Each result carries only the public failure fields (`failures.public_error`).
     """
     global _last_manual_refresh
     if not _operator(authorization, x_refresh_token):

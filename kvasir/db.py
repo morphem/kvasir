@@ -21,6 +21,8 @@ import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from .failures import public_error
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,9 +98,41 @@ def connect(db_path: str) -> sqlite3.Connection:
     return conn
 
 
+# Columns added to source_run after it shipped: nullable, so a row written by an older build
+# (or by an older build still running during a deploy) stays valid. A null stage on an old
+# failure means "unknown"; history is never rewritten.
+RUN_COLUMNS = (
+    ("stage", "TEXT"),
+    ("http_class", "INTEGER"),
+    ("retry_at", "TEXT"),
+    ("retry_of", "INTEGER"),
+)
+
+
 def init(db_path: str) -> None:
     with connect(db_path) as conn:
         conn.executescript(SCHEMA)
+    _migrate(db_path)
+
+
+def _migrate(db_path: str) -> None:
+    """Add missing source_run columns, inside one write transaction. Safe to run any number of
+    times, and by two processes at once: the column list is read under the write lock."""
+    conn = connect(db_path)
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            have = {row["name"] for row in conn.execute("PRAGMA table_info(source_run)")}
+            for name, kind in RUN_COLUMNS:
+                if name not in have:
+                    conn.execute(f"ALTER TABLE source_run ADD COLUMN {name} {kind}")
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
 
 
 def payload_hash(rows: list[dict]) -> str:
@@ -219,14 +253,63 @@ def log_run(
     row_count: int,
     error: str | None,
     snapshot_id: int | None,
-) -> None:
+    *,
+    stage: str | None = None,
+    http_class: int | None = None,
+    retry_at: str | None = None,
+    retry_of: int | None = None,
+    finished_at: str | None = None,
+) -> int:
+    """Record one completed attempt. `error` is a closed category code (`failures.CATEGORIES`)."""
     with connect(db_path) as conn:
-        conn.execute(
+        cursor = conn.execute(
             """INSERT INTO source_run
-               (source, started_at, finished_at, ok, changed, row_count, error, snapshot_id)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (source, started_at, now_iso(), int(ok), int(changed), row_count, error, snapshot_id),
+               (source, started_at, finished_at, ok, changed, row_count, error, snapshot_id,
+                stage, http_class, retry_at, retry_of)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                source,
+                started_at,
+                finished_at or now_iso(),
+                int(ok),
+                int(changed),
+                row_count,
+                error,
+                snapshot_id,
+                stage,
+                http_class,
+                retry_at,
+                retry_of,
+            ),
         )
+        return cursor.lastrowid
+
+
+def claim_retry(db_path: str, source: str, parent_id: int) -> bool:
+    """Take the pending retry of `parent_id`, at most once.
+
+    The deadline is cleared only while `parent_id` is still the newest run of its source and
+    still holds one, in one write transaction: of two ticks, or a tick and a manual refresh,
+    exactly one wins. A crash after the claim loses the extra attempt but never repeats it.
+    """
+    conn = connect(db_path)
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            cursor = conn.execute(
+                """UPDATE source_run SET retry_at=NULL
+                   WHERE id=? AND source=? AND retry_at IS NOT NULL
+                     AND id=(SELECT MAX(id) FROM source_run WHERE source=?)""",
+                (parent_id, source, source),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        return cursor.rowcount == 1
+    finally:
+        conn.close()
 
 
 def latest(db_path: str, source: str) -> tuple[list[dict], dict]:
@@ -391,22 +474,49 @@ def benchmark_versions(db_path: str, source: str = "artificialanalysis") -> list
     return [dict(row) for row in rows]
 
 
-def source_status(db_path: str) -> dict[str, dict]:
-    """What the UI shows in the freshness strip: last check, last change, last error."""
+def source_status(db_path: str, now: datetime | None = None) -> dict[str, dict]:
+    """What the UI shows in the freshness strip: last check, last change, last error.
+
+    `last_run` is the newest attempt, failed or not. Failure counts come lifetime and for the
+    rolling 7 and 30 UTC days (lower bound inclusive, retries included in both counts). The
+    error is only ever the public form from `failures.public_error`, for old rows too.
+    """
+    now = now or datetime.now(timezone.utc)
+    since_7d = (now - timedelta(days=7)).isoformat(timespec="seconds")
+    since_30d = (now - timedelta(days=30)).isoformat(timespec="seconds")
     out: dict[str, dict] = {}
     with connect(db_path) as conn:
         for row in conn.execute(
             """SELECT source,
                       MAX(started_at) AS last_run,
                       SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS failures,
-                      COUNT(*) AS runs
-               FROM source_run GROUP BY source"""
+                      COUNT(*) AS runs,
+                      SUM(CASE WHEN started_at>=? THEN 1 ELSE 0 END) AS runs_7d,
+                      SUM(CASE WHEN started_at>=? AND ok=0 THEN 1 ELSE 0 END) AS failures_7d,
+                      SUM(CASE WHEN started_at>=? THEN 1 ELSE 0 END) AS runs_30d,
+                      SUM(CASE WHEN started_at>=? AND ok=0 THEN 1 ELSE 0 END) AS failures_30d
+               FROM source_run GROUP BY source""",
+            (since_7d, since_7d, since_30d, since_30d),
         ):
             out[row["source"]] = {
                 "last_run": row["last_run"],
                 "runs": row["runs"],
                 "failures": row["failures"],
+                "runs_7d": row["runs_7d"],
+                "failures_7d": row["failures_7d"],
+                "runs_30d": row["runs_30d"],
+                "failures_30d": row["failures_30d"],
+                "consecutive_failures": 0,
             }
+        # The streak is every failure after the newest success, by id: two runs inside one
+        # second share a timestamp, and insertion order is the true chronology.
+        for row in conn.execute(
+            """SELECT r.source, COUNT(*) AS streak FROM source_run r
+               WHERE r.ok=0 AND r.id > COALESCE(
+                   (SELECT MAX(s.id) FROM source_run s WHERE s.source=r.source AND s.ok=1), 0)
+               GROUP BY r.source"""
+        ):
+            out[row["source"]]["consecutive_failures"] = row["streak"]
         for row in conn.execute(
             """SELECT source, COUNT(*) AS snapshots, MIN(captured_at) AS first_seen,
                       MAX(captured_at) AS last_change
@@ -424,13 +534,19 @@ def source_status(db_path: str) -> dict[str, dict]:
         # the second one. Reading the newest run per source keeps a healed source from
         # wearing a warning banner about an outage it has already recovered from.
         for row in conn.execute(
-            """SELECT source, ok, error, started_at FROM source_run
+            """SELECT id, source, ok, error, started_at, finished_at, stage, http_class,
+                      retry_at, retry_of
+               FROM source_run
                WHERE id IN (SELECT MAX(id) FROM source_run GROUP BY source)"""
         ):
             entry = out.setdefault(row["source"], {})
             entry["failing"] = not row["ok"]
+            entry["last_run_id"] = row["id"]
+            entry["last_finished_at"] = row["finished_at"]
+            entry["retry_of"] = row["retry_of"]
+            entry["retry_at"] = row["retry_at"]
             if not row["ok"]:
-                entry["last_error"] = row["error"]
+                entry.update(public_error(row["error"], row["stage"], row["http_class"]))
                 entry["last_error_at"] = row["started_at"]
     return out
 

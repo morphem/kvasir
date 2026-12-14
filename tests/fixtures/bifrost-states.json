@@ -1,0 +1,20 @@
+{
+  "revision": "bifrost 3de14e7 (2026-12-14), checked by hand in EXP-03 section 2",
+  "states": [
+    {
+      "url": "https://bifrost.blinkneuron.eu/harnesses/#mode=org&cmp=copilot-cli%2Ccodex-cli",
+      "mode": "org", "cmp": ["copilot-cli", "codex-cli"], "providers": [], "sanctioned": false
+    },
+    {
+      "url": "https://bifrost.blinkneuron.eu/harnesses/#mode=org",
+      "mode": "org", "cmp": [], "providers": [], "sanctioned": false
+    },
+    {
+      "url": "https://bifrost.blinkneuron.eu/harnesses/#mode=ind&providers=chatgpt-plan%2Cclaude-plan%2Cgoogle-ai-plan&sanctioned=1&cmp=codex-cli%2Cclaude-code%2Cantigravity-cli",
+      "mode": "ind",
+      "cmp": ["codex-cli", "claude-code", "antigravity-cli"],
+      "providers": ["chatgpt-plan", "claude-plan", "google-ai-plan"],
+      "sanctioned": true
+    }
+  ]
+}

@@ -262,6 +262,9 @@ def parse(raw: str) -> tuple[list[dict], dict]:
 
 
 async def fetch(client) -> tuple[list[dict], dict]:
-    response = await client.get(URL, follow_redirects=True)
-    response.raise_for_status()
-    return parse(response.text)
+    from ..failures import stage
+
+    with stage("agents_page"):
+        response = await client.get(URL, follow_redirects=True)
+        response.raise_for_status()
+        return parse(response.text)

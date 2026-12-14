@@ -24,6 +24,7 @@ import {
   candidateId, dominatorOf, families, familyHue, findCandidate, frontierIds, rolesPickingNow,
 } from "./view.js";
 import { compareVariants } from "./compare.js";
+import { HISTORY_DAYS, historyMatches, historyUrl, summarizeHistory } from "./history.js";
 
 const costX = (c) => (c.cost_usd > 0 ? c.cost_usd : null);
 const costFmt = (v) => (v < 0.1 ? `$${v.toFixed(3).replace(/0+$/, "")}` : `$${v < 1 ? v.toFixed(2) : v}`);
@@ -168,6 +169,7 @@ export function initMap(callbacks) {
     else if (act === "unpin") actions.unpin();
     else if (act === "compare") actions.compareWith(button.dataset.id);
     else if (act === "chart") actions.setMap(button.dataset.chart, { focusDetail: true });
+    else if (act === "history-retry") loadHistory();
     else if (button.classList.contains("family-row")) actions.toggleVariant(button.getAttribute("data-id"));
   });
   $("#compare").addEventListener("click", (event) => {
@@ -643,8 +645,120 @@ export function renderChartDetail(snap) {
                .join("")}
            </div>`
         : ""
-    }`;
+    }
+    ${historyFold(candidate)}`;
+  historySnap = snap;
+  bindHistory(box, candidate);
   box.hidden = false;
+}
+
+/* ---------- score and cost history ----------
+   A closed disclosure in the variant detail. Nothing is requested until it is opened for the
+   first time; selecting a point, or any other panel, sends no history request. One answer per
+   variant is kept, so closing and opening again costs nothing. A late answer for a variant that
+   is no longer selected is dropped. */
+
+const historyCache = new Map(); // candidate id -> summary
+let historyOpen = null; // the candidate id whose disclosure is open
+let historyAsked = 0; // a counter: only the newest request may draw
+let historyPending = null; // the candidate id whose answer is on its way
+let historySnap = null; // the snapshot the detail was drawn from
+
+function historyFold(candidate) {
+  if (!candidate.effort) return "";
+  const id = candidateId(candidate);
+  return `<details class="fold history-fold" id="history-fold" data-id="${escapeHtml(id)}"${
+    historyOpen === id ? " open" : ""
+  }>
+      <summary>Score and cost history <span class="dim">last ${HISTORY_DAYS} days, on request</span></summary>
+      <div class="history-body" aria-live="polite"></div>
+    </details>`;
+}
+
+function bindHistory(box, candidate) {
+  const fold = box.querySelector("#history-fold");
+  if (!fold) return;
+  const id = candidateId(candidate);
+  // `toggle` does not bubble, so it is bound on each drawn disclosure.
+  fold.addEventListener("toggle", () => {
+    historyOpen = fold.open ? id : null;
+    if (fold.open) loadHistory();
+  });
+  if (fold.open) loadHistory();
+}
+
+function historyBody() {
+  const fold = $("#history-fold");
+  return fold ? { fold, body: fold.querySelector(".history-body") } : null;
+}
+
+async function loadHistory() {
+  const found = historyBody();
+  const candidate = historySnap && findCandidate(historySnap.view, historySnap.selected);
+  if (!found || !candidate || found.fold.dataset.id !== candidateId(candidate)) return;
+  const id = candidateId(candidate);
+  if (historyCache.has(id)) {
+    drawHistory(found.body, candidate, historyCache.get(id));
+    return;
+  }
+  const url = historyUrl(candidate.key, candidate.effort);
+  if (!url) return;
+  found.body.innerHTML = '<p class="dim">Reading the archive…</p>';
+  if (historyPending === id) return; // already asked: the answer draws into this disclosure
+  historyPending = id;
+  const ticket = ++historyAsked;
+  let summary = null;
+  try {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`history ${response.status}`);
+    const body = await response.json();
+    if (!historyMatches(body, { key: candidate.key, effort: candidate.effort })) throw new Error("history mismatch");
+    summary = summarizeHistory(body.points, { key: candidate.key, effort: candidate.effort });
+  } catch {
+    summary = null;
+  }
+  if (ticket === historyAsked) historyPending = null;
+  const now = historyBody();
+  // The selection moved on while the answer travelled: it belongs to nobody on screen now.
+  if (ticket !== historyAsked || !now || now.fold.dataset.id !== id) return;
+  if (!summary) {
+    now.body.innerHTML = `<p class="dim">The history could not be read.
+      <button type="button" class="toggle" data-action="history-retry">Retry</button></p>`;
+    return;
+  }
+  historyCache.set(id, summary);
+  drawHistory(now.body, candidate, summary);
+}
+
+function drawHistory(body, candidate, summary) {
+  if (!summary.milestones) {
+    body.innerHTML = `<p class="dim">No comparable readings of ${escapeHtml(candidate.label)} in the last ${HISTORY_DAYS} days.</p>`;
+    return;
+  }
+  const lead =
+    summary.milestones === 1
+      ? "One reading: nothing has changed that it could be compared with."
+      : summary.milestones > summary.shown
+      ? `The ${summary.shown} latest of ${summary.milestones} readings where the score or the cost moved.`
+      : "Each row is a reading where the score or the cost moved; unchanged readings are folded into the one before.";
+  body.innerHTML = `
+    <p class="dim history-lead">${escapeHtml(lead)} Dates are UTC. Readings under different index versions are
+      never compared${summary.gaps ? ", and a reading without a version breaks the list" : ""}.</p>
+    ${summary.segments
+      .map(
+        (segment) => `<h4 class="history-version">Intelligence Index v${escapeHtml(segment.version)}</h4>
+        <table class="history-table">
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Variant</th><th scope="col">Intelligence</th><th scope="col">USD per index task</th></tr></thead>
+          <tbody>${segment.rows
+            .map(
+              (row) => `<tr><td class="mono">${escapeHtml(row.date)}</td><td>${escapeHtml(candidate.label)}</td><td class="mono">${escapeHtml(
+                row.scoreText
+              )}</td><td class="mono">${escapeHtml(row.costText)}</td></tr>`
+            )
+            .join("")}</tbody>
+        </table>`
+      )
+      .join("")}`;
 }
 
 /* ---------- two variants side by side ----------
@@ -718,6 +832,12 @@ export function renderCompare(snap) {
         }</td><td class="cmp-delta"></td></tr>
       </tbody>
     </table>
+    ${
+      coding.bifrost
+        ? `<p class="cmp-bifrost"><a href="${escapeHtml(coding.bifrost)}" target="_blank" rel="noopener">Compare harness controls in Bifrost ↗</a>
+            <span class="dim">Organisation mode: what each of the two harnesses above lets an organisation control.</span></p>`
+        : ""
+    }
     <p class="dim cmp-foot">All numbers are Artificial Analysis's, at the effort named on each column. A difference is
       shown only between two measured numbers of the same kind: never for a missing value, a lower-bound time, a
       speed measured at another effort, or coding runs at the nearest effort or in different harnesses or index versions.</p>`;
