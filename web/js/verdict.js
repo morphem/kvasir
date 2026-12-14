@@ -50,7 +50,7 @@ export function renderTierTabs(snap) {
   const { view } = snap;
   const personal = isPersonal(view);
   $("#tier-tabs").hidden = personal;
-  $("#tier-eyebrow").textContent = personal ? "Subscriptions" : "Organisation AI credits tier";
+  $("#tier-eyebrow").textContent = personal ? "Subscriptions" : "Monthly AI credits";
   const plansLine = $("#plans-line");
   plansLine.hidden = !personal;
   if (personal) {
@@ -67,7 +67,7 @@ export function renderTierTabs(snap) {
     value: tier.id,
     checked: tier.id === snap.tier,
     html: `<b>${escapeHtml(tier.name)}</b>
-      <span class="tier-sub"><span>${Math.round(tier.credits / 1000)}K credits</span><span class="tier-sep" aria-hidden="true"> · </span><span>$${num((plan(view, tier.id, snap.patience) || {}).usd)}</span></span>`,
+      <span class="tier-sub"><span>${Math.round(tier.credits / 1000)}K<span class="visually-hidden"> credits</span></span><span class="tier-sep" aria-hidden="true"> · </span><span>$${num((plan(view, tier.id, snap.patience) || {}).usd)}</span></span>`,
   }));
   radioGroup($("#tier-tabs"), "tier", options, actions.setTier);
 
@@ -89,7 +89,7 @@ export function renderPatienceTabs(snap) {
     value: level.id,
     checked: level.id === snap.patience,
     html: `<b>${escapeHtml(level.label)}</b>
-      <span>${escapeHtml(level.worker === null ? "no limit on waiting" : `${ceilingText(level.worker)} a task`)}</span>`,
+      <span>${escapeHtml(level.worker === null ? "No limit" : ceilingText(level.worker))}</span>`,
   }));
   radioGroup(box, "patience", options, actions.setPatience);
 }
@@ -235,7 +235,7 @@ function personalMetrics(pick, slot, view) {
 function roleBand(role) {
   return `<div class="role-band">
     <span class="role-name">${escapeHtml(role.name)}<span class="role-mode">${
-      role.id === "subagent" ? "delegated" : "interactive"
+      role.id === "subagent" ? "Delegated" : "Interactive"
     }</span></span>
     <span class="role-line">${escapeHtml(role.role)}</span>
   </div>`;

@@ -134,6 +134,8 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
         page.evaluate("window.scrollTo(0, 0)")
         if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
             report(f"{lens} overflows at {suffix}.")
+        if page.locator("#freshness .retired").count() or page.locator("#freshness-all .retired").count() != 1:
+            report(f"{lens} must show the archive only in Sources.")
         box = page.locator("#verdicts .card .pick-name").first.bounding_box()
         if box is None or box["y"] < 0 or box["y"] + box["height"] > height:
             report(f"The first {lens} pick is outside {suffix}: {box}.")
@@ -234,6 +236,8 @@ def check_cold_start(browser, url: str, output: Path, report) -> None:
         page.goto(url)
         page.locator("#verdicts .card").first.wait_for()
         text = page.locator("#verdict-sub").text_content() or ""
+        if not page.locator("#freshness .stale").count():
+            report("Cold start did not show the missing live sources above the verdict.")
         if "Waiting for GitHub Copilot" not in text:
             report(f"Cold start does not say it is waiting for Copilot: {text!r}.")
         if page.locator("#verdicts .pick-effort").count():

@@ -181,7 +181,7 @@ section { margin-top: 3.4rem; }
   --accent: var(--sky); --band: color-mix(in srgb, var(--sky) 10%, transparent);
 }
 .role-mode {
-  font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase;
+  font: 500 0.72rem var(--sans); letter-spacing: 0;
   color: var(--dim); border: 1px solid var(--edge); border-radius: 999px; padding: 0.08rem 0.45rem;
   margin-left: 0.6rem; vertical-align: 0.12em; white-space: nowrap;
 }
@@ -189,8 +189,7 @@ section { margin-top: 3.4rem; }
 .use-for { margin: 0; font-size: 0.82rem; color: var(--dim); }
 .use-for b { color: var(--text); font-weight: 600; margin-right: 0.3rem; }
 
-/* The role is the first thing to find on the card, so it gets a band across the whole box:
-   the tier's colour, letterspaced caps, and the one-line job description beside it. */
+/* The band connects each role to the corresponding ray in the header. */
 .role-band {
   margin: -1.15rem -1.15rem 0.35rem;
   padding: 0.62rem 1.15rem 0.58rem;
@@ -203,14 +202,19 @@ section { margin-top: 3.4rem; }
   flex-wrap: wrap;
 }
 .role-name {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.28em;
-  color: var(--accent);
+  font: 650 0.95rem/1.3 var(--sans);
+  color: var(--text);
+  letter-spacing: -0.015em;
 }
-.role-line { font-size: 0.82rem; color: var(--dim); text-align: right; }
+.role-name::before {
+  content: ""; display: inline-block; width: 0.48rem; height: 0.48rem;
+  margin-right: 0.5rem; border-radius: 50%; background: var(--accent); vertical-align: 0.1em;
+}
+.role-line { font-size: 0.82rem; color: var(--dim); }
+@media (max-width: 90rem) {
+  .role-band { row-gap: 0.15rem; }
+  .role-line { flex-basis: 100%; }
+}
 .pick-name { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
 /* Selected, current and named-effort states all share one idiom: a tinted ground, accent
    text, a hairline of the same accent. Dark type on a saturated fill was the loudest thing
@@ -234,7 +238,7 @@ section { margin-top: 3.4rem; }
 .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.35rem; }
 .metric { border-top: 1px solid var(--edge); padding-top: 0.4rem; }
 .metric b { font-family: var(--mono); font-size: 1.05rem; display: block; font-weight: 500; }
-.metric span { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.metric span { font: 500 0.73rem/1.35 var(--sans); color: var(--dim); }
 .why { color: var(--dim); font-size: 0.88rem; margin: 0.15rem 0 0; }
 .badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.6rem; }
 .badge {
@@ -450,40 +454,40 @@ footer a:hover { color: var(--text); }
   .key { border-left: none; border-top: 1px solid var(--edge); padding: 0.9rem 0 0; }
 }
 
-/* ---- AI credit tiers: a switch, not a settings screen ---- */
-.tier-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem 1.6rem;
-  flex-wrap: wrap;
-  margin-top: 2.2rem;
-  padding: 0.9rem 0 0;
-  border-top: 1px solid var(--edge);
-}
-.tier-bar-text p { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--dim); max-width: 62ch; }
-.tier-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.tier-tab {
-  font-family: var(--mono);
-  background: transparent;
+/* Each switch has one track. Weight and a short rule identify the selected segment. */
+.tier-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  margin-top: 0.4rem;
+  background: color-mix(in srgb, var(--raise) 76%, var(--ink));
   border: 1px solid var(--edge);
-  border-radius: 10px;
-  padding: 0.42rem 0.8rem;
+  border-radius: 12px;
+}
+.tier-tabs[hidden] { display: none; }
+.lens-tabs { grid-template-columns: 1.3fr 1fr; }
+.tier-tab {
+  padding: 0.46rem 0.25rem;
   cursor: pointer;
-  color: var(--dim);
-  text-align: left;
-  line-height: 1.25;
+  text-align: center;
+  border-radius: 8px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
-.tier-tab b { display: block; font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
-.tier-tab > span { font-size: 0.68rem; letter-spacing: 0.06em; opacity: 0.75; }
-.tier-tab:hover { border-color: var(--dim); color: var(--text); }
+.tier-tab b { font-size: 0.88rem; font-weight: 500; display: block; }
+.tier-tab > span { display: block; margin-top: 0.15rem; color: var(--dim); font-size: 0.77rem; }
+.tier-tab .tier-sub, #patience-tabs .tier-tab > span { font: 0.72rem/1.35 var(--mono); }
+.tier-tab:hover { background: color-mix(in srgb, var(--dim) 10%, transparent); }
 .tier-tab:has(:checked) {
-  color: var(--cyan);
-  background: color-mix(in srgb, var(--cyan) 13%, transparent);
-  border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+  background: color-mix(in srgb, var(--cyan) 12%, var(--raise));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 22%, transparent);
 }
-.tier-tab:has(:checked) b { color: var(--cyan); }
-.tier-tab:has(:checked) > span { color: var(--text); opacity: 0.8; }
+.tier-tab:has(:checked)::after {
+  content: ""; position: absolute; inset: auto 35% 0; height: 2px;
+  background: var(--cyan); border-radius: 1px;
+}
+.tier-tab:has(:checked) b { font-weight: 700; }
+.tier-tab:has(:checked) > span { color: var(--text); }
 /* The switches are radio groups dressed as buttons: the label is the button, the radio is
    kept for the keyboard and the screen reader, and only hidden from the eye. */
 .tier-tab, .map-tab { display: inline-block; position: relative; }
@@ -559,43 +563,43 @@ footer a:hover { color: var(--text); }
 /* The instrument stays outside the text flow. The controls use the full page width. */
 .topbar { padding-block: 0.9rem 1rem; }
 .wordmark-row { justify-content: space-between; }
-.identity { position: relative; padding-block: 1.1rem 1.4rem; }
+.identity { position: relative; padding-block: 1.45rem 1.7rem; }
 .identity h1 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.05; }
 .tagline { color: var(--dim); margin: 0.35rem 0 0; font-size: 0.95rem; }
 .prism {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
-  width: min(57%, 47.5rem); max-height: 100%; pointer-events: none;
+  width: min(61%, 52.5rem); max-height: 100%; pointer-events: none;
 }
 .deck {
-  display: grid; grid-template-columns: 1fr 1.24fr 1.15fr;
-  gap: 0.75rem clamp(1rem, 2.4vw, 3rem);
-  border-top: 1px solid var(--edge); padding-top: 0.9rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem 1rem;
+  border-top: 1px solid var(--edge); padding-top: 1rem;
 }
 .deck > div { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
-.deck .tier-tabs:not([hidden]) {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.4rem;
+.deck .eyebrow {
+  font: 600 0.8rem/1.4 var(--sans); text-transform: none; letter-spacing: 0; color: var(--dim);
 }
-.deck .lens-tabs:not([hidden]) { grid-template-columns: 1.4fr 1fr; }
-.deck .tier-tabs[hidden] { display: none; }
-.deck .tier-tab:has(:checked) b, .title-row .version-link { color: var(--text); }
-.deck .tier-tab:has(:checked) b { font-weight: 700; }
-.deck .tier-tab { padding: 0.48rem 0.6rem; overflow-wrap: anywhere; }
-.deck .tier-tab > span { display: block; margin-top: 0.2rem; opacity: 1; }
-#tier-note { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 0.8rem; }
+.title-row .version-link {
+  font: 500 0.81rem var(--sans); color: var(--dim); text-decoration-color: var(--edge);
+}
+.title-row .version-link:hover { color: var(--text); text-decoration-color: var(--cyan); }
+#tier-note { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 0.82rem; }
 .plans-line { align-self: center; margin: 0.4rem 0 0; font-size: 0.9rem; text-wrap: balance; }
-#verdicts-section { margin-top: 1.5rem; }
-@media (max-width: 91rem) {
-  .deck .tier-sub span { display: block; }
-  .deck .tier-sub .tier-sep { display: none; }
+#verdicts-section { margin-top: 1.6rem; }
+.verdict-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+.verdict-heading h2 { font-size: 1.22rem; }
+.verdict-heading .lens-badge {
+  font: 500 0.78rem/1.4 var(--sans); letter-spacing: 0; text-transform: none;
+  padding: 0.12rem 0.55rem;
 }
-@media (max-width: 82rem) {
-  .deck .tier-tab b { letter-spacing: 0.06em; }
-  .deck .tier-tab > span { letter-spacing: 0; }
+.verdict-heading .lens-badge:not(.warn) {
+  background: var(--raise); border-color: var(--edge); color: var(--dim);
 }
+#toggle-all { font: 500 0.8rem/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
 @media (max-width: 72rem) {
   .deck { grid-template-columns: 1fr 1fr; }
   .deck > div:first-child { grid-column: 1 / -1; }
-  .deck .lens-tabs:not([hidden]) { grid-template-columns: 1fr 1fr; }
+  .lens-tabs { grid-template-columns: 1fr 1fr; }
   .prism { width: 46%; }
 }
 @media (max-width: 60rem), (forced-colors: active) {
@@ -607,17 +611,25 @@ footer a:hover { color: var(--text); }
   .tagline { font-size: 0.85rem; }
   .title-row .version-link { margin-left: auto; }
   .deck { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; padding-top: 0.6rem; }
-  .deck .tier-tabs:not([hidden]) { margin-top: 0.2rem; }
-  .deck .lens-tabs:not([hidden]) { grid-template-columns: 1.4fr 1fr; }
-  .deck .tier-tab { padding: 0.36rem 0.45rem; }
-  #tier-note { font-size: 0.76rem; }
+  .tier-tabs { margin-top: 0.18rem; padding: 2px; }
+  .lens-tabs { grid-template-columns: 1.35fr 1fr; }
+  .tier-tab { padding: 0.34rem 0.12rem; }
+  .tier-tab b { font-size: 0.84rem; }
+  .tier-tab > span { font-size: 0.74rem; margin-top: 0.06rem; }
+  .tier-tab .tier-sub, #patience-tabs .tier-tab > span { font-size: 0.69rem; }
+  #tier-note { font-size: 0.78rem; }
   #verdict-sub { font-size: 0.9rem; }
   #verdicts-section .section-head { gap: 0.6rem; }
-  #verdicts-section .lens-badge { margin-left: 0; }
-  #verdicts-section .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
+  .verdict-heading h2 { font-size: 1.05rem; }
+  .verdict-heading .lens-badge { font-size: 0.73rem; }
+}
+@media (max-width: 23rem) {
+  .tier-sub > span { display: block; }
+  .tier-sub .tier-sep { display: none; }
 }
 @media (forced-colors: active) {
-  .deck .tier-tab:has(:checked) { border-color: Highlight; border-style: dashed; }
+  .deck .tier-tab:has(:checked) { outline: 1px dashed Highlight; outline-offset: -2px; }
+  .deck .tier-tab:has(:focus-visible) { outline: 2px solid Highlight; outline-offset: 1px; }
 }
 .freshness { margin: 0.65rem 0 0.4rem; }
 .section-head.tight { align-items: center; margin-bottom: 1rem; }
@@ -1033,7 +1045,6 @@ body::before {
 }
 
 /* ---- v2.25: Personal subscriptions lens ---- */
-.lens-badge { display: inline-block; margin-left: 0.45rem; vertical-align: middle; white-space: nowrap; }
 .lens-badge:empty { display: none; }
 .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.1rem 0 1.4rem; }
 .sub-card {

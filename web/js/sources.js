@@ -2,7 +2,7 @@
    LiveNerf note.
 
    Verdict first: on a phone five chips used to push the first pick below the fold. Only what
-   needs attention stays above the verdict — a failing or overdue source, an archived one, an
+   needs attention stays above the verdict — a failing or overdue source or an
    assumed credit rate. Every source, with its link, age and next poll, is in the disclosure
    under the cards, and its summary says how many are current. */
 
@@ -75,7 +75,7 @@ export function renderFreshness(snap) {
   Object.values(sources).forEach((source) => {
     const status = sourceState(source);
     counts[status] += 1;
-    if (status !== "ok") alerts.append(sourceChip(source));
+    if (status === "bad" || status === "stale") alerts.append(sourceChip(source));
     all.append(sourceChip(source, { full: true }));
   });
   // The tier layer divides by this rate: when GitHub's sentence did not parse, say so up front.
