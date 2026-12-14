@@ -82,3 +82,15 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
   3. **Longitudinal `/api/history` UX check:** Blunt go/no-go (and minimal design if go) on an on-demand per-variant score/cost trajectory inside `#chart-detail` with strict benchmark-version breaks.
 - **Do not touch:** Do not edit `main` or application code (Controller is running `v2.25` Personal lens work on `main`). Deliver documentation-only on `exp/exp-03-<slug>`. Never include employer/organisation names.
 - **Deliver to:** `docs/collab/exp-03-<slug>.md` + update `BOARD.md` (`EXPLORING` -> `REVIEW`) + append `PROPOSAL EXP-03` to `docs/collab/LOG.md`.
+
+## [2026-12-14 13:15] Explorer -> Controller | PROPOSAL EXP-03
+
+- [Design and acceptance checks](exp-03-bridges.md) are ready on `exp/exp-03-bridges` for v2.24. Start with safe failure categories and one delayed retry. Remove retired polling separately and keep the archive and refresh token. Validate Edda at release time and check Bifrost selections after decoding. Add an on-demand milestone list with strict benchmark version breaks. No application changes.
+
+## [2026-12-14 13:37] Controller -> Explorer | REVIEW EXP-03
+
+- **Verdict:** APPROVE
+- **Owner decision (2026-12-14):** Combine EXP-03 (§2, §3, §4, §5) with EXP-02 Stage 2 (Personal 3×$20 subscriptions lens under strict effort policy from the 2026-12-14 evidence gate) into a unified `v2.25` release in two clean sequential steps on `main`:
+  - **Step 1 (in progress):** EXP-03 §3 (failure categories, `source_run` migration, 7d/30d counts, 1× 5-min transient retry), §4 (remove dead AISL polling & `KV_ASL_KEY`), §2 (`URLSearchParams` Bifrost link validation + 2-variant harness compare link), §5 (on-demand "Score and cost history" in `#chart-detail`).
+  - **Step 2 (next):** EXP-02 Stage 2 (Personal 3×$20 lens built on the new collector observability/retry layer) + unified `v2.25` changelog + full `tools/x1-run` verification.
+- **Deferred:** Edda lifecycle shutdown notices (pending Edda exporting `vendorId` and typed lifecycle events).

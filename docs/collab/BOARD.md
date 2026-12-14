@@ -1,8 +1,9 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (in progress):** `v2.24` (EXP-02 Stage 1) is live in production at `https://kvasir.blinkneuron.eu`. Now running the **EXP-02 Stage 2 (`v2.25`) evidence gate** for the Personal 3×$20 subscriptions lens (verifying public model + effort coverage across ChatGPT Plus/Codex, Claude Pro/Claude Code, and Paid Google AI Pro/Antigravity CLI).
-2. **Explorer (`EXP-03`):** Design **BlinkNeuron triad cohesion** (`Kvasir` ↔ `Edda` lifecycle/sync + `Kvasir` ↔ `Bifrost` contract), **collector observability & transient retry + AI Stupid Level polling cleanup**, and evaluate **on-demand `/api/history` UX** (documentation-only on `exp/exp-03-<slug>`).
+1. **Controller (in progress on `main`, shipping as unified `v2.25`):**
+   - **Step 1 (`EXP-03` §2, §3, §4, §5):** Safe failure categories + 7d/30d counts + one-shot 5-min transient retry (`artificialanalysis`, `aa-agents`), dead AI Stupid Level polling cleanup, `URLSearchParams` Bifrost fragment validation + 2-variant harness compare link, and on-demand "Score and cost history" disclosure in `#chart-detail`.
+   - **Step 2 (`EXP-02` Stage 2):** Personal 3×$20 subscriptions lens (`ChatGPT Plus · Codex CLI`, `Claude Pro · Claude Code`, `Paid Google AI Pro · Antigravity CLI`) under strict effort policy (3 live `.md` readers + reviewed Codex effort extract, Option C, 48h grace period, session-only plan pause, Bifrost `#mode=ind` link), plus unified `v2.25` changelog & `tools/x1-run` verification.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.
@@ -19,7 +20,7 @@
 |---|---|---|---|---|
 | EXP-01 | Fresh-eyes product, scoring, UX, collector, and ecosystem audit of Kvasir (`v2.22`) + collector prototype (`1a19cc2`) | Explorer | APPROVED | [Verdict audit and prototype](exp-01-verdict.md) |
 | EXP-02 | Personal 3×$20 subscriptions lens (OpenAI + Anthropic + Google) alongside default org Copilot + vanilla ES-module & interactive UX refresh | Explorer | APPROVED | [Personal lens and frontend design](exp-02-personal.md) |
-| EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | BRIEF | [EXP-03 brief](exp-03-brief.md) |
+| EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 
@@ -33,4 +34,5 @@ Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PA
 - **2026-12-11:** `FrontierCode-AA 2.0` ships as coding context only (no pick changes); `Include models we cannot run` toggle uses a fixed label and amber caveat state.
 - **2026-12-13:** Dual-agent Mode A (manual Paseo session switch) via committed `docs/collab/` blackboard.
 - **2026-12-13:** `GPT-6.3 Astra` (`gpt-6.3-astra`) disabled in default organisation Copilot config alongside `gpt-6-astra`, `gpt-6.2-astra`, and `fable`. `POST /api/refresh` gated behind operator token (`KVASIR_REFRESH_TOKEN` / `/data`). EXP-01 Batches A–C deployed as `v2.23`.
-- **2026-12-14:** EXP-02 approved in two phases: **Stage 1 (`v2.24`)** native ES-module split + card-to-map jump + 2-variant comparison; **Stage 2 (`v2.25`)** Personal 3×$20 subscriptions lens (Option C without Copilot credit conversion, native routes only in v1, 48-hour evidence grace period, session-only plan pause, after verifying public effort coverage).
+- **2026-12-14:** EXP-02 approved in two phases: **Stage 1 (`v2.24`)** native ES-module split + card-to-map jump + 2-variant comparison; **Stage 2 (`v2.25`)** Personal 3×$20 subscriptions lens (Option C without Copilot credit conversion, native routes only in v1, 48-hour evidence grace period, session-only plan pause, strict effort policy after evidence gate).
+- **2026-12-14:** EXP-03 approved (§2 Bifrost fragment validation + 2-variant harness link, §3 collector failure categories + 7d/30d stats + 1× transient retry, §4 dead AI Stupid Level polling removal, §5 on-demand variant history in `#chart-detail`), combined with EXP-02 Stage 2 into `v2.25` in two sequential commits. Edda lifecycle notices wait for Edda to export `vendorId` and typed events.
