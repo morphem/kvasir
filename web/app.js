@@ -11,7 +11,7 @@ import {
   CHARTS, LENSES, PANELS, PANEL_STORAGE_KEY, currentPanel, readUrl, relabelTabs, renderTabs, shareSearch, showPanel,
   storedPanel,
 } from "./js/navigation.js";
-import { initNews, initTheme, loadNews, store, stored } from "./js/shell.js";
+import { initGloss, initNews, initTheme, loadNews, store, stored } from "./js/shell.js";
 import { initVerdicts, renderLensTabs, renderPatienceTabs, renderTierTabs, renderVerdicts } from "./js/verdict.js";
 import { initBudget, renderBudget } from "./js/budget.js";
 import {
@@ -429,6 +429,7 @@ state.lens = url.lens;
 if (url.all) setShowAll(true);
 
 initTheme();
+initGloss();
 initVerdicts(actions);
 initBudget(actions);
 initMap(actions);

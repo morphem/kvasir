@@ -50,7 +50,7 @@ export function renderTierTabs(snap) {
   const { view } = snap;
   const personal = isPersonal(view);
   $("#tier-tabs").hidden = personal;
-  $("#tier-eyebrow").hidden = personal;
+  $("#tier-eyebrow").textContent = personal ? "Subscriptions" : "Organisation AI credits tier";
   const plansLine = $("#plans-line");
   plansLine.hidden = !personal;
   if (personal) {

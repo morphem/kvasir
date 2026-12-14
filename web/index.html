@@ -17,50 +17,92 @@
 <div class="wrap">
 
   <header class="topbar">
+    <div class="wordmark-row">
+      <!-- Sibling bar: a static copy of the table in xreal/brand-blinkneuron.md, "Sibling bar".
+           tests/test_siblings.py compares the two. Never fetch this list at run time. -->
+      <nav class="siblings" aria-label="BlinkNeuron services">
+        <a class="wordmark" href="https://blinkneuron.eu" title="BlinkNeuron home"><span>blink</span><b>neuron</b></a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://kvasir.blinkneuron.eu" title="Which AI agent to start, from live benchmarks" aria-current="page">Kvasir</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://bifrost.blinkneuron.eu" title="AI agent control planes, compared">Bifrost</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://edda.blinkneuron.eu" title="Official AI Model Cards and System Cards">Edda</a>
+      </nav>
+      <button type="button" class="theme-btn" id="theme" aria-label="Switch theme" hidden>
+        <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M20.7 14.2A8.6 8.6 0 0 1 9.8 3.3a.8.8 0 0 0-1.1-.9 9.9 9.9 0 1 0 12.9 12.9.8.8 0 0 0-.9-1.1Z"/>
+        </svg>
+        <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
+          <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>
+          </g>
+        </svg>
+      </button>
+    </div>
     <div class="identity">
-      <div class="wordmark-row">
-        <!-- Sibling bar: a static copy of the table in xreal/brand-blinkneuron.md, "Sibling bar".
-             tests/test_siblings.py compares the two. Never fetch this list at run time. -->
-        <nav class="siblings" aria-label="BlinkNeuron services">
-          <a class="wordmark" href="https://blinkneuron.eu" title="BlinkNeuron home"><span>blink</span><b>neuron</b></a>
-          <span class="sep" aria-hidden="true">·</span>
-          <a href="https://kvasir.blinkneuron.eu" title="Which AI agent to start, from live benchmarks" aria-current="page">Kvasir</a>
-          <span class="sep" aria-hidden="true">·</span>
-          <a href="https://bifrost.blinkneuron.eu" title="AI agent control planes, compared">Bifrost</a>
-          <span class="sep" aria-hidden="true">·</span>
-          <a href="https://edda.blinkneuron.eu" title="Official AI Model Cards and System Cards">Edda</a>
-        </nav>
-        <button type="button" class="theme-btn" id="theme" aria-label="Switch theme" hidden>
-          <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path fill="currentColor" d="M20.7 14.2A8.6 8.6 0 0 1 9.8 3.3a.8.8 0 0 0-1.1-.9 9.9 9.9 0 1 0 12.9 12.9.8.8 0 0 0-.9-1.1Z"/>
-          </svg>
-          <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
-            <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-              <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>
-            </g>
-          </svg>
-        </button>
-      </div>
-      <h1><span class="gloss" tabindex="0" role="note" aria-describedby="kvasir-myth">Kvasir<span class="gloss-mark">?</span>
-        <span class="gloss-card" id="kvasir-myth">
+      <svg class="prism" viewBox="0 0 760 124" aria-hidden="true" fill="none">
+        <defs>
+          <linearGradient id="incident">
+            <stop stop-color="var(--dim)" stop-opacity="0"/>
+            <stop offset="1" stop-color="var(--dim)"/>
+          </linearGradient>
+          <linearGradient id="glass" x2="1" y2="1">
+            <stop stop-color="var(--sky)" stop-opacity=".38"/>
+            <stop offset=".55" stop-color="var(--sky)" stop-opacity=".04"/>
+            <stop offset="1" stop-color="var(--violet)" stop-opacity=".23"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(504 62)" stroke="var(--dim)">
+          <g opacity=".36">
+            <circle r="60" stroke-dasharray="1 5.283" stroke-width="5"/>
+            <circle r="53"/>
+            <path d="M-116 0H116 M0-62V62 M-89-44H89 M-89 44H89 M-44-57V57 M44-57V57"/>
+          </g>
+          <path stroke="url(#incident)" d="M-504-53L-26 0H-504 M-504 53L-26 0"/>
+          <path fill="url(#glass)" d="M0-40L35-20V20L0 40L-35 20V-20Z"/>
+          <path fill="url(#glass)" d="M0-30L26-15V15L0 30L-26 15V-15Z"/>
+          <path d="M-35-20L-26-15M35-20L26-15M-35 20L-26 15M35 20L26 15M0-40V-30M0 40V30"/>
+          <g stroke-width="1.6">
+            <path stroke="var(--violet)" d="M-26 0L26-11L106-42H212"/>
+            <path stroke="var(--cyan)" d="M-26 0H246"/>
+            <path stroke="var(--sky)" d="M-26 0L26 11L106 42H212"/>
+          </g>
+          <g stroke="none">
+            <circle cx="212" cy="-42" r="4" fill="var(--violet)"/>
+            <circle cx="246" r="4" fill="var(--cyan)"/>
+            <circle cx="212" cy="42" r="4" fill="var(--sky)"/>
+          </g>
+        </g>
+      </svg>
+      <div class="title-row">
+        <h1>Kvasir</h1>
+        <button type="button" class="gloss-mark" aria-label="Why Kvasir?" aria-describedby="kvasir-myth">?</button>
+        <span class="gloss-card" id="kvasir-myth" role="tooltip" hidden>
           <b>Kvasir</b> — in Norse myth, a being made out of the mixed knowledge of two warring
           tribes of gods: the wisest thing alive, and the one you went to for counsel. Later killed
           for it, and brewed into the mead of poetry.
           <i>This page mixes several sources and answers one question. Same idea, fewer casualties.</i>
         </span>
-      </span></h1>
-      <p class="tagline">Which agent to start, from live public sources.
-        <button class="version-link" id="version-link" type="button" hidden></button></p>
+        <button class="version-link" id="version-link" type="button" hidden></button>
+      </div>
+      <p class="tagline">Which agent to start, from live public sources.</p>
     </div>
-    <div class="topbar-right">
-      <div class="eyebrow">Audience</div>
-      <div class="tier-tabs lens-tabs" id="lens-tabs" role="radiogroup" aria-label="Audience"></div>
-      <div class="eyebrow" id="tier-eyebrow" style="margin-top:.9rem">Organisation AI credits tier</div>
-      <div class="tier-tabs" id="tier-tabs" role="radiogroup" aria-label="AI credits tier"></div>
-      <p class="plans-line" id="plans-line" hidden></p>
-      <div class="eyebrow" style="margin-top:.9rem">How long one loop may take</div>
-      <div class="tier-tabs" id="patience-tabs" role="radiogroup" aria-label="Patience"></div>
+    <div class="deck">
+      <div>
+        <div class="eyebrow">Audience</div>
+        <div class="tier-tabs lens-tabs" id="lens-tabs" role="radiogroup" aria-label="Audience"></div>
+      </div>
+      <div>
+        <div class="eyebrow" id="tier-eyebrow">Organisation AI credits tier</div>
+        <div class="tier-tabs" id="tier-tabs" role="radiogroup" aria-label="AI credits tier"></div>
+        <p class="plans-line" id="plans-line" hidden></p>
+      </div>
+      <div>
+        <div class="eyebrow">How long one loop may take</div>
+        <div class="tier-tabs" id="patience-tabs" role="radiogroup" aria-label="Patience"></div>
+      </div>
       <p id="tier-note"></p>
     </div>
   </header>

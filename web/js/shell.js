@@ -167,3 +167,20 @@ export async function loadNews() {
   }
   openNews("since");
 }
+
+export function initGloss() {
+  const trigger = $(".gloss-mark");
+  const card = $("#kvasir-myth");
+  const show = () => { card.hidden = false; };
+  const hide = () => { card.hidden = true; };
+  trigger.addEventListener("focus", show);
+  trigger.addEventListener("click", show);
+  trigger.addEventListener("pointerenter", show);
+  trigger.addEventListener("blur", hide);
+  trigger.parentElement.addEventListener("pointerleave", () => {
+    if (document.activeElement !== trigger) hide();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") hide();
+  });
+}

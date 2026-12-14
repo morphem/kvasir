@@ -414,25 +414,20 @@ footer a:hover { color: var(--text); }
 .dim-bg { background: var(--dim); }
 
 /* ---- the name, glossed ---- */
-.gloss { position: relative; cursor: help; outline: none; }
+.title-row { position: relative; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 .gloss-mark {
-  /* em-relative so the mark keeps its place against the headline at every clamp step */
-  font-family: var(--mono);
-  font-size: 0.26em;
-  font-weight: 400;
-  color: var(--dim);
-  vertical-align: 1.25em;
-  margin-left: 0.5em;
-  letter-spacing: 0;
+  width: 1.65rem; height: 1.65rem; padding: 0; align-self: flex-start;
+  background: transparent; color: var(--dim); border: 1px solid var(--edge);
+  border-radius: 50%; font: 0.85rem var(--mono); cursor: help;
 }
-.gloss:hover .gloss-mark,
-.gloss:focus .gloss-mark { color: var(--cyan); }
+.gloss-mark:hover, .gloss-mark:focus-visible { color: var(--text); border-color: var(--dim); }
+.gloss-mark:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* The thresholds line is data, not prose — one line reads better than a ragged block. */
 #verdict-sub { max-width: 92ch; }
 .gloss-card {
   position: absolute;
-  top: calc(100% + 0.6rem);
+  top: 100%;
   left: 0;
   z-index: 20;
   width: min(46ch, calc(100vw - 3rem));
@@ -447,21 +442,9 @@ footer a:hover { color: var(--text); }
   line-height: 1.5;
   color: var(--dim);
   box-shadow: 0 18px 40px color-mix(in srgb, var(--shade) 55%, transparent);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-4px);
-  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s;
 }
 .gloss-card b { color: var(--text); }
 .gloss-card i { display: block; margin-top: 0.5rem; color: var(--cyan); font-style: normal; }
-.gloss:hover .gloss-card,
-.gloss:focus .gloss-card,
-.gloss:focus-within .gloss-card {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-
 @media (max-width: 900px) {
   .header-grid { grid-template-columns: 1fr; }
   .key { border-left: none; border-top: 1px solid var(--edge); padding: 0.9rem 0 0; }
@@ -573,22 +556,70 @@ footer a:hover { color: var(--text); }
 .meter .cyan-fill { background: var(--cyan); }
 .meter .violet-fill { background: var(--violet); }
 
-/* ---- top bar ----
-   The verdict is the page; everything above it is overhead, so the overhead is one row.
-   Identity on the left, the tier that changes every number on the right. */
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.5rem 2.5rem;
-  flex-wrap: wrap;
+/* The instrument stays outside the text flow. The controls use the full page width. */
+.topbar { padding-block: 0.9rem 1rem; }
+.wordmark-row { justify-content: space-between; }
+.identity { position: relative; padding-block: 1.1rem 1.4rem; }
+.identity h1 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.05; }
+.tagline { color: var(--dim); margin: 0.35rem 0 0; font-size: 0.95rem; }
+.prism {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: min(57%, 47.5rem); max-height: 100%; pointer-events: none;
 }
-.topbar h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); margin-top: 0.3rem; }
-.topbar .tagline { color: var(--dim); margin: 0.35rem 0 0; font-size: 0.92rem; }
-.topbar-right { text-align: right; }
-.topbar-right .tier-tabs { justify-content: flex-end; margin-top: 0.5rem; }
-.topbar-right p { margin: 0.5rem 0 0; font-size: 0.76rem; color: var(--dim); max-width: 46ch; }
-.freshness { margin: 0 0 0.4rem; }
+.deck {
+  display: grid; grid-template-columns: 1fr 1.24fr 1.15fr;
+  gap: 0.75rem clamp(1rem, 2.4vw, 3rem);
+  border-top: 1px solid var(--edge); padding-top: 0.9rem;
+}
+.deck > div { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.deck .tier-tabs:not([hidden]) {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.4rem;
+}
+.deck .lens-tabs:not([hidden]) { grid-template-columns: 1.4fr 1fr; }
+.deck .tier-tabs[hidden] { display: none; }
+.deck .tier-tab:has(:checked) b, .title-row .version-link { color: var(--text); }
+.deck .tier-tab:has(:checked) b { font-weight: 700; }
+.deck .tier-tab { padding: 0.48rem 0.6rem; overflow-wrap: anywhere; }
+.deck .tier-tab > span { display: block; margin-top: 0.2rem; opacity: 1; }
+#tier-note { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 0.8rem; }
+.plans-line { align-self: center; margin: 0.4rem 0 0; font-size: 0.9rem; text-wrap: balance; }
+#verdicts-section { margin-top: 1.5rem; }
+@media (max-width: 91rem) {
+  .deck .tier-sub span { display: block; }
+  .deck .tier-sub .tier-sep { display: none; }
+}
+@media (max-width: 82rem) {
+  .deck .tier-tab b { letter-spacing: 0.06em; }
+  .deck .tier-tab > span { letter-spacing: 0; }
+}
+@media (max-width: 72rem) {
+  .deck { grid-template-columns: 1fr 1fr; }
+  .deck > div:first-child { grid-column: 1 / -1; }
+  .deck .lens-tabs:not([hidden]) { grid-template-columns: 1fr 1fr; }
+  .prism { width: 46%; }
+}
+@media (max-width: 60rem), (forced-colors: active) {
+  .prism { display: none; }
+}
+@media (max-width: 48rem) {
+  .topbar { padding-block: 0.65rem; }
+  .identity { padding-block: 0.65rem; }
+  .tagline { font-size: 0.85rem; }
+  .title-row .version-link { margin-left: auto; }
+  .deck { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; padding-top: 0.6rem; }
+  .deck .tier-tabs:not([hidden]) { margin-top: 0.2rem; }
+  .deck .lens-tabs:not([hidden]) { grid-template-columns: 1.4fr 1fr; }
+  .deck .tier-tab { padding: 0.36rem 0.45rem; }
+  #tier-note { font-size: 0.76rem; }
+  #verdict-sub { font-size: 0.9rem; }
+  #verdicts-section .section-head { gap: 0.6rem; }
+  #verdicts-section .lens-badge { margin-left: 0; }
+  #verdicts-section .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
+}
+@media (forced-colors: active) {
+  .deck .tier-tab:has(:checked) { border-color: Highlight; border-style: dashed; }
+}
+.freshness { margin: 0.65rem 0 0.4rem; }
 .section-head.tight { align-items: center; margin-bottom: 1rem; }
 .section-head.tight p { margin: 0.35rem 0 0; }
 
@@ -637,8 +668,6 @@ footer a:hover { color: var(--text); }
      covered a third of a phone's screen. The cut-off tab at the edge says there is more. */
   .tabs { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: inline proximity; }
   .tab { flex: none; scroll-snap-align: start; }
-  .topbar-right { text-align: left; }
-  .topbar-right .tier-tabs { justify-content: flex-start; }
 }
 
 /* ---- the clock ----
@@ -734,22 +763,12 @@ td .feel { font-size: 0.76rem; margin-left: 0.5rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .clock-bar.run { animation: none; }
   .budget-bar span { transition: none; }
-  .gloss-card { transition: none; }
 }
 .clock-head b small { font-size: 0.62em; margin-left: 0.12em; color: var(--dim); }
 .why.aside { font-size: 0.8rem; font-style: italic; }
 td.wait-cell { white-space: nowrap; }
 /* Two panels share the value tab; without this the second one sat flush on the first. */
 section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
-@media (max-width: 700px) {
-  /* Three options each: a row of three reads as one switch, a stack of three as a menu. */
-  .topbar-right .tier-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .topbar-right .tier-tab { padding: 0.42rem 0.5rem; }
-  .topbar-right .tier-tab > span { display: block; white-space: normal; }
-  .topbar-right .tier-sub span { display: block; }
-  .topbar-right .tier-sub .tier-sep { display: none; }
-}
-
 /* ---- the map ----
    Artificial Analysis's frame in the house colours: the attractive quadrant takes the "fits"
    cyan at a whisper, the opposite one a grey, and the splits are hairlines named at the axis. */
@@ -818,7 +837,7 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
 .version-link:focus-visible, .text-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
 dialog.news {
-  width: min(680px, calc(100vw - 2rem));
+  width: min(36rem, calc(100vw - 2rem));
   max-height: min(80vh, 760px);
   padding: 0;
   color: var(--text);
@@ -1014,10 +1033,8 @@ body::before {
 }
 
 /* ---- v2.25: Personal subscriptions lens ---- */
-.lens-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lens-badge { display: inline-block; margin-left: 0.45rem; vertical-align: middle; white-space: nowrap; }
 .lens-badge:empty { display: none; }
-.plans-line { margin: 0.45rem 0 0; font-size: 0.85rem; color: var(--dim); }
 .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.1rem 0 1.4rem; }
 .sub-card {
   background: var(--surface); border: 1px solid var(--edge); border-radius: 10px;

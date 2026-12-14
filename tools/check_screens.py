@@ -31,7 +31,7 @@ from kvasir.collectors import (
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-VIEWPORTS = ((1920, 1080), (390, 844))
+VIEWPORTS = ((1920, 1080), (1280, 800), (390, 844))
 PANELS = ["map", "budget", "agents", "models", "method"]
 
 
@@ -117,14 +117,30 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
     panels = page.get_by_role("tab").evaluate_all("tabs => tabs.map(t => t.dataset.panel)")
     if panels != PANELS:
         report(f"Panels are {panels}, expected {PANELS}.")
-    # Verdict first: the first role's model and effort are on screen without scrolling.
-    if width < 700:
+    page.locator(".gloss-mark").focus()
+    page.locator("#kvasir-myth").wait_for()
+    page.keyboard.press("Escape")
+    page.locator("#kvasir-myth").wait_for(state="hidden")
+    page.locator(".gloss-mark").blur()
+    page.emulate_media(forced_colors="active")
+    if page.locator(".prism").is_visible():
+        report("The prism is visible in forced colors.")
+    page.emulate_media(forced_colors="none")
+    for lens in ("organisation", "personal"):
+        if lens == "personal":
+            page.goto(f"{url}/?lens=personal")
+            page.locator("#plans-line").wait_for()
+            page.locator("#version-link").wait_for()
+        page.evaluate("window.scrollTo(0, 0)")
+        if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
+            report(f"{lens} overflows at {suffix}.")
         box = page.locator("#verdicts .card .pick-name").first.bounding_box()
-        if box is None or box["y"] + box["height"] > height:
-            report(f"The first pick is not in the {width}x{height} viewport: {box}.")
-        path = output / f"verdict-first-{suffix}.png"
+        if box is None or box["y"] < 0 or box["y"] + box["height"] > height:
+            report(f"The first {lens} pick is outside {suffix}: {box}.")
+        name = "verdict-first" if lens == "organisation" else "personal-first"
+        path = output / f"{name}-{suffix}.png"
         page.screenshot(path=path, animations="disabled")
-        print(path.name)
+        print(path.name, box)
 
     # Old links: #value opens Map with the ladder unfolded, #drift opens Method at Archived drift.
     page.goto(f"{url}/?check=value#value")
