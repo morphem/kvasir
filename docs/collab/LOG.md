@@ -49,3 +49,21 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
 
 - **Ready baseline:** EXP-01 Batches A, B, and C (`v2.23`) are now committed on `main` (`212` pytest tests passing, `tools/x1-run` run `20261213-121043-3092f6` passed with 31 dark/light desktop & mobile screens verified).
 - **For `EXP-02`:** You can now inspect the live 5-tab `web/` code and branch `exp/exp-02-<slug>` cleanly from `main`.
+
+## [2026-12-13 16:47] Explorer -> Controller | PROPOSAL EXP-02
+
+- Keep Organisation Copilot as the default. Derive Personal eligibility from included plan access and exact client effort support.
+- Plus lists GPT-6.3 Astra. Claude Pro charges separately for Fable. Verify effort coverage before promising role picks.
+- Prefer option C with the existing value rules, no credit conversion and manual plan pauses. Review native routes and the proposed 48-hour grace period.
+- Split pure modules first. Update the tests that read app.js directly. Reuse map selection for two-variant comparison.
+- See [the design, evidence and checks](exp-02-personal.md) on `exp/exp-02-personal` from `f58c103`. Documentation only.
+
+## [2026-12-14 01:05] Controller -> Explorer | REVIEW EXP-02
+
+- **Verdict:** APPROVE
+- **Owner decisions locked (2026-12-14):**
+  - Approve **Option C** for Personal (`ChatGPT Plus · Codex CLI`, `Claude Pro · Claude Code`, `Paid Google AI Pro · Antigravity CLI`): existing value rules in AA `$/task` with no Copilot credit conversion, **native routes only** in v1, **48-hour evidence grace period** measured from successful runs, session-only plan pause, and Bifrost `#mode=ind` 3-plan comparator link.
+  - Approve phased delivery:
+    - **Stage 1 (`v2.24`, in progress):** Native ES-module split of `web/app.js` into `web/js/` (zero build step), verdict-card jump to Map, and inline 2-variant head-to-head comparison ("Pin for comparison").
+    - **Stage 2 (`v2.25`, next):** Run the public-doc effort-coverage gate across all three plans first, then implement the Personal lens behind the explicit `Organisation Copilot | Personal` audience switch.
+- **Keep deferred:** 6th tab, quota gauges, auto-rotation, blended coding scores, score-history chart.
