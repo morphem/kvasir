@@ -1,5 +1,7 @@
 # Kvasir
 
+[Compare models](https://kvasir.blinkneuron.eu/) · [Read the method](https://kvasir.blinkneuron.eu/method/)
+
 **Which agent do I start for this task, today?**
 
 Built for internal use inside one organisation, where the model list is whatever its GitHub Copilot

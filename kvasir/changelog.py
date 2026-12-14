@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.27",
+        "date": "2026-12-14",
+        "title": "A guide to model selection",
+        "items": [
+            {
+                "text": "Open the method guide in the footer to compare cost, time and effort without JavaScript.",
+                "where": {"panel": "method"},
+            },
+        ],
+    },
+    {
         "version": "2.26",
         "date": "2026-12-14",
         "title": "Aligned header, segmented controls, and theme-aware prism",

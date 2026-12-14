@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to compare AI coding models by effort, cost and time — Kvasir</title>
+<meta name="description" content="Compare reasoning effort, task cost and latency for architect, worker and subagent roles. Check benchmark scope and pricing before you choose a model.">
+<link rel="canonical" href="https://kvasir.blinkneuron.eu/method/">
+<link rel="stylesheet" href="../style.css?v=2.27">
+</head>
+<body>
+<main class="wrap">
+  <p><a href="../">Kvasir</a> · <a href="https://blinkneuron.eu/">BlinkNeuron</a></p>
+  <h1>How Kvasir compares AI coding models</h1>
+  <p>Start with the task and the models your plan supports. Compare each model at a specific reasoning effort.
+    A higher effort setting can change the quality, cost and duration of the same task.</p>
+  <h2>Which role needs the extra effort?</h2>
+  <p>The architect plans the work. The worker implements the plan. The subagent handles delegated tasks.
+    For the subagent, Kvasir uses agentic evaluations that test how a model works with tools.</p>
+  <h2>How much does a task cost?</h2>
+  <p>Compare the score, cost per task and time per task from the same
+    <a href="https://artificialanalysis.ai/models">Artificial Analysis</a> runs.
+    A low token price can still lead to an expensive task if the model uses more tokens.</p>
+  <p>For Copilot, check the <a href="https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing">published rates</a>
+    and the models available on your plan. Personal subscriptions have different limits.
+    Kvasir keeps the two views separate.</p>
+  <h2>Example — choosing a worker for repeated edits</h2>
+  <p>Set a time limit for one edit. Exclude options that exceed it. Compare the remaining variants by cost per task.
+    If two variants have similar scores, test the cheaper one on a representative edit and check the result.</p>
+  <h2>What can change the result?</h2>
+  <p>Check the source date on the board. A failed update can leave an older reading in place.
+    A benchmark cannot predict the result on your codebase. The
+    <a href="https://artificialanalysis.ai/agents/coding-agents">Coding Agent Index</a> evaluates a model in a particular harness.
+    Kvasir shows those runs separately.</p>
+  <p><a href="../">Compare models on the live board</a> · <a href="https://github.com/morphem/kvasir">Inspect the code</a></p>
+  <footer>Krzysztof Prawdzik · BlinkNeuron · <time datetime="2026-12-14">14 December 2026</time></footer>
+</main>
+</body>
+</html>

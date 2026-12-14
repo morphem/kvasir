@@ -392,3 +392,16 @@ def test_every_server_built_bifrost_link_passes_the_strict_reader():
         "process.stdout.write(JSON.stringify(urls.map((u) => parseBifrost(u) && parseBifrost(u).href)));"
     )
     assert json.loads(_node(code)) == urls
+
+
+def test_public_search_pages():
+    from xml.etree import ElementTree
+
+    base = "https://kvasir.blinkneuron.eu/"
+    assert 'href="./method/"' in HTML
+    assert f"Sitemap: {base}sitemap.xml" in (WEB / "robots.txt").read_text()
+    urls = ElementTree.parse(WEB / "sitemap.xml").findall(".//{*}loc")
+    assert [url.text for url in urls] == [base, base + "method/"]
+    for url in urls:
+        page = WEB / url.text.removeprefix(base) / "index.html"
+        assert f'<link rel="canonical" href="{url.text}">' in page.read_text()
