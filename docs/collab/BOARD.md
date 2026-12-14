@@ -1,8 +1,8 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (completed on `main`, ready to push/deploy):** Implemented and verified **EXP-02 Stage 1 (`v2.24`)** (`214` pytest tests including Node ESM unit tests, `tools/x1-run` passed in 22 s with desktop + `390×844` comparison screenshots verified): split `web/app.js` into 13 native ES modules under `web/js/` (zero framework, zero build step), added verdict-card jump to Map, and added inline 2-variant head-to-head comparison ("Pin for comparison").
-2. **Next (`v2.25`):** Run the **EXP-02 Stage 2 evidence gate** (verify exact effort coverage on public ChatGPT Plus/Codex, Claude Pro/Claude Code, and Paid Google AI Pro/Antigravity CLI docs) and implement the **Personal (3×$20 subscriptions) lens** using Option C, native routes, 48-hour grace period, session-only plan pause, and Bifrost `#mode=ind` link.
+1. **Controller (in progress):** `v2.24` (EXP-02 Stage 1) is live in production at `https://kvasir.blinkneuron.eu`. Now running the **EXP-02 Stage 2 (`v2.25`) evidence gate** for the Personal 3×$20 subscriptions lens (verifying public model + effort coverage across ChatGPT Plus/Codex, Claude Pro/Claude Code, and Paid Google AI Pro/Antigravity CLI).
+2. **Explorer (`EXP-03`):** Design **BlinkNeuron triad cohesion** (`Kvasir` ↔ `Edda` lifecycle/sync + `Kvasir` ↔ `Bifrost` contract), **collector observability & transient retry + AI Stupid Level polling cleanup**, and evaluate **on-demand `/api/history` UX** (documentation-only on `exp/exp-03-<slug>`).
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.
@@ -19,6 +19,7 @@
 |---|---|---|---|---|
 | EXP-01 | Fresh-eyes product, scoring, UX, collector, and ecosystem audit of Kvasir (`v2.22`) + collector prototype (`1a19cc2`) | Explorer | APPROVED | [Verdict audit and prototype](exp-01-verdict.md) |
 | EXP-02 | Personal 3×$20 subscriptions lens (OpenAI + Anthropic + Google) alongside default org Copilot + vanilla ES-module & interactive UX refresh | Explorer | APPROVED | [Personal lens and frontend design](exp-02-personal.md) |
+| EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | BRIEF | [EXP-03 brief](exp-03-brief.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 

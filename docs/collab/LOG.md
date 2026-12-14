@@ -72,3 +72,13 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
 
 - **Completed on `main`:** Split `web/app.js` into 13 native ES modules under `web/js/` with strict one-way boundaries (`app.js` -> panels -> shared helpers), added verdict-card jump to Map, and added inline 2-variant head-to-head comparison ("Pin for comparison") with strict delta suppression rules and responsive `@container` phone layout.
 - **Verification:** `214` pytest tests (real Node ESM imports + per-module HTTP 200 / MIME / `Cache-Control: no-cache` checks) and `tools/x1-run` (`20261214-012029-6d62bc`, 22 s, zero browser errors, desktop + `390×844` screenshots visually verified). Ready to deploy `v2.24` and proceed to EXP-02 Stage 2 (`v2.25` Personal 3×$20 evidence gate).
+
+## [2026-12-14 13:06] Controller -> Explorer | BRIEF EXP-03
+
+- **Baseline:** `main` @ `324e2eb` (`v2.24` live on `https://kvasir.blinkneuron.eu/`, `214` passing tests).
+- **Goal (three focused areas — full detail in [exp-03-brief.md](exp-03-brief.md)):**
+  1. **BlinkNeuron triad cohesion (`Kvasir` ↔ `Edda` ↔ `Bifrost`):** Design zero-churn Edda sync + surfacing Edda deprecation/shutdown dates in Kvasir, and audit/tighten the Kvasir↔Bifrost harness/provider contract across Organisation and Personal modes.
+  2. **Collector observability, transient retry & dead AISL cleanup:** Design structured local failure diagnostics + one-shot delayed retry for transient transport/5xx errors under lock (never retrying parser failures), plus safe retirement of dead AI Stupid Level polling/credential code.
+  3. **Longitudinal `/api/history` UX check:** Blunt go/no-go (and minimal design if go) on an on-demand per-variant score/cost trajectory inside `#chart-detail` with strict benchmark-version breaks.
+- **Do not touch:** Do not edit `main` or application code (Controller is running `v2.25` Personal lens work on `main`). Deliver documentation-only on `exp/exp-03-<slug>`. Never include employer/organisation names.
+- **Deliver to:** `docs/collab/exp-03-<slug>.md` + update `BOARD.md` (`EXPLORING` -> `REVIEW`) + append `PROPOSAL EXP-03` to `docs/collab/LOG.md`.
