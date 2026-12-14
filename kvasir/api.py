@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
-from . import agents, cadence, changelog, db, edda, recommend, scheduler
+from . import agents, cadence, changelog, db, edda, personal, recommend, scheduler
 from .collect import (
     BACKFILL_SOURCE,
     DASHBOARD_SERIES,
@@ -96,6 +96,7 @@ PUBLIC_STATUS = (
     "runs_30d",
     "failures_30d",
     "consecutive_failures",
+    "last_success",
     "snapshots",
     "first_seen",
     "last_change",
@@ -130,6 +131,11 @@ PUBLIC_META = (
     "components",
     "model",
     "license",
+    "plan",
+    "client",
+    "default_model",
+    "documents",
+    "effort_extract",
     "captured_at",
 )
 
@@ -278,8 +284,119 @@ def health():
     }
 
 
+LENSES = ("organisation", "personal")
+
+
+def _paused(lens: str, pause: str | None) -> frozenset[str]:
+    """The plans a Personal reader paused for the session, validated. 400 on anything else."""
+    if pause is None:
+        return frozenset()
+    if lens != "personal":
+        raise HTTPException(400, "pause applies to the personal lens only")
+    ids = [part for part in pause.split(",") if part]
+    unknown = sorted(set(ids) - set(personal.PLAN_IDS))
+    if unknown:
+        raise HTTPException(400, f"unknown plan: {', '.join(unknown)}")
+    return frozenset(ids)
+
+
+def _plan_states() -> list[dict]:
+    status = db.source_status(settings.db_path)
+    readings = {}
+    for plan in personal.PLANS:
+        rows, meta = db.latest(settings.db_path, plan["source"])
+        readings[plan["source"]] = (rows, meta, status.get(plan["source"], {}))
+    return personal.plan_states(readings)
+
+
+def _shared(payload: dict, aa_meta: dict, ai_rows: list[dict]) -> dict:
+    """What both lenses show the same way: sources, archive, benchmark versions, drift notes."""
+    payload["livenerf"] = _livenerf_block(*db.latest(settings.db_path, "livenerf"))
+    payload["edda_cards"] = edda.CARDS
+    payload.update(
+        {
+            "version": __version__,
+            "generated_at": db.now_iso(),
+            "benchmark_version": aa_meta.get("benchmark_version"),
+            "benchmark_history": db.benchmark_versions(settings.db_path, "artificialanalysis"),
+            "terminal_bench_label": aa_meta.get("terminal_bench_label", "Terminal-Bench"),
+            "frontiercode_label": aa_meta.get("frontiercode_label", artificialanalysis.FRONTIERCODE_LABEL),
+            "sources": _sources_block(),
+            "drift": _drift_block(ai_rows),
+            "archive": db.archive_stats(settings.db_path),
+            "drift_history": {
+                **_public_status(db.source_status(settings.db_path).get(BACKFILL_SOURCE)),
+                # Legacy metadata: the archived job's cadence. Nothing polls on it any more.
+                "interval_minutes": settings.interval_backfill,
+                "retired": BACKFILL_SOURCE in RETIRED_SOURCES,
+                "last_point": db.drift_last(settings.db_path, DRIFT_SERIES),
+            },
+        }
+    )
+    return payload
+
+
+def _personal_view(show_all: bool, paused: frozenset[str]) -> dict:
+    """The Personal lens: three subscriptions, Option C roles, no Copilot credit anywhere.
+
+    Built from the complete AA snapshot; it reads no Copilot row and writes no verdict log.
+    """
+    aa_rows, aa_meta = db.latest(settings.db_path, "artificialanalysis")
+    ai_rows, _ = db.latest(settings.db_path, "stupidlevel")
+    states = _plan_states()
+    payload = personal.build(
+        aa_rows, states, paused, show_all=show_all, frontiercode_label=aa_meta.get("frontiercode_label")
+    )
+    from .catalog import TASKS, TIER_BY_ID, TIERS
+
+    payload.update(
+        {
+            "patience": [{"id": pid, **p} for pid, p in recommend.budget.PATIENCE.items()],
+            "default_patience": settings.default_patience
+            if settings.default_patience in recommend.budget.PATIENCE
+            else recommend.budget.DEFAULT_PATIENCE,
+            "tiers": TIERS,
+            "tasks": [
+                {**task, "tier_name": TIER_BY_ID[task["tier"]]["name"], "accent": TIER_BY_ID[task["tier"]]["accent"]}
+                for task in TASKS
+            ],
+            "drift_live": recommend.DRIFT_LIVE,
+            "drift_trusted": False,
+        }
+    )
+    ag_rows, ag_meta = db.latest(settings.db_path, "aa-agents")
+    agents.annotate({"personal": payload["plans_by_patience"]}, ag_rows, None)
+    payload["coding_agents"] = agents.block(
+        ag_rows,
+        ag_meta,
+        db.benchmark_versions(settings.db_path, "aa-agents"),
+        None,
+        [],
+        None,
+        show_all=show_all,
+        reason_of=personal.reason_for(states, paused),
+    )
+    payload["showing_all"] = show_all
+    _shared(payload, aa_meta, ai_rows)
+    # The Copilot chip stays (it is a source on this page), without its credit rate.
+    for source in payload["sources"].values():
+        for key in ("credit_usd", "credit_usd_quote"):
+            source.get("meta", {}).pop(key, None)
+    payload["ready"] = bool(aa_rows)
+    return payload
+
+
 @app.get("/api/view")
-def view(all: bool = Query(False, description="include models hidden by configuration")):
+def view(
+    all: bool = Query(False, description="include models hidden by configuration"),
+    lens: str = Query("organisation", description="organisation (default) or personal"),
+    pause: str | None = Query(None, description="personal only: comma-separated plan ids to leave out"),
+):
+    if lens not in LENSES:
+        raise HTTPException(400, "unknown lens")
+    paused = _paused(lens, pause)
+    if lens == "personal":
+        return _personal_view(all, paused)
     aa_rows, aa_meta = db.latest(settings.db_path, "artificialanalysis")
     ai_rows, _ = db.latest(settings.db_path, "stupidlevel")
     cp_rows, cp_meta = db.latest(settings.db_path, "copilot")
@@ -313,32 +430,18 @@ def view(all: bool = Query(False, description="include models hidden by configur
         payload["credit_usd"],
         show_all=all,
     )
-    payload["livenerf"] = _livenerf_block(*db.latest(settings.db_path, "livenerf"))
-    payload["edda_cards"] = edda.CARDS
     payload["credit_usd_quote"] = cp_meta.get("credit_usd_quote")
     payload["disabled_by_config"] = settings.disabled_models
     payload["showing_all"] = all
-    payload.update(
-        {
-            "version": __version__,
-            "generated_at": db.now_iso(),
-            "benchmark_version": aa_meta.get("benchmark_version"),
-            "benchmark_history": db.benchmark_versions(settings.db_path, "artificialanalysis"),
-            "terminal_bench_label": aa_meta.get("terminal_bench_label", "Terminal-Bench"),
-            "frontiercode_label": aa_meta.get("frontiercode_label", artificialanalysis.FRONTIERCODE_LABEL),
-            "sources": _sources_block(),
-            "drift": _drift_block(ai_rows),
-            "archive": db.archive_stats(settings.db_path),
-            "drift_history": {
-                **_public_status(db.source_status(settings.db_path).get(BACKFILL_SOURCE)),
-                # Legacy metadata: the archived job's cadence. Nothing polls on it any more.
-                "interval_minutes": settings.interval_backfill,
-                "retired": BACKFILL_SOURCE in RETIRED_SOURCES,
-                "last_point": db.drift_last(settings.db_path, DRIFT_SERIES),
-            },
-            # Only the polled sources decide readiness: a retired one never arrives again.
-            "ready": bool(aa_rows and cp_rows),
-        }
+    _shared(payload, aa_meta, ai_rows)
+    # Only the polled sources decide readiness: a retired one never arrives again.
+    payload["ready"] = bool(aa_rows and cp_rows)
+    payload["lens"] = "organisation"
+    # Which models a Personal plan includes, for the "open it in Personal" offer on a model
+    # this board does not show. Keys only: the organisation's picks never read them.
+    states = _plan_states()
+    payload["personal_keys"] = sorted(
+        personal.confirmed_keys({state["source"]: state["rows"] for state in states})
     )
     return payload
 

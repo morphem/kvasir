@@ -85,6 +85,9 @@ class Settings:
     # The coding agent page changes about once a day at most; LiveNerf adds one window in ten days.
     interval_aa_agents: int = _int("KVASIR_INTERVAL_AA_AGENTS", 720)
     interval_livenerf: int = _int("KVASIR_INTERVAL_LIVENERF", 1440)
+    # The three Personal plan documents change with releases, not by the hour. Daily is enough,
+    # and the 48-hour evidence grace (kvasir/personal.py) covers one missed day.
+    interval_plans: int = _int("KVASIR_INTERVAL_PLANS", 1440)
     # The archived AI Stupid Level run-history job's cadence. Nothing polls on it since the
     # source retired (2026-11-26); the drift tab still reports it as that job's interval.
     interval_backfill: int = _int("KVASIR_INTERVAL_BACKFILL", 360)

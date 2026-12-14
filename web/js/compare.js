@@ -8,7 +8,7 @@
    all suppress it, and the row says why. */
 
 import {
-  EFFORT_NAMES, agentic, credits, firstAnswer, frontierCodeLabel, idx, percent, secs, signed,
+  EFFORT_NAMES, agentic, credits, firstAnswer, frontierCodeLabel, idx, isPersonal, percent, secs, signed,
   taskCredits, timeText, timing, usd, minutesText,
 } from "./format.js";
 import { bifrostPairHref } from "./links.js";
@@ -120,6 +120,11 @@ function speedSide(c) {
 }
 
 function costSide(c, view) {
+  // Personal: AA dollars only — a subscription has no credit rate.
+  if (isPersonal(view)) {
+    if (absent(c.cost_usd)) return measured(null, "not priced");
+    return measured(c.cost_usd, `${usd(c.cost_usd)} AA`);
+  }
   const cr = taskCredits(c, view);
   if (cr === null) return measured(null, "not priced");
   return measured(cr, `${credits(cr)} credits · ${usd(c.cost_usd)}`);
@@ -133,7 +138,9 @@ export function compareVariants(a, b, { view, ceilings = [] } = {}) {
     ["intelligence", "Intelligence", (c) => scoreSide(c.score, "not scored"), 1, ""],
     ["agentic", "Agentic score", (c) => scoreSide(agentic(c)), 1, ""],
     ["frontiercode", frontierCodeLabel(view), (c) => scoreSide(c.frontiercode), 1, ""],
-    ["cost", "Cost per index task", (c) => costSide(c, view), 0, " credits"],
+    isPersonal(view)
+      ? ["cost", "AA $ per index task", (c) => costSide(c, view), 2, " AA $"]
+      : ["cost", "Cost per index task", (c) => costSide(c, view), 0, " credits"],
     ["time", "Decode time per task", (c) => timeSide(c, ceilings), 2, " min"],
     ["first", "First answer", (c) => {
       const value = firstAnswer(c);

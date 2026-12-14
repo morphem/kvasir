@@ -17,8 +17,12 @@ from datetime import datetime, timedelta, timezone
 
 from .config import settings
 
-# The first rollout of the early retry. A source is added here, not by a flag in the module.
-RETRY_SOURCES = frozenset({"artificialanalysis", "aa-agents"})
+# The early retry, by source. A source is added here, not by a flag in the module. The plan
+# sources are daily: one transient failure would otherwise cost a day of the 48-hour grace.
+RETRY_SOURCES = frozenset(
+    {"artificialanalysis", "aa-agents", "plan-chatgpt-plus", "plan-claude-pro", "plan-google-ai-pro"}
+)
+PLAN_SOURCES = ("plan-chatgpt-plus", "plan-claude-pro", "plan-google-ai-pro")
 RETRY_DELAY = timedelta(minutes=5)
 
 
@@ -28,6 +32,8 @@ def clock() -> datetime:
 
 
 def interval_minutes(source: str) -> int:
+    if source in PLAN_SOURCES:
+        return settings.interval_plans
     return {
         "artificialanalysis": settings.interval_aa,
         "copilot": settings.interval_copilot,

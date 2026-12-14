@@ -1012,3 +1012,23 @@ body::before {
   .compare-table tbody.cmp-coding tr:first-child td { border-top: 0; padding-top: 0; }
   .compare-table tbody.cmp-coding tr:first-child { border-top: 1px solid var(--edge-hi); padding-top: 0.8rem; }
 }
+
+/* ---- v2.25: Personal subscriptions lens ---- */
+.lens-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lens-badge { display: inline-block; margin-left: 0.45rem; vertical-align: middle; white-space: nowrap; }
+.lens-badge:empty { display: none; }
+.plans-line { margin: 0.45rem 0 0; font-size: 0.85rem; color: var(--dim); }
+.sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.1rem 0 1.4rem; }
+.sub-card {
+  background: var(--surface); border: 1px solid var(--edge); border-radius: 10px;
+  padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.55rem;
+}
+.sub-card.paused { opacity: 0.65; border-style: dashed; }
+.sub-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+.sub-head h3 { margin: 0; font-size: 1rem; }
+.sub-meta { margin: 0; font-size: 0.8rem; }
+.sub-counts { display: flex; flex-wrap: wrap; gap: 0.45rem 0.75rem; margin: 0; font-size: 0.82rem; }
+.sub-count b { font-family: var(--mono); color: var(--text); }
+.sub-docs { margin: 0.25rem 0 0; font-size: 0.76rem; color: var(--dim); word-break: break-word; }
+.sub-docs a { color: var(--dim); text-decoration: underline; text-underline-offset: 0.16em; }
+.sub-docs a:hover { color: var(--text); }

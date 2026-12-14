@@ -6,8 +6,8 @@
    vocabulary. */
 
 import {
-  EFFORT_NAMES, agentic, clockTicks, clockX, credits, firstAnswer, frontierCodeLabel, idx, loopMinutes, secs,
-  taskCredits, terminalBenchLabel, timeText, timing,
+  EFFORT_NAMES, agentic, clockTicks, clockX, credits, firstAnswer, frontierCodeLabel, idx, isPersonal, loopMinutes,
+  secs, taskCost, terminalBenchLabel, timeText, timing, usd,
 } from "./format.js";
 import { $, bar, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
 import { eddaLink } from "./links.js";
@@ -67,7 +67,18 @@ export function renderModels(snap) {
   if (!body) return;
   body.innerHTML = "";
   const ceilings = snap.ceilings;
+  const personal = isPersonal(view);
   const pinned = findCandidate(view, snap.pinned);
+  const costHead = $("#models-cost");
+  costHead.textContent = personal ? "AA $ / task" : "Credits / task";
+  costHead.title = personal
+    ? "Artificial Analysis's cost of one Intelligence Index task — a benchmark cost, not a subscription bill"
+    : "AI credits for one Intelligence Index task";
+  const priceHead = $("#models-price");
+  priceHead.textContent = personal ? "Plan status" : "Copilot $ / 1M";
+  priceHead.title = personal
+    ? "Included, Check effort, Extra charge, Unavailable or Unknown — and the plan"
+    : "Copilot price per million input / output tokens";
   const onBoard = new Set(view.candidates.map(candidateId));
 
   // The models switched off for us, and the ones nobody has scored, are listed only when the
@@ -86,9 +97,13 @@ export function renderModels(snap) {
     const minutes = loopMinutes(candidate);
     const floor = candidate.speed && candidate.speed.task_minutes_floor_from;
     const first = firstAnswer(candidate);
-    const cr = taskCredits(candidate, view);
+    const cost = taskCost(candidate, view);
     const speed = candidate.speed || {};
     const copilot = candidate.copilot;
+    const route = candidate.personal;
+    const routeText = route
+      ? `${(view.statuses || {})[route.status] || route.status}${route.plan_label ? ` · ${route.plan_label.split(" · ")[0]}` : ""}`
+      : "";
     // A loop under two minutes keeps you in the flow; past six you have gone to do something else.
     const feel = !minutes ? "" : minutes < 2 ? "stay in the flow" : minutes <= 6 ? "a coffee" : "come back later";
     const marks = [
@@ -106,8 +121,8 @@ export function renderModels(snap) {
         <td class="num" data-sort="${candidate.score ?? ""}">${idx(candidate.score)}</td>
         <td class="num dim" data-sort="${agentic(candidate) ?? ""}">${idx(agentic(candidate))}</td>
         <td class="num dim" data-sort="${candidate.frontiercode ?? ""}">${idx(candidate.frontiercode)}</td>
-        <td class="num" data-sort="${cr ?? ""}">${
-          cr === null ? '<span class="dim" title="Artificial Analysis has not priced it">not priced</span>' : credits(cr)
+        <td class="num" data-sort="${cost.value ?? ""}">${
+          cost.value === null ? '<span class="dim" title="Artificial Analysis has not priced it">not priced</span>' : cost.text
         }</td>
         <td class="num" data-sort="${minutes ?? ""}" ${
           floor ? `title="Not timed — ${escapeHtml(EFFORT_NAMES[floor] || floor)} already takes this long"` : ""
@@ -121,16 +136,20 @@ export function renderModels(snap) {
         <td class="num" data-sort="${speed.tokens_per_second ?? ""}">${
           speed.tokens_per_second ? Math.round(speed.tokens_per_second) : "—"
         }</td>
-        <td class="num" data-sort="${copilot ? copilot.output_usd : ""}">${
-          copilot ? `$${copilot.input_usd} / $${copilot.output_usd}` : "—"
-        }</td>
+        ${
+          personal
+            ? `<td data-sort="${escapeHtml(routeText)}">${routeText ? escapeHtml(routeText) : "—"}</td>`
+            : `<td class="num" data-sort="${copilot ? copilot.output_usd : ""}">${
+                copilot ? `$${copilot.input_usd} / $${copilot.output_usd}` : "—"
+              }</td>`
+        }
       </tr>`)
     );
   });
 
   // Sold by GitHub, but nobody has scored it at a named effort: its price is a fact, its
   // quality is not known. Only shown while no time filter is on — it has no time to filter.
-  if (snap.waitFilter === null && snap.showAll) {
+  if (snap.waitFilter === null && snap.showAll && !personal) {
     (view.copilot_only || []).forEach((model) => {
       body.append(
         tag(`<tr class="off${model.key === snap.requestedKey ? " row-focus" : ""}">
@@ -151,13 +170,17 @@ export function renderModels(snap) {
     note.textContent =
       `${rows.length} variants${snap.waitFilter === null ? "" : ` finish a task within ${snap.waitFilter} min`}; ` +
       `${timed} of them with a measured time per task. Every number comes from Artificial Analysis, run ` +
-      `on their own hardware, except the Copilot price. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
+      `on their own hardware${personal ? "; the plan status comes from each plan's public documents" : ", except the Copilot price"}. Time per task is decode time with reasoning included; "≥" marks an effort nobody ` +
       `timed, shown at the time its slower-thinking sibling below already takes. A model with no time ` +
       `at all is not slow — nobody has timed it. Agentic is the mean of AutomationBench and ` +
       `${terminalBenchLabel(view)} — what the subagent is chosen on. ${frontierCodeLabel(view)} ` +
       `(changes a maintainer would merge) is shown for context; no pick is made from it. Pin a variant, ` +
       `then Compare another: the two open side by side on the Map.` +
-      (snap.showAll ? "" : " Models switched off for us, or never scored, appear with the full board.");
+      (snap.showAll
+        ? ""
+        : personal
+        ? " Plan models at an undocumented effort, billed extra or deprecated on AA appear with “Show excluded models for comparison”."
+        : " Models switched off for us, or never scored, appear with the full board.");
   }
   $("#models-agentic").title = `Mean of AutomationBench and ${terminalBenchLabel(view)} — what the subagent is chosen on`;
   $("#models-frontiercode").title = `${frontierCodeLabel(view)}: changes a maintainer would merge — coding context only, no pick is made from it`;
@@ -178,8 +201,11 @@ function renderCodingAlternative(snap) {
   box.hidden = !alt;
   if (!alt) return;
   const label = escapeHtml(alt.version || frontierCodeLabel(view));
+  const personal = isPersonal(view);
   const side = (c) =>
-    `<b>${escapeHtml(c.label)}</b> — ${idx(c.frontiercode)}, ${credits(c.per_task_credits)} credits and ` +
+    `<b>${escapeHtml(c.label)}</b> — ${idx(c.frontiercode)}, ${
+      personal ? `${usd(c.cost_usd)} AA $` : `${credits(c.per_task_credits)} credits`
+    } and ` +
     `${escapeHtml(timeText(c, snap.ceilings))} a task`;
   const lead = `<span class="eyebrow">Coding alternative · today's worker</span> `;
   if (alt.status === "found") {
@@ -192,13 +218,15 @@ function renderCodingAlternative(snap) {
     box.innerHTML =
       lead +
       `On ${label}, ${side(alt.alternative)} against the worker's ${side(alt.pick)}. ` +
-      "Same bounds as the worker: enabled for us, sold and priced, inside its share and patience, at or " +
+      (personal
+        ? "Same bounds as the worker: an included route, priced, within patience, at or "
+        : "Same bounds as the worker: enabled for us, sold and priced, inside its share and patience, at or ") +
       `under the architect.${quicker} <span class="dim">Context only — it changes no pick; the worker is chosen on the Intelligence Index.</span>`;
   } else if (alt.status === "none") {
     box.innerHTML =
       lead +
       `Nothing within the worker's bounds scores higher on ${label} than ${side(alt.pick)}, for no more ` +
-      "credits a task.";
+      (personal ? "per AA task." : "credits a task.");
   } else if (alt.status === "unscored") {
     box.innerHTML = lead + `${escapeHtml(slot.pick.label)} has no ${label} score at this effort, so no coding comparison is made.`;
   } else {

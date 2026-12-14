@@ -20,6 +20,11 @@ export function familyHue(active, key) {
 }
 
 export function plan(view, tier, patience) {
+  // Personal has no tiers: one plan per patience.
+  if (view && view.lens === "personal") {
+    const byPatience = view.plans_by_patience || {};
+    return byPatience[patience] || Object.values(byPatience)[0] || null;
+  }
   const plans = (view && view.plans) || {};
   const byPatience = plans[tier] || Object.values(plans)[0] || {};
   return byPatience[patience] || Object.values(byPatience)[0] || null;
@@ -130,6 +135,7 @@ export function samePicks(a, b) {
 }
 
 export function sameAsTierText(view, tier, patience) {
+  if (view && view.lens === "personal") return "";
   const current = plan(view, tier, patience);
   if (!current || current.pending) return "";
   const twins = (view.budget_tiers || [])

@@ -17,6 +17,39 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.25",
+        "date": "2026-12-14",
+        "title": "Personal subscriptions lens, variant history, and harness compare links",
+        "items": [
+            {
+                "text": "Switch between Organisation Copilot (still the default) and Personal "
+                "(ChatGPT Plus · Codex CLI, Claude Pro · Claude Code, Paid Google AI Pro · "
+                "Antigravity CLI). Personal picks use the same value rules in AA USD per task "
+                "without Copilot credit conversion, strict effort evidence (unconfirmed Codex "
+                "efforts show as Check effort; Fable on Pro shows as Extra charge), session-only "
+                "plan pausing in Subscriptions, and a direct three-plan Bifrost link.",
+                "where": {"panel": "budget"},
+            },
+            {
+                "text": "Variant detail on the Map now includes a collapsed \"Score and cost history\" "
+                "disclosure showing up to five recent milestones per benchmark version without "
+                "comparing across version re-baselines.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "When two compared variants have exact Coding Agent Index runs in two "
+                "different verified harnesses, the comparison links straight to their side-by-side "
+                "control-plane comparison in Bifrost.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "Source chips inside the Sources disclosure now show 7-day and 30-day "
+                "failure counts alongside fixed safe error categories.",
+                "where": {"panel": "method"},
+            },
+        ],
+    },
+    {
         "version": "2.24",
         "date": "2026-12-14",
         "title": "Jump to the map, compare two variants",

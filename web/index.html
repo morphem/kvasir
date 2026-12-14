@@ -11,7 +11,7 @@
      same rule as blinkneuron.eu: an explicit choice wins, otherwise the system setting does. -->
 <script>try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0e14'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' fill='%23e8ecf1' text-anchor='middle'>n</text></svg>">
-<link rel="stylesheet" href="/style.css?v=2.24">
+<link rel="stylesheet" href="/style.css?v=2.25">
 </head>
 <body>
 <div class="wrap">
@@ -54,8 +54,11 @@
         <button class="version-link" id="version-link" type="button" hidden></button></p>
     </div>
     <div class="topbar-right">
-      <div class="eyebrow">Organisation AI credits tier</div>
+      <div class="eyebrow">Audience</div>
+      <div class="tier-tabs lens-tabs" id="lens-tabs" role="radiogroup" aria-label="Audience"></div>
+      <div class="eyebrow" id="tier-eyebrow" style="margin-top:.9rem">Organisation AI credits tier</div>
       <div class="tier-tabs" id="tier-tabs" role="radiogroup" aria-label="AI credits tier"></div>
+      <p class="plans-line" id="plans-line" hidden></p>
       <div class="eyebrow" style="margin-top:.9rem">How long one loop may take</div>
       <div class="tier-tabs" id="patience-tabs" role="radiogroup" aria-label="Patience"></div>
       <p id="tier-note"></p>
@@ -70,7 +73,7 @@
   <section id="verdicts-section">
     <div class="section-head tight">
       <div>
-        <div class="eyebrow">Today's verdict</div>
+        <div class="eyebrow">Today's verdict <span class="badge lens-badge" id="verdict-badge"></span></div>
         <p id="verdict-sub"></p>
       </div>
       <div class="controls">
@@ -133,6 +136,9 @@
   </section>
 
   <section id="budget-section" data-panel="budget" hidden="until-found">
+    <!-- Personal: the three plans, their evidence and the session-only pause. Same panel id. -->
+    <div id="subscriptions" hidden></div>
+    <div id="budget-org">
     <div class="eyebrow">A day on this tier</div>
     <h2 id="budget-title"></h2>
     <p class="dim" id="budget-verdict" style="margin:.5rem 0 0;max-width:80ch"></p>
@@ -147,6 +153,7 @@
       </table>
     </div>
     <p class="dim" id="budget-assumptions" style="margin:1rem 0 0;font-size:.85rem"></p>
+    </div>
     <!-- Read on demand from the verdict log. Hidden with the full board open: the log records
          only the default board. -->
     <details class="fold" id="verdict-change">
@@ -183,7 +190,7 @@
           <th class="num" data-component title="FrontierCode-AA: changes a maintainer would merge">FrontierCode</th>
           <th class="num" data-component title="Terminal-Bench, run inside the harness">Terminal</th>
           <th class="num" data-component title="SWE-Atlas-QnA-AA: questions about a repository">Repo Q&amp;A</th>
-          <th class="num" title="AI credits for one run, from Artificial Analysis's pay-per-token cost">Credits / run</th>
+          <th class="num" id="agents-cost" title="AI credits for one run, from Artificial Analysis's pay-per-token cost">Credits / run</th>
           <th class="num" title="Wall time of one run, in minutes">Min / run</th>
           <th class="num" title="Agent steps in one run">Steps</th>
           <th class="num" title="Share of attempts a safety refusal handed to another model to finish">Fallback</th>
@@ -216,12 +223,12 @@
           <th class="num" title="Artificial Analysis Intelligence Index">Intelligence</th>
           <th class="num" id="models-agentic" title="Mean of AutomationBench and Terminal-Bench — what the subagent is chosen on">Agentic</th>
           <th class="num" id="models-frontiercode" title="FrontierCode-AA 2.0: coding context only — no pick is made from it">FrontierCode</th>
-          <th class="num" title="AI credits for one Intelligence Index task">Credits / task</th>
+          <th class="num" id="models-cost" title="AI credits for one Intelligence Index task">Credits / task</th>
           <th class="num" title="Minutes one Intelligence Index task takes, reasoning included — the length of one loop">Min / task</th>
           <th data-nosort></th>
           <th class="num" title="Seconds to the first answer token, thinking time included">First answer</th>
           <th class="num" title="Output tokens per second">Types</th>
-          <th class="num" title="Copilot price per million input / output tokens">Copilot $ / 1M</th>
+          <th class="num" id="models-price" title="Copilot price per million input / output tokens">Copilot $ / 1M</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -293,6 +300,6 @@
     <button class="toggle primary" id="news-ok" type="button">Got it</button>
   </div>
 </dialog>
-<script type="module" src="/app.js?v=2.24"></script>
+<script type="module" src="/app.js?v=2.25"></script>
 </body>
 </html>

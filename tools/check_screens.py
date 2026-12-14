@@ -18,7 +18,16 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 from kvasir import db
-from kvasir.collectors import aa_agents, artificialanalysis, copilot, livenerf, stupidlevel
+from kvasir.collectors import (
+    aa_agents,
+    artificialanalysis,
+    copilot,
+    livenerf,
+    personal_chatgpt,
+    personal_claude,
+    personal_google,
+    stupidlevel,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -44,6 +53,31 @@ def seed_archive(db_path: str, cold: bool = False) -> None:
     ):
         rows, meta = collector.parse((FIXTURES / filename).read_text(encoding="utf-8"))
         readings.append((collector.SOURCE, rows, meta))
+
+    if not cold:
+        for collector, args in (
+            (
+                personal_chatgpt,
+                (
+                    (FIXTURES / "plan-codex-pricing.md").read_text(encoding="utf-8"),
+                    (FIXTURES / "plan-codex-models.md").read_text(encoding="utf-8"),
+                ),
+            ),
+            (
+                personal_claude,
+                (
+                    (FIXTURES / "plan-claude-model-config.md").read_text(encoding="utf-8"),
+                    (FIXTURES / "plan-claude-pro.html").read_text(encoding="utf-8"),
+                    (FIXTURES / "plan-claude-fable.html").read_text(encoding="utf-8"),
+                ),
+            ),
+            (
+                personal_google,
+                ((FIXTURES / "plan-antigravity-models.md").read_text(encoding="utf-8"),),
+            ),
+        ):
+            rows, meta = collector.parse(*args)
+            readings.append((collector.SOURCE, rows, meta))
 
     for source, rows, meta in readings:
         started = db.now_iso()
@@ -148,6 +182,31 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
     page.locator('#compare [data-action="clear-compare"]').click()
     if page.locator("#compare").is_visible():
         report("Clear comparison did not hide #compare.")
+
+    # Personal lens: switch to Personal, open Subscriptions, verify zero credits & pause works.
+    page.goto(f"{url}/?lens=personal#budget")
+    page.locator("#version-link").wait_for()
+    page.locator("#subscriptions").wait_for()
+    if page.locator("#verdict-change").is_visible():
+        report("Personal lens showed the organisation verdict log.")
+    tab_label = page.locator('#section-tabs [data-panel="budget"]').text_content() or ""
+    if "Subscriptions" not in tab_label:
+        report(f"Personal budget tab label is {tab_label!r}, expected Subscriptions.")
+    if page.locator(".sub-card").count() != 3:
+        report(f"Expected 3 subscription cards in Personal, found {page.locator('.sub-card').count()}.")
+    overflow_p = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
+    if overflow_p:
+        report(f"Personal Subscriptions overflows horizontally at {width}x{height}.")
+    path = output / f"personal-{suffix}.png"
+    page.screenshot(path=path, animations="disabled")
+    print(path.name)
+    # Pause one plan and confirm the button toggles cleanly.
+    pause_btn = page.locator("#subscriptions [data-pause]").first
+    pause_btn.click()
+    page.wait_for_function(
+        "() => document.querySelector('#subscriptions [data-pause]')?.getAttribute('aria-pressed') === 'true'",
+        timeout=5_000,
+    )
     # Leave the next capture on the default panel.
     page.evaluate("localStorage.clear()")
 

@@ -80,10 +80,11 @@ def _reason(key: str, sold: set[str] | None, disabled: list[str]) -> str | None:
     return None
 
 
-def _view(row: dict, credit_usd: float) -> dict:
+def _view(row: dict, credit_usd: float | None) -> dict:
+    """One run. `credit_usd` None is the Personal lens: dollars per run, and no credit field."""
     cost = row.get("cost_uusd")
     wall = row.get("wall_seconds")
-    return {
+    view = {
         "key": row["model_key"],
         "effort": row["effort"],
         "effort_label": EFFORT_LABELS.get(row["effort"], row["effort"]),
@@ -95,7 +96,7 @@ def _view(row: dict, credit_usd: float) -> dict:
         "components": row.get("components") or {},
         "cost_uusd": cost,
         "cost_usd": None if cost is None else round(cost / 1_000_000, 4),
-        "per_run_credits": None if cost is None else round(cost / 1_000_000 / credit_usd, 1),
+        "per_run_credits": None if cost is None or credit_usd is None else round(cost / 1_000_000 / credit_usd, 1),
         "wall_minutes": None if not wall else round(wall / 60, 1),
         "steps": row.get("steps"),
         "cache_hit_rate": row.get("cache_hit_rate"),
@@ -103,6 +104,9 @@ def _view(row: dict, credit_usd: float) -> dict:
         "compare_url": bifrost_url(row.get("harness")),
         "bifrost_id": bifrost_id(row.get("harness")),
     }
+    if credit_usd is None:
+        del view["per_run_credits"]
+    return view
 
 
 def _named(rows: list[dict]) -> list[dict]:
@@ -122,7 +126,7 @@ def _best(rows: list[dict]) -> dict | None:
     )
 
 
-def agent_run(rows: list[dict], key: str, effort: str, credit_usd: float) -> dict:
+def agent_run(rows: list[dict], key: str, effort: str, credit_usd: float | None) -> dict:
     """The card line for one pick: its own run, or the nearest measured effort of its model."""
     named = [row for row in _named(rows) if row["model_key"] == key]
     exact = _best([row for row in named if row["effort"] == effort])
@@ -144,7 +148,7 @@ def agent_run(rows: list[dict], key: str, effort: str, credit_usd: float) -> dic
     }
 
 
-def annotate(plans: dict, rows: list[dict], credit_usd: float) -> None:
+def annotate(plans: dict, rows: list[dict], credit_usd: float | None) -> None:
     """Give every role pick of every plan its coding agent line. Changes no pick."""
     if not rows:
         return
@@ -156,7 +160,7 @@ def annotate(plans: dict, rows: list[dict], credit_usd: float) -> None:
                     slot["agent_run"] = agent_run(rows, pick["key"], pick["effort"], credit_usd)
 
 
-def _spread(rows: list[dict], reasons: dict[str, str | None]) -> dict | None:
+def _spread(rows: list[dict], reasons: dict[tuple[str, str], str | None]) -> dict | None:
     """One model at one effort in many harnesses, one of them Copilot's: how much the harness moves it."""
     by_variant: dict[tuple[str, str], list[dict]] = {}
     for row in rows:
@@ -170,7 +174,7 @@ def _spread(rows: list[dict], reasons: dict[str, str | None]) -> dict | None:
         return None
     # A model we can start first, then the widest comparison.
     (key, effort), group = max(
-        tested, key=lambda item: (reasons.get(item[0][0]) is None, len(item[1]), item[0])
+        tested, key=lambda item: (reasons.get(item[0]) is None, len(item[1]), item[0])
     )
     ranked = sorted(group, key=lambda r: -r["score"])
     copilot = next(row for row in ranked if row.get("copilot_harness"))
@@ -195,15 +199,28 @@ def block(
     versions: list[dict],
     sold: set[str] | None,
     disabled: list[str],
-    credit_usd: float,
+    credit_usd: float | None,
     show_all: bool = False,
+    reason_of=None,
 ) -> dict | None:
     """The tab: the table (best harness per variant we can start, plus Copilot's own harness),
-    the best agent we can start, the harness spread and the rows the source never identified."""
+    the best agent we can start, the harness spread and the rows the source never identified.
+
+    `reason_of(key, effort)` replaces the Copilot rule (the Personal lens): it returns why that
+    variant cannot be started on the plans, or None. Then Copilot CLI rows get no extra place in
+    the default table, and `credit_usd` is None, so no credit field is written.
+    """
     if not rows:
         return None
     named = _named(rows)
-    reasons = {row["model_key"]: _reason(row["model_key"], sold, disabled) for row in named}
+    personal = reason_of is not None
+    known = True if personal else sold is not None
+    reasons = {
+        (row["model_key"], row["effort"]): reason_of(row["model_key"], row["effort"])
+        if personal
+        else _reason(row["model_key"], sold, disabled)
+        for row in named
+    }
     best: dict[tuple[str, str], dict] = {}
     for row in named:
         variant = (row["model_key"], row["effort"])
@@ -213,8 +230,11 @@ def block(
     table = []
     default_count = 0
     for row in named:
-        reason = reasons[row["model_key"]]
-        shown = reason is None and (best[(row["model_key"], row["effort"])] is row or row.get("copilot_harness"))
+        variant = (row["model_key"], row["effort"])
+        reason = reasons[variant]
+        shown = reason is None and (
+            best[variant] is row or (row.get("copilot_harness") and not personal)
+        )
         default_count += bool(shown)
         if not (shown or show_all):
             continue
@@ -230,11 +250,11 @@ def block(
 
     # With no Copilot model list yet, nothing is known to be startable: the default view names
     # no leader. The full board (`show_all`) still compares every row.
-    startable = [row for row in named if reasons[row["model_key"]] is None]
-    top = _best(startable) if (sold is not None or show_all) else None
+    startable = [row for row in named if reasons[(row["model_key"], row["effort"])] is None]
+    top = _best(startable) if (known or show_all) else None
     return {
         "benchmark_version": meta.get("benchmark_version"),
-        "availability_known": sold is not None,
+        "availability_known": known,
         "version_history": versions,
         "as_of": meta.get("as_of"),
         "captured_at": meta.get("captured_at"),

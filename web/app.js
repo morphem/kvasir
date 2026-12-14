@@ -8,10 +8,11 @@ import { $, focusRegion, reducedMotion, scrollBehavior } from "./js/dom.js";
 import { ceilingsOf } from "./js/format.js";
 import { MAX_FAMILIES, candidateId, findCandidate, plan } from "./js/view.js";
 import {
-  CHARTS, PANELS, PANEL_STORAGE_KEY, currentPanel, readUrl, renderTabs, showPanel, storedPanel,
+  CHARTS, LENSES, PANELS, PANEL_STORAGE_KEY, currentPanel, readUrl, relabelTabs, renderTabs, shareSearch, showPanel,
+  storedPanel,
 } from "./js/navigation.js";
 import { initNews, initTheme, loadNews, store, stored } from "./js/shell.js";
-import { initVerdicts, renderPatienceTabs, renderTierTabs, renderVerdicts } from "./js/verdict.js";
+import { initVerdicts, renderLensTabs, renderPatienceTabs, renderTierTabs, renderVerdicts } from "./js/verdict.js";
 import { initBudget, renderBudget } from "./js/budget.js";
 import {
   hideTip, initMap, renderChartDetail, renderCompare, renderFamilyPicker, renderLadder, renderMap, renderMapTabs,
@@ -29,6 +30,11 @@ const requestedKey = url.model;
 
 const state = {
   view: null,
+  // The audience: "organisation" (always the landing view on "/") or "personal". Committed only
+  // together with the answer that belongs to it, so a slow response can never relabel one
+  // audience's picks as the other's.
+  lens: "organisation",
+  paused: new Set(), // Personal plans the reader paused for this session; never stored or shared
   showAll: false,
   tier: null,
   patience: null,
@@ -51,6 +57,8 @@ function snapshot() {
   const speeds = view.candidates.map((c) => c.speed).filter(Boolean);
   return Object.freeze({
     view,
+    lens: state.lens,
+    paused: Object.freeze([...state.paused]),
     current: plan(view, state.tier, state.patience),
     tier: state.tier,
     patience: state.patience,
@@ -95,7 +103,9 @@ function renderMapPanel(snap = snapshot()) {
 function renderAll({ animate = false } = {}) {
   if (!state.view) return;
   renderTabs();
+  relabelTabs(state.lens);
   const snap = snapshot();
+  renderLensTabs(snap);
   renderTierTabs(snap);
   renderPatienceTabs(snap);
   renderFreshness(snap);
@@ -156,7 +166,34 @@ function renderComparison() {
   renderModels(snap);
 }
 
+/* The address follows the audience, patience and full board, so a link reproduces the view —
+   except a paused plan: a shared link restores all three. */
+function syncUrl() {
+  const search = shareSearch({
+    lens: state.lens,
+    patience: state.patience,
+    showAll: state.showAll,
+    model: requestedKey,
+    map: url.map,
+    market: url.market,
+  });
+  if (search !== location.search) history.replaceState(null, "", `${location.pathname}${search}${location.hash}`);
+}
+
 const actions = {
+  setLens(id) {
+    if (!LENSES.includes(id) || id === state.lens) return;
+    // The full board is a hypothetical of one audience; it never carries over to the other.
+    setShowAll(false);
+    load({ lens: id, animate: true });
+  },
+  togglePause(id) {
+    if (state.lens !== "personal") return;
+    const paused = new Set(state.paused);
+    if (paused.has(id)) paused.delete(id);
+    else paused.add(id);
+    load({ paused, animate: true, refocusPause: id });
+  },
   setTier(id) {
     if (state.tier === id) return;
     state.tier = id;
@@ -167,6 +204,7 @@ const actions = {
     if (state.patience === id) return;
     state.patience = id;
     store(PATIENCE_STORAGE_KEY, id);
+    syncUrl();
     rerender();
   },
   /* From a verdict card: open the Map on that exact variant, keep the chosen chart, and put
@@ -260,8 +298,16 @@ function setShowAll(showAll) {
   $("#toggle-all").setAttribute("aria-pressed", String(showAll));
 }
 
-async function fetchView(showAll) {
-  const response = await fetch(`/api/view${showAll ? "?all=1" : ""}`, { cache: "no-store" });
+async function fetchView(lens, showAll, paused) {
+  const params = new URLSearchParams();
+  if (lens === "personal") {
+    params.set("lens", "personal");
+    if (paused.size) params.set("pause", [...paused].sort().join(","));
+  }
+  if (showAll) params.set("all", "1");
+  const query = params.toString();
+  const response = await fetch(`/api/view${query ? `?${query}` : ""}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
@@ -271,10 +317,14 @@ function absentModel(view, key) {
   const excluded = (view.excluded || []).find((c) => c.key === key);
   const market = (view.market || []).find((m) => m.key === key);
   const sold = (view.copilot_only || []).find((m) => m.key === key);
-  if (excluded) return { key, label: excluded.label.split(" · ")[0], reason: excluded.unavailable_reason, open: true };
-  if (market) return { key, label: market.label.split(" · ")[0], reason: market.reason, open: true };
-  if (sold) return { key, label: sold.label, reason: "sold by Copilot but not scored at a named effort", open: true };
-  return { key, label: null, reason: null, open: false };
+  // In Organisation, a model a Personal plan includes gets a deliberate link to that lens.
+  const personal = view.lens !== "personal" && (view.personal_keys || []).includes(key);
+  if (excluded) {
+    return { key, label: excluded.label.split(" · ")[0], reason: excluded.unavailable_reason, open: true, personal };
+  }
+  if (market) return { key, label: market.label.split(" · ")[0], reason: market.reason, open: true, personal };
+  if (sold) return { key, label: sold.label, reason: "sold by Copilot but not scored at a named effort", open: true, personal };
+  return { key, label: null, reason: null, open: false, personal };
 }
 
 /* A refresh that no longer carries a compared variant ends the comparison and says so. The
@@ -293,10 +343,27 @@ function dropLostComparison(view) {
 
 let viewRequest = 0;
 
-async function load({ animate = false, initial = false } = {}) {
+async function load({ animate = false, initial = false, lens = state.lens, paused = state.paused, refocusPause = null } = {}) {
   const request = ++viewRequest;
-  const view = await fetchView(state.showAll);
-  if (request !== viewRequest) return;
+  const switching = lens !== state.lens;
+  let view;
+  try {
+    view = await fetchView(lens, state.showAll, paused);
+  } catch {
+    // Keep the previous, labelled view, and put the switches back to what it answers.
+    if (request === viewRequest && state.view) renderAll();
+    return;
+  }
+  // A late answer, or an answer for another audience, is dropped: it must never relabel the
+  // picks on screen.
+  if (request !== viewRequest || (view.lens || "organisation") !== lens) return;
+  state.lens = lens;
+  state.paused = new Set(lens === "personal" ? paused : []);
+  if (switching) {
+    state.pinned = null;
+    state.against = null;
+    state.modelNote = null;
+  }
 
   // A link from Edda (?model=<key>) selects that model. The default verdict stays as it is:
   // a key the default board does not show gets a note and an explicit button, never a silent
@@ -318,7 +385,7 @@ async function load({ animate = false, initial = false } = {}) {
   state.view = view;
 
   const plans = view.plans || {};
-  if (!plans[state.tier]) {
+  if (view.lens !== "personal" && !plans[state.tier]) {
     const remembered = stored(TIER_STORAGE_KEY);
     state.tier = remembered && plans[remembered] ? remembered : view.default_tier;
   }
@@ -334,10 +401,16 @@ async function load({ animate = false, initial = false } = {}) {
   const levels = (view.patience || []).map((p) => p.id);
   if (!levels.includes(state.patience)) {
     const remembered = stored(PATIENCE_STORAGE_KEY);
-    state.patience = levels.includes(remembered) ? remembered : view.default_patience;
+    state.patience = levels.includes(url.patience)
+      ? url.patience
+      : levels.includes(remembered)
+      ? remembered
+      : view.default_patience;
   }
+  syncUrl();
 
   renderAll({ animate: animate && !reducedMotion() });
+  if (refocusPause) $(`#subscriptions [data-pause="${CSS.escape(refocusPause)}"]`)?.focus();
   if (initial && requestedKey && currentPanel() === "models") {
     $("#models tbody .row-focus")?.scrollIntoView({ block: "center", inline: "nearest" });
   }
@@ -350,9 +423,14 @@ $("#toggle-all").addEventListener("click", () => {
   load();
 });
 
+// The address may ask for Personal, a patience and the full board. A saved choice never does:
+// "/" always opens on Organisation.
+state.lens = url.lens;
+if (url.all) setShowAll(true);
+
 initTheme();
 initVerdicts(actions);
-initBudget();
+initBudget(actions);
 initMap(actions);
 initModels(actions);
 initNews({

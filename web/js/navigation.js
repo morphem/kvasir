@@ -38,15 +38,48 @@ export function resolvePanel(id) {
   return { panel: PANELS.some((panel) => panel.id === id) ? id : PANELS[0].id, legacy: null };
 }
 
-/* What the address asks for: a model (from Edda), a chart and the market overlay. */
+/* The two audiences. Organisation is the landing view on "/" and is never replaced by a saved
+   choice: Personal opens only from the radio or from an address that says lens=personal. */
+export const LENSES = ["organisation", "personal"];
+export const PATIENCE_IDS = ["fast", "balanced", "any"];
+/* The panel's visible name per audience; its id never changes. */
+export const PANEL_LABELS = { personal: { budget: "Subscriptions" } };
+
+export function panelLabel(id, lens) {
+  const panel = PANELS.find((p) => p.id === id);
+  return (PANEL_LABELS[lens] && PANEL_LABELS[lens][id]) || (panel ? panel.label : id);
+}
+
+/* What the address asks for: a model (from Edda), a chart, the market overlay, the audience,
+   the patience and the full board. Unknown values are ignored, never guessed. */
 export function readUrl(search) {
   const params = new URLSearchParams(search);
   const map = params.get("map");
+  const patience = params.get("patience");
   return {
     model: params.get("model"),
     map: Object.hasOwn(CHARTS, map || "") ? map : null,
     market: params.get("market") === "1",
+    lens: params.get("lens") === "personal" ? "personal" : "organisation",
+    patience: PATIENCE_IDS.includes(patience) ? patience : null,
+    all: params.get("all") === "1",
   };
+}
+
+/* The address for the current view, to share. Paused plans are never in it: a shared link
+   restores all three plans. Organisation keeps its old addresses: no lens, no patience. */
+export function shareSearch({ lens, patience, showAll, model, map, market }) {
+  const params = new URLSearchParams();
+  if (lens === "personal") {
+    params.set("lens", "personal");
+    if (PATIENCE_IDS.includes(patience)) params.set("patience", patience);
+  }
+  if (showAll) params.set("all", "1");
+  if (model) params.set("model", model);
+  if (map) params.set("map", map);
+  if (market) params.set("market", "1");
+  const text = params.toString();
+  return text ? `?${text}` : "";
 }
 
 /* A changelog entry's "show me" label: the panel, and the chart or the legacy part. */
@@ -117,6 +150,13 @@ export function showPanel(id, { scroll = false } = {}) {
   }
   if (legacy) revealLegacy(legacy);
   return known;
+}
+
+/* The tab names for one audience: Budget reads "Subscriptions" in Personal. */
+export function relabelTabs(lens) {
+  document.querySelectorAll("#section-tabs .tab").forEach((tab) => {
+    tab.textContent = panelLabel(tab.dataset.panel, lens);
+  });
 }
 
 export function renderTabs() {

@@ -1,6 +1,6 @@
 """The HTTP surface, served from an archive the test filled in."""
 
-from conftest import fixture, september_board
+from conftest import fixture, plan_readings, september_board
 from fastapi.testclient import TestClient
 
 from kvasir import db
@@ -25,6 +25,12 @@ def seed():
         db.log_run(
             settings.db_path, module.SOURCE, started, True, changed, len(rows), None, snapshot_id
         )
+    for module, rows, meta in plan_readings():
+        started = db.now_iso()
+        snapshot_id, changed = db.archive(settings.db_path, module.SOURCE, rows, meta)
+        db.log_run(
+            settings.db_path, module.SOURCE, started, True, changed, len(rows), None, snapshot_id
+        )
 
 
 def client() -> TestClient:
@@ -37,8 +43,12 @@ def test_health_reports_every_source():
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
-    # AI Stupid Level is retired; the coding agent index and LiveNerf are polled like the others.
-    assert set(body["sources"]) == {"artificialanalysis", "copilot", "aa-agents", "livenerf"}
+    # AI Stupid Level is retired; the coding agent index, LiveNerf and the three Personal plan
+    # sources are polled like the others.
+    assert set(body["sources"]) == {
+        "artificialanalysis", "copilot", "aa-agents", "livenerf",
+        "plan-chatgpt-plus", "plan-claude-pro", "plan-google-ai-pro",
+    }
 
 
 def test_view_is_one_consistent_payload():

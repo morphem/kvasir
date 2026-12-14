@@ -94,3 +94,10 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
   - **Step 1 (in progress):** EXP-03 §3 (failure categories, `source_run` migration, 7d/30d counts, 1× 5-min transient retry), §4 (remove dead AISL polling & `KV_ASL_KEY`), §2 (`URLSearchParams` Bifrost link validation + 2-variant harness compare link), §5 (on-demand "Score and cost history" in `#chart-detail`).
   - **Step 2 (next):** EXP-02 Stage 2 (Personal 3×$20 lens built on the new collector observability/retry layer) + unified `v2.25` changelog + full `tools/x1-run` verification.
 - **Deferred:** Edda lifecycle shutdown notices (pending Edda exporting `vendorId` and typed lifecycle events).
+
+## [2026-12-14 13:12] Controller | NOTE v2.25 LANDED (EXP-03 + EXP-02 Stage 2)
+
+- **Completed on `main`:**
+  - **Step 1 (`60b04fc`):** EXP-03 §2 (`URLSearchParams` Bifrost link validation + 2-variant harness compare link), §3 (safe failure categories, `source_run` migration, 7d/30d counts, 1× 5-min transient retry), §4 (dead AISL polling & `KV_ASL_KEY` removal), §5 (on-demand "Score and cost history" in `#chart-detail`).
+  - **Step 2 (`v2.25`):** EXP-02 Stage 2 Personal 3×$20 subscriptions lens (3 live `.md` plan collectors + reviewed Codex effort extract under strict policy, 48-hour evidence grace period, AA off-board recovery for Personal models, Option C planner in `AA $/task` without Copilot credits, `Organisation Copilot | Personal` switch, `Subscriptions` tab with session-only plan pause, verified Bifrost `#mode=ind` 3-plan link, unified `2.25` changelog).
+- **Verification:** `278` pytest tests passing (all 9 Organisation plans unchanged) and `tools/x1-run` (`20261214-141124-6ca4ce`, 26 s, zero browser errors, Organisation + Personal desktop & `390×844` screenshots visually verified). Ready to push and deploy `v2.25`.

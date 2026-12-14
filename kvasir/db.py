@@ -494,7 +494,8 @@ def source_status(db_path: str, now: datetime | None = None) -> dict[str, dict]:
                       SUM(CASE WHEN started_at>=? THEN 1 ELSE 0 END) AS runs_7d,
                       SUM(CASE WHEN started_at>=? AND ok=0 THEN 1 ELSE 0 END) AS failures_7d,
                       SUM(CASE WHEN started_at>=? THEN 1 ELSE 0 END) AS runs_30d,
-                      SUM(CASE WHEN started_at>=? AND ok=0 THEN 1 ELSE 0 END) AS failures_30d
+                      SUM(CASE WHEN started_at>=? AND ok=0 THEN 1 ELSE 0 END) AS failures_30d,
+                      MAX(CASE WHEN ok=1 THEN started_at END) AS last_success
                FROM source_run GROUP BY source""",
             (since_7d, since_7d, since_30d, since_30d),
         ):
@@ -506,6 +507,7 @@ def source_status(db_path: str, now: datetime | None = None) -> dict[str, dict]:
                 "failures_7d": row["failures_7d"],
                 "runs_30d": row["runs_30d"],
                 "failures_30d": row["failures_30d"],
+                "last_success": row["last_success"],
                 "consecutive_failures": 0,
             }
         # The streak is every failure after the newest success, by id: two runs inside one

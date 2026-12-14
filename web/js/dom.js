@@ -65,6 +65,19 @@ export function bar(fraction, tone) {
   return `<span class="meter"><i class="${tone}" style="width:${width}%"></i></span>`;
 }
 
+/* A variant's route in the Personal lens: its plan status, and the plan and client it runs on. */
+export function routeBadge(candidate, statuses = {}) {
+  const route = candidate && candidate.personal;
+  if (!route) return "";
+  const cls = route.eligible ? "ok" : route.status === "unavailable" ? "bad" : "warn";
+  const status = statuses[route.status] || route.status;
+  const where = route.plan_label ? ` · ${route.plan_label}` : "";
+  const why = route.reason ? ` title="${escapeHtml(route.reason)}"` : "";
+  return `<span class="badge ${cls}"${why}>${escapeHtml(status + where)}${
+    route.deprecated ? " · deprecated on AA" : route.paused ? " · paused" : ""
+  }</span>`;
+}
+
 export function copilotBadge(copilot) {
   if (!copilot) return '<span class="badge warn">not in Copilot</span>';
   return `<span class="badge ok">Copilot · $${copilot.input_usd}/$${copilot.output_usd} per 1M</span>`;

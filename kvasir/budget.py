@@ -328,19 +328,24 @@ def quick_option(pick: dict, candidates: list[dict]) -> dict | None:
     return max(quick, key=lambda c: (c["score"], -c["cost_uusd"]), default=None)
 
 
-def _coding_view(candidate: dict, credit_usd: float) -> dict:
+def _coding_view(candidate: dict, credit_usd: float | None) -> dict:
+    """`credit_usd` None is the Personal lens: dollars per AA task, and no credit field at all."""
     speed = candidate.get("speed") or {}
-    return {
+    view = {
         "key": candidate["key"],
         "effort": candidate["effort"],
         "label": candidate["label"],
         "effort_label": candidate.get("effort_label"),
         "frontiercode": candidate.get("frontiercode"),
-        "per_task_credits": round(credits_for(candidate["cost_uusd"], credit_usd), 1),
         "task_minutes": loop_minutes(candidate),
         "task_seconds": loop_seconds(candidate),
         "task_minutes_floor_from": speed.get("task_minutes_floor_from"),
     }
+    if credit_usd is None:
+        view["cost_usd"] = candidate.get("cost_usd")
+    else:
+        view["per_task_credits"] = round(credits_for(candidate["cost_uusd"], credit_usd), 1)
+    return view
 
 
 def coding_alternative(
@@ -348,8 +353,8 @@ def coding_alternative(
     candidates: list[dict],
     architect: dict | None,
     ceiling: float | None,
-    per_task_credits: float,
-    credit_usd: float,
+    per_task_credits: float | None,
+    credit_usd: float | None,
 ) -> dict:
     """Context for the worker, never a pick: a variant that codes better for no more money.
 
@@ -359,6 +364,8 @@ def coding_alternative(
     the worker's and costs no more per task; ties go to the cheaper variant, then key and
     effort. "Faster" is claimed only when both times were measured, never from a floor. The
     Coding Agent Index components are a different measurement and are never mixed in.
+    With `credit_usd` None (the Personal lens) there is no share: the pool is the eligible
+    routes, and the views carry dollars per AA task instead of credits.
     """
     if pick is None or pick.get("frontiercode") is None:
         return {"status": "unscored", "pick": None if pick is None else _coding_view(pick, credit_usd)}
@@ -370,7 +377,7 @@ def coding_alternative(
         and c["cost_uusd"] <= pick["cost_uusd"]
         and (architect is None or _below(architect, c))
         and quick_enough(c, ceiling)
-        and _fits(c, per_task_credits, credit_usd)
+        and (credit_usd is None or _fits(c, per_task_credits, credit_usd))
     ]
     best = min(pool, key=lambda c: (-c["frontiercode"], c["cost_uusd"], c["key"], c["effort"]), default=None)
     out = {"status": "none" if best is None else "found", "pick": _coding_view(pick, credit_usd)}

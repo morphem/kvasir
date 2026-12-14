@@ -6,7 +6,7 @@
    assumed credit rate. Every source, with its link, age and next poll, is in the disclosure
    under the cards, and its summary says how many are current. */
 
-import { ago, ceilingText, dayMonth, frontierCodeLabel, num, terminalBenchLabel, until } from "./format.js";
+import { ago, ceilingText, dayMonth, frontierCodeLabel, isPersonal, num, terminalBenchLabel, until } from "./format.js";
 import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
 
 /* AI Stupid Level is retired (its data API became paid-only on 2026-11-26). Its last reading
@@ -79,7 +79,7 @@ export function renderFreshness(snap) {
     all.append(sourceChip(source, { full: true }));
   });
   // The tier layer divides by this rate: when GitHub's sentence did not parse, say so up front.
-  if (view.ready && !view.credit_usd_verified) {
+  if (!isPersonal(view) && view.ready && !view.credit_usd_verified && view.credit_usd != null) {
     alerts.append(
       tag(`<span class="chip" title="GitHub's pricing page did not give the rate today; the tiers use the assumed one">
         <i class="dot stale"></i>Credit rate assumed
@@ -287,6 +287,41 @@ export function renderMethod(snap) {
       p.worker === null ? `${p.label} (no limit)` : `${p.label} (${ceilingText(p.worker)})`
     )
     .join(", ");
+  const personal = isPersonal(view);
+  const rolesText = personal
+    ? `Three roles without monthly credit shares. The architect takes the highest Intelligence Index
+      among eligible included variants, the worker climbs the value ladder within patience while a
+      point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)} and never scores or costs more
+      than the architect, and a quicker effort of the worker's model is named for mechanical work.
+      Pause any plan in Subscriptions to recompute every role without it for this session.`
+    : `Three roles. The architect and the worker are sized on a small base day inside the tier,
+      split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
+      the architect takes the best model its share affords, the worker climbs the value ladder while
+      a point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}, and never scores or costs more
+      than the architect. For mechanical work the worker's card names a quicker effort of the same
+      model — one that takes half the time or less. The rest of the tier's daily credits is shown as
+      throughput: more runs, not dearer models.`;
+  const availText = personal
+    ? `Personal eligibility comes from public documentation for each plan's native client
+      (ChatGPT Plus · Codex CLI, Claude Pro · Claude Code, Paid Google AI Pro · Antigravity CLI).
+      Only variants with confirmed plan inclusion and a client-documented effort take a role;
+      unconfirmed efforts show as Check effort and pay-as-you-go extras (such as Fable on Pro) show
+      as Extra charge. Verified evidence stays valid for ${num(view.grace_hours)} hours after a
+      successful check.`
+    : `The board is limited to models we can actually start: a model has to appear on GitHub's
+      Copilot pricing page, and not be one this organisation has switched off
+      (${escapeHtml(disabled || "none")}). A model Artificial Analysis has scored but not yet priced is
+      shown but never planned. Anything else is collected and archived, but never recommended — the
+      switch above the verdict opens the full board so the cost of that restriction stays visible.`;
+  const moneyText = personal
+    ? `Benchmark costs: Personal shows Artificial Analysis's pay-per-token USD per Intelligence Index
+      task and per coding agent run separately. Neither is converted into Copilot credits and neither
+      measures remaining subscription quota.`
+    : `Credits: 1 AI credit = $${view.credit_usd.toFixed(2)}, ${
+        view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
+      } GitHub's pricing page${
+        view.credit_usd_quote ? `: <i class="dim">“${escapeHtml(view.credit_usd_quote)}”</i>` : ""
+      }`;
   method.innerHTML = `
     <div>Quality, cost and time come from Artificial Analysis — Intelligence Index
       v${escapeHtml(view.benchmark_version || "?")}, the cost of one index task, and the time one task
@@ -303,13 +338,7 @@ export function renderMethod(snap) {
           : " This archive holds no reading of it."
       }`
       }</div>
-    <div>Three roles. The architect and the worker are sized on a small base day inside the tier,
-      split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
-      the architect takes the best model its share affords, the worker climbs the value ladder while
-      a point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}, and never scores or costs more
-      than the architect. For mechanical work the worker's card names a quicker effort of the same
-      model — one that takes half the time or less. The rest of the tier's daily credits is shown as
-      throughput: more runs, not dearer models.</div>
+    <div>${rolesText}</div>
     <div>The subagent is what the architect hands a sub-task to and does not watch. It is chosen on
       Artificial Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench
       (multi-step work across tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal),
@@ -328,11 +357,7 @@ export function renderMethod(snap) {
       clock. A variant nobody has timed cannot take a loop role while a limit is set — nothing says
       it keeps to it — and the card names it; at Any pace it competes. An untimed effort is held to
       the time of a lower effort of the same model when that one was timed.</div>
-    <div>The board is limited to models we can actually start: a model has to appear on GitHub's
-      Copilot pricing page, and not be one this organisation has switched off
-      (${escapeHtml(disabled || "none")}). A model Artificial Analysis has scored but not yet priced is
-      shown but never planned. Anything else is collected and archived, but never recommended — the
-      switch above the verdict opens the full board so the cost of that restriction stays visible.</div>
+    <div>${availText}</div>
     <div>Coding agents: Artificial Analysis's Coding Agent Index runs a model inside a real coding
       agent — Codex, Claude Code, Antigravity CLI, Copilot CLI and others — on three agentic
       evaluations, and publishes one row per harness, model and effort. Each card names its pick's
@@ -340,11 +365,7 @@ export function renderMethod(snap) {
       estimated, and no pick is made from it. Its minutes are the wall time of a whole run, a longer
       clock than the loop patience is set on. Claude Code rows ran with its default fallback: a share
       of attempts refused for safety was finished by another model, shown as Fallback.</div>
-    <div>Credits: 1 AI credit = $${view.credit_usd.toFixed(2)}, ${
-      view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
-    } GitHub's pricing page${
-      view.credit_usd_quote ? `: <i class="dim">“${escapeHtml(view.credit_usd_quote)}”</i>` : ""
-    }</div>`;
+    <div>${moneyText}</div>`;
 
   const archive = view.archive;
   $("#archive").innerHTML = `<p class="mono" style="font-size:.75rem;letter-spacing:.1em">

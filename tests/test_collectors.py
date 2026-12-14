@@ -240,7 +240,10 @@ def test_ai_stupid_level_is_a_parser_only_and_never_polled():
         assert not hasattr(collect, gone), gone
     assert "stupidlevel" in RETIRED_SOURCES and "stupidlevel-history" in RETIRED_SOURCES
     assert "stupidlevel" not in MODULES and "stupidlevel" in ARCHIVED_ON_PAGE
-    assert set(MODULES) == {"artificialanalysis", "copilot", "aa-agents", "livenerf"}
+    assert set(MODULES) == {
+        "artificialanalysis", "copilot", "aa-agents", "livenerf",
+        "plan-chatgpt-plus", "plan-claude-pro", "plan-google-ai-pro",
+    }
     assert all(callable(getattr(module, "fetch", None)) for module in MODULES.values())
 
 

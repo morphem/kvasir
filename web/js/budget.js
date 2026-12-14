@@ -1,9 +1,13 @@
 /* The Budget panel: a day on the selected tier, what the merit-only shortlist would cost, and
-   the most recent verdict change, read from the verdict log on demand. */
+   the most recent verdict change, read from the verdict log on demand. In Personal the same
+   panel is "Subscriptions": each plan's evidence, its check time and a session-only pause. */
 
-import { ceilingText, credits, longDate, num } from "./format.js";
+import { ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
 import { $, escapeHtml, runCounters, tag } from "./dom.js";
+import { parseBifrost } from "./links.js";
 import { ROLE_IDS, spareText } from "./view.js";
+
+let actions = {};
 
 function referenceText(current) {
   const total =
@@ -45,6 +49,14 @@ function referenceText(current) {
 export function renderBudget(snap, animate) {
   const { view } = snap;
   const current = snap.current;
+  const personal = isPersonal(view);
+  $("#budget-org").hidden = personal;
+  $("#subscriptions").hidden = !personal;
+  if (personal) {
+    renderSubscriptions(snap);
+    renderVerdictChange(snap);
+    return;
+  }
   if (!current) return;
   const assumptions = view.assumptions;
   const day = current.day_credits || 0;
@@ -150,8 +162,10 @@ export function renderVerdictChange(snap = lastSnap) {
   const fold = $("#verdict-change");
   const body = $("#verdict-change-body");
   if (!fold || !body || !snap) return;
-  fold.hidden = snap.showAll;
-  if (snap.showAll || !fold.open) return;
+  // The log holds the organisation's default board only: never shown beside Personal picks.
+  const hide = snap.showAll || isPersonal(snap.view);
+  fold.hidden = hide;
+  if (hide || !fold.open) return;
   const stale = !verdictLog || Date.now() - verdictLog.at > 5 * 60 * 1000;
   if (stale) {
     if (!verdictLog) body.textContent = "Reading the verdict log…";
@@ -191,6 +205,134 @@ export function renderVerdictChange(snap = lastSnap) {
     `(the log keeps the last ${VERDICT_LOG_DAYS} days here).`;
 }
 
-export function initBudget() {
+export function initBudget(callbacks = {}) {
+  actions = callbacks;
   $("#verdict-change").addEventListener("toggle", () => renderVerdictChange());
+  $("#subscriptions").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-pause]");
+    if (button && actions.togglePause) actions.togglePause(button.dataset.pause);
+  });
+}
+
+/* ---------- Personal: subscriptions ----------
+   One card per plan: the plan and its native client, whether its evidence is verified, how old
+   the last check is, the documents it was read from, how many AA variants each status holds,
+   and a Pause button that leaves the plan out for this session only. No quota gauge: no plan
+   publishes one, so the page says the remaining usage is unknown. */
+
+const STATE_TEXT = {
+  verified: ["ok", "Verified"],
+  grace: ["warn", "Last check failed — evidence still valid"],
+  unknown: ["bad", "Unknown — excluded from picks"],
+};
+
+function documentLinks(sub) {
+  return (sub.documents || [])
+    .filter((href) => /^https:\/\//.test(href))
+    .map((href) => {
+      const host = new URL(href).host;
+      return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(host + new URL(href).pathname)} ↗</a>`;
+    })
+    .join(" · ");
+}
+
+function extractNote(sub) {
+  const extract = sub.effort_extract;
+  if (!extract) return "";
+  const checked = (sub.rows || []).filter((row) => row.status === "included" && !row.family);
+  const unconfirmed = checked.filter((row) => !(row.efforts || []).length).map((row) => row.source_name);
+  const state = extract.reviewed
+    ? `Codex CLI efforts come from a reviewed extract of ${escapeHtml(extract.captured_on)} (“${escapeHtml(
+        extract.sections.join("” and “")
+      )}”, SHA-256 ${escapeHtml(extract.sha256.slice(0, 12))}…): GPT-6.3 Astra and GPT-6 Astra at Low, GPT-6 Luna up to Max.`
+    : "The Codex effort sections changed since the reviewed extract, so no Codex effort is confirmed until it is reviewed again.";
+  return `<p class="why">${state} Every other effort — GPT-6.3 Astra Medium to Max, GPT-6.2 Sol and the rest${
+    unconfirmed.length ? ` (${escapeHtml(unconfirmed.slice(0, 4).join(", "))}${unconfirmed.length > 4 ? "…" : ""})` : ""
+  } — shows as <b>Check effort</b> and takes no role.</p>`;
+}
+
+function subscriptionCard(sub, statuses) {
+  const [cls, text] = STATE_TEXT[sub.state] || STATE_TEXT.unknown;
+  const counts = sub.variants || {};
+  const checked = sub.last_success
+    ? `last verified ${escapeHtml(ago(sub.last_success))}${sub.failing ? `; last attempt failed ${escapeHtml(ago(sub.last_run))}` : ""}`
+    : "never read";
+  const count = (status) =>
+    `<span class="sub-count"><b>${num(counts[status] || 0)}</b> ${escapeHtml((statuses[status] || status).toLowerCase())}</span>`;
+  return `<article class="sub-card ${sub.paused ? "paused" : ""}" aria-labelledby="sub-${escapeHtml(sub.id)}">
+    <div class="sub-head">
+      <div>
+        <h3 id="sub-${escapeHtml(sub.id)}">${escapeHtml(sub.name)}</h3>
+        <div class="dim">${escapeHtml(sub.client)}</div>
+      </div>
+      <button type="button" class="toggle" data-pause="${escapeHtml(sub.id)}" aria-pressed="${sub.paused}"
+        aria-label="${escapeHtml(`${sub.paused ? "Resume" : "Pause"} ${sub.name} for this session`)}">${sub.paused ? "Resume" : "Pause"}</button>
+    </div>
+    <p><span class="badge ${cls}">${escapeHtml(text)}</span>${sub.paused ? ' <span class="badge warn">Paused this session</span>' : ""}</p>
+    <p class="dim sub-meta">${checked}${sub.expires_at && sub.state !== "unknown" ? ` · evidence valid until ${escapeHtml(longDate(sub.expires_at))}` : ""}</p>
+    <p class="sub-counts">${count("included")}${count("check_effort")}${count("extra_charge")}${count("unknown")}</p>
+    <p class="dim sub-meta">AA variants per status, deprecated ones included. Remaining usage unknown.</p>
+    ${extractNote(sub)}
+    ${sub.id === "claude-pro" ? '<p class="why">Fable runs on pay-as-you-go usage credits on Pro from the first request: <b>Extra charge</b>, never a role.</p>' : ""}
+    ${sub.id === "google-ai-pro" ? '<p class="why">Claude models inside Antigravity are another vendor\'s route: shown as context, never planned.</p>' : ""}
+    <p class="sub-docs">${documentLinks(sub)}</p>
+  </article>`;
+}
+
+function renderSubscriptions(snap) {
+  const { view } = snap;
+  const box = $("#subscriptions");
+  const hadFocus = box.contains(document.activeElement) ? document.activeElement.dataset.pause : null;
+  const subs = view.subscriptions || [];
+  const statuses = view.statuses || {};
+  const current = snap.current;
+  const bifrost = parseBifrost(view.bifrost_url || "");
+  const verifiedLink =
+    bifrost && bifrost.mode === "ind" && bifrost.sanctioned &&
+    bifrost.providers.join(",") === "chatgpt-plan,claude-plan,google-ai-plan" &&
+    bifrost.cmp.join(",") === "codex-cli,claude-code,antigravity-cli"
+      ? bifrost.href
+      : null;
+  const rows = ROLE_IDS.map((id) => {
+    const role = (view.tiers || []).find((r) => r.id === id) || { name: id, accent: "" };
+    const slot = (current && current.roles && current.roles[id]) || {};
+    const pick = slot.pick;
+    return `<tr>
+      <td><span class="tier-chip ${escapeHtml(role.accent || "")}">${escapeHtml(role.name)}</span></td>
+      <td class="pick-cell">${escapeHtml(pick ? pick.label : "No pick")}</td>
+      <td>${escapeHtml(pick && pick.personal ? pick.personal.plan_label : "—")}</td>
+      <td class="num">${pick ? usd(pick.cost_usd) : "—"}</td>
+      <td class="num">${pick ? escapeHtml(timeText(pick, snap.ceilings)) : "—"}</td>
+    </tr>`;
+  }).join("");
+  const paused = subs.filter((s) => s.paused).length;
+  box.innerHTML = `
+    <div class="eyebrow">Personal · three $20 subscriptions</div>
+    <h2>Subscriptions: what each plan includes, as its public documents say</h2>
+    <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
+      A route is a plan, its native client and an effort the client documents. Only <b>Included</b> routes take a role.
+      Evidence is valid for ${num(view.grace_hours)} hours after the last successful check; after that the plan is
+      <b>Unknown</b> and leaves the picks — a failed read never counts as a removal. Pause a plan to see the roles
+      without it: the pause lasts for this session only, and a shared link restores all three plans.
+    </p>
+    <div class="sub-grid">${subs.map((sub) => subscriptionCard(sub, statuses)).join("")}</div>
+    ${paused === subs.length && subs.length ? '<p class="note">Every plan is paused, so no role is filled.</p>' : ""}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Roles on the subscriptions">
+      <table id="subscriptions-roles">
+        <thead><tr><th>Role</th><th>Model</th><th>Plan · client</th><th class="num">AA $ / task</th><th class="num">Min / task</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="dim" style="margin:1rem 0 0;font-size:.85rem">
+      AA $ / task is Artificial Analysis's cost of one Intelligence Index task at API prices — a benchmark cost for
+      comparing runs, not what a subscription bills, and no measure of how much of a plan's limit a task uses.
+      Remaining usage unknown: no plan publishes a meter, so this page shows no quota.
+    </p>
+    ${
+      verifiedLink
+        ? `<p class="harness-line"><a href="${escapeHtml(verifiedLink)}" target="_blank" rel="noopener">Compare Codex CLI, Claude Code and Antigravity CLI in Bifrost ↗</a>
+           <span class="dim">Personal mode, the three plans: what each client lets you control.</span></p>`
+        : ""
+    }`;
+  if (hadFocus) box.querySelector(`[data-pause="${CSS.escape(hadFocus)}"]`)?.focus();
 }

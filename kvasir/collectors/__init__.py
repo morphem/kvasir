@@ -14,12 +14,31 @@ tests/fixtures/, which is the only defence against a source silently changing sh
 
 from __future__ import annotations
 
-from . import aa_agents, artificialanalysis, copilot, livenerf, stupidlevel
+from . import (
+    aa_agents,
+    artificialanalysis,
+    copilot,
+    livenerf,
+    personal_chatgpt,
+    personal_claude,
+    personal_google,
+    stupidlevel,
+)
 
 # The sources that are polled. AI Stupid Level is not one of them any more (see RETIRED_SOURCES);
 # its module stays for its parser and its fixture test. The coding agent index and LiveNerf are
 # context on the page, never an input to a pick: a failure there leaves the verdict untouched.
-MODULES = {m.SOURCE: m for m in (artificialanalysis, copilot, aa_agents, livenerf)}
+# The three plan sources feed only the Personal lens (`kvasir/personal.py`); the organisation's
+# verdict never reads them.
+MODULES = {
+    m.SOURCE: m
+    for m in (
+        artificialanalysis, copilot, aa_agents, livenerf,
+        personal_chatgpt, personal_claude, personal_google,
+    )
+}
+# The Personal plan sources, in the order the page names them.
+PLAN_MODULES = (personal_chatgpt, personal_claude, personal_google)
 
 SOURCE_LABELS = {
     "artificialanalysis": "Artificial Analysis",
@@ -27,6 +46,9 @@ SOURCE_LABELS = {
     "copilot": "GitHub Copilot",
     "aa-agents": "AA Coding Agents",
     "livenerf": "LiveNerf",
+    personal_chatgpt.SOURCE: personal_chatgpt.LABEL,
+    personal_claude.SOURCE: personal_claude.LABEL,
+    personal_google.SOURCE: personal_google.LABEL,
 }
 
 # Sources that are no longer polled but whose readings stay in the archive. CursorBench scored
@@ -55,10 +77,14 @@ __all__ = [
     "ARCHIVED_ON_PAGE",
     "aa_agents",
     "MODULES",
+    "PLAN_MODULES",
     "RETIRED_SOURCES",
     "SOURCE_LABELS",
     "artificialanalysis",
     "copilot",
     "livenerf",
+    "personal_chatgpt",
+    "personal_claude",
+    "personal_google",
     "stupidlevel",
 ]

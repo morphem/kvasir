@@ -5,7 +5,7 @@
    opens every row that names one model at one effort. Rows that name no single model at one
    effort are listed by name only. */
 
-import { credits, dayMonth, idx, minutesText, num, percent, usd } from "./format.js";
+import { credits, dayMonth, idx, isPersonal, minutesText, num, percent, usd } from "./format.js";
 import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
 import { renderBifrostLink } from "./links.js";
 
@@ -65,22 +65,38 @@ export function renderAgents(snap) {
     return;
   }
 
+  const personal = isPersonal(view);
+  const costHead = $("#agents-cost");
+  if (costHead) {
+    costHead.textContent = personal ? "AA $ / run" : "Credits / run";
+    costHead.title = personal
+      ? "Artificial Analysis benchmark cost (USD) for one coding agent run"
+      : "AI credits for one run, from Artificial Analysis's pay-per-token cost";
+  }
+
   const best = agents.top;
   const fallback = (r) =>
     r.fallback_rate === null || r.fallback_rate === undefined ? "" : ` · fallback ${percent(r.fallback_rate)}`;
+  const bestCost = best
+    ? personal
+      ? `<b>${escapeHtml(usd(best.cost_usd))}</b>`
+      : `<b>${credits(best.per_run_credits)}</b> credits`
+    : "";
   top.innerHTML = best
     ? `<b>Highest measured run for an enabled model:</b> ${escapeHtml(best.label.split(" · ")[0])} · ${escapeHtml(
         best.effort_label
       )} in ${escapeHtml(best.harness_label)} — <b>${idx(best.score)}</b> on the index · ` +
-      `<b>${credits(best.per_run_credits)}</b> credits · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run` +
+      `${bestCost} · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run` +
       `${fallback(best)}.` +
-      (best.copilot_harness
+      (personal || best.copilot_harness
         ? ""
         : ` <span class="dim">The model is in Copilot; ${escapeHtml(best.harness_label)} is its maker's harness, not Copilot's.</span>`)
     : agents.availability_known === false
-    ? "Waiting for GitHub Copilot's model list: until it is read, no run is named as one we can start."
+    ? personal
+      ? "Waiting for the subscription documents: until at least one plan is verified, no run is named."
+      : "Waiting for GitHub Copilot's model list: until it is read, no run is named as one we can start."
     : "No model we can start has a row on the Coding Agent Index.";
-  renderBifrostLink($("#agents-compare"), best);
+  renderBifrostLink($("#agents-compare"), personal ? null : best);
 
   // Six weeks after a version change, as for the Intelligence Index: scores either side of the
   // date are not the same measurement.
@@ -124,9 +140,13 @@ export function renderAgents(snap) {
         <td data-sort="${escapeHtml(row.harness_label)}">${harnessChip(row)}</td>
         <td class="num" data-sort="${row.score ?? ""}"><b>${idx(row.score)}</b></td>
         ${components.map((v) => `<td class="num dim" data-sort="${v ?? ""}">${idx(v)}</td>`).join("")}
-        <td class="num" data-sort="${row.per_run_credits ?? ""}" ${
+        <td class="num" data-sort="${personal ? (row.cost_usd ?? "") : (row.per_run_credits ?? "")}" ${
           row.cost_usd === null ? "" : `title="${escapeHtml(usd(row.cost_usd))} a run"`
-        }>${row.per_run_credits === null ? '<span class="dim">not priced</span>' : credits(row.per_run_credits)}</td>
+        }>${
+          personal
+            ? row.cost_usd === null ? '<span class="dim">not priced</span>' : escapeHtml(usd(row.cost_usd))
+            : row.per_run_credits === null ? '<span class="dim">not priced</span>' : credits(row.per_run_credits)
+        }</td>
         <td class="num" data-sort="${row.wall_minutes ?? ""}">${escapeHtml(minutesText(row.wall_minutes))}</td>
         <td class="num dim" data-sort="${row.steps ?? ""}">${num(row.steps)}</td>
         <td class="num dim" data-sort="${row.fallback_rate ?? ""}">${percent(row.fallback_rate)}</td>
@@ -135,7 +155,9 @@ export function renderAgents(snap) {
   });
 
   $("#agents-caption").textContent = snap.showAll
-    ? `${agents.rows.length} rows that name one model at one effort; models we cannot start are dimmed.`
+    ? `${agents.rows.length} rows that name one model at one effort; models outside this view are dimmed.`
+    : personal
+    ? `${agents.rows.length} rows: for each included Personal variant, its best measured harness (${agents.named_count} with the full board).`
     : `${agents.rows.length} rows: for each model and effort we can start, its best harness, and every ` +
       `Copilot CLI row (${agents.named_count} with the full board).`;
 

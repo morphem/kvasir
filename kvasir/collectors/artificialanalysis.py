@@ -294,6 +294,8 @@ def parse_release(raw: str) -> tuple[dict[str, dict], str]:
 def off_board(rows: list[dict], sold: set[str], archived: list[dict]) -> dict[str, str]:
     """Models we can buy that the table dropped, and the page each was last read from.
 
+    `sold` is Copilot's model list plus the models a Personal plan confirms (`fetch`).
+
     By the archived slugs: the shortest is the release's own page, and any variant URL
     redirects there anyway. A model never archived has no page we know of.
     """
@@ -453,6 +455,15 @@ async def fetch(client) -> tuple[list[dict], dict]:
 
     with stage("archive"):
         sold = {row["model_key"] for row in db.latest(settings.db_path, "copilot")[0]}
+        # A model a Personal plan includes is recovered too: the Personal lens reads the same
+        # board, and a model the table dropped must not vanish from it either. Only archived
+        # releases — off_board never invents a page for a model the archive never held.
+        from ..collectors import PLAN_MODULES
+        from ..personal import confirmed_keys
+
+        sold |= confirmed_keys(
+            {module.SOURCE: db.latest(settings.db_path, module.SOURCE)[0] for module in PLAN_MODULES}
+        )
     extra: list[dict] = []
     for key, slug in sorted(off_board(rows, sold, archived).items()):
         with stage("off_board"):

@@ -23,6 +23,24 @@ export const ceilingText = (minutes) => (absent(minutes) ? "any" : `${minutes} m
 export const taskCredits = (candidate, view) =>
   candidate && !absent(candidate.cost_usd) ? candidate.cost_usd / ((view && view.credit_usd) || 0.01) : null;
 
+/* The Personal lens prices nothing in credits: a subscription has no credit rate, and AA's
+   dollars per task are a benchmark cost, not a bill. */
+export const isPersonal = (view) => Boolean(view && view.lens === "personal");
+
+/* One index task in the lens's unit: { value, text } — credits for the organisation, AA dollars
+   in Personal. `value` sorts and subtracts; `text` is what the page prints. */
+export function taskCost(candidate, view) {
+  if (!candidate || absent(candidate.cost_usd)) return { value: null, text: null };
+  if (isPersonal(view)) return { value: candidate.cost_usd, text: usd(candidate.cost_usd) };
+  const value = taskCredits(candidate, view);
+  return { value, text: credits(value) };
+}
+export const taskUnit = (view) => (isPersonal(view) ? "AA $ / task" : "credits / task");
+export const runUnit = (view) => (isPersonal(view) ? "AA $ / run" : "credits / run");
+/* One coding-agent run's cost in the lens's unit, as text. */
+export const runCost = (run, view) =>
+  isPersonal(view) ? usd(run && run.cost_usd) : credits(run && run.per_run_credits);
+
 export const firstAnswer = (candidate) => (candidate && candidate.speed ? candidate.speed.first_answer_seconds : null);
 
 /* The subagent's score: the mean of AutomationBench and Terminal-Bench, or nothing. */

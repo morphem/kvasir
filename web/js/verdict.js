@@ -3,8 +3,8 @@
    The model name on a card is a button: it opens the map on that exact variant. */
 
 import {
-  EFFORT_NAMES, ceilingText, clockTicks, clockX, credits, frontierCodeLabel, idx, loopMinutes, minutesFigure, minutesText, num,
-  secs, terminalBenchLabel, timeText, usd,
+  EFFORT_NAMES, ceilingText, clockTicks, clockX, credits, frontierCodeLabel, idx, isPersonal, loopMinutes, minutesFigure,
+  minutesText, num, runCost, runUnit, secs, terminalBenchLabel, timeText, usd,
 } from "./format.js";
 import { $, bar, escapeHtml, runCounters, tag } from "./dom.js";
 import { eddaLink } from "./links.js";
@@ -22,10 +22,46 @@ export function initVerdicts(callbacks) {
   });
 }
 
-/* ---------- tier and patience ---------- */
+/* ---------- audience, tier and patience ---------- */
+
+const LENS_OPTIONS = [
+  { id: "organisation", name: "Organisation Copilot", sub: "AI-credit tiers" },
+  { id: "personal", name: "Personal", sub: "3 subscriptions" },
+];
+
+/* The audience switch: one radio group above patience. Personal is never the saved default. */
+export function renderLensTabs(snap) {
+  const box = $("#lens-tabs");
+  if (!box) return;
+  radioGroup(
+    box,
+    "lens",
+    LENS_OPTIONS.map((lens) => ({
+      cls: "tier-tab",
+      value: lens.id,
+      checked: lens.id === snap.lens,
+      html: `<b>${escapeHtml(lens.name)}</b><span>${escapeHtml(lens.sub)}</span>`,
+    })),
+    actions.setLens
+  );
+}
 
 export function renderTierTabs(snap) {
   const { view } = snap;
+  const personal = isPersonal(view);
+  $("#tier-tabs").hidden = personal;
+  $("#tier-eyebrow").hidden = personal;
+  const plansLine = $("#plans-line");
+  plansLine.hidden = !personal;
+  if (personal) {
+    $("#tier-tabs").innerHTML = "";
+    plansLine.textContent = (view.subscriptions || []).map((s) => s.name).join(" · ");
+    const paused = (view.subscriptions || []).filter((s) => s.paused).map((s) => s.name);
+    $("#tier-note").textContent =
+      "Remaining usage unknown: no plan publishes a meter, so nothing here is a quota." +
+      (paused.length ? ` Paused for this session: ${paused.join(", ")}.` : "");
+    return;
+  }
   const options = (view.budget_tiers || []).map((tier) => ({
     cls: "tier-tab",
     value: tier.id,
@@ -112,7 +148,7 @@ function agentRunLine(run, view) {
     `Artificial Analysis Coding Agent Index v${agents.benchmark_version || "?"}: one whole task, ` +
     "run alone in that harness. Wall time is a longer clock than the loop above.";
   const numbers = (r) =>
-    `<b>${idx(r.score)}</b> · <b>${credits(r.per_run_credits)}</b> credits · <b>${escapeHtml(
+    `<b>${idx(r.score)}</b> · <b>${runCost(r, view)}</b> ${isPersonal(view) ? "AA $" : "credits"} · <b>${escapeHtml(
       minutesText(r.wall_minutes)
     )}</b> a run`;
   const where = (r) => `${escapeHtml(r.effort_label)} (${escapeHtml(r.harness_label)})`;
@@ -158,15 +194,42 @@ function propertyRows(pick, snap) {
     /* Coding context only: no role is chosen on it. A zero is a score, null is not run. */
     ["frontiercode", scored(pick.frontiercode, frontierCodeLabel(view)), ""],
     ["per task", `${usd(pick.cost_usd)}${pick.output_tokens ? ` · ${num(pick.output_tokens)} tokens out` : ""}`, ""],
-    [
-      "copilot",
-      copilot ? `$${copilot.input_usd} / $${copilot.output_usd} per 1M` : '<span class="dim">not sold to us</span>',
-      "",
-    ],
+    isPersonal(view)
+      ? ["plan", escapeHtml((pick.personal && pick.personal.plan_label) || "—"), ""]
+      : [
+          "copilot",
+          copilot ? `$${copilot.input_usd} / $${copilot.output_usd} per 1M` : '<span class="dim">not sold to us</span>',
+          "",
+        ],
   ];
   return `<dl class="props">${rows
     .map(([label, value, meter]) => `<dt>${label}</dt><dd><span class="val">${value}</span>${meter}</dd>`)
     .join("")}</dl>`;
+}
+
+/* Organisation: the credit price and what the tier buys. Animated counters, in credits. */
+function organisationMetrics(role, slot) {
+  return `<div class="metric"><b data-count="card-${role.id}-task" data-value="${slot.per_task_credits ?? ""}"></b><span>credits / task</span></div>
+    ${
+      role.id === "subagent"
+        ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>extra index ${slot.extra_per_day === 1 ? "task" : "tasks"} / day</span></div>`
+        : `<div class="metric"><b data-count="card-${role.id}-month" data-value="${slot.month_credits ?? ""}"></b><span>base credits / mo</span></div>`
+    }`;
+}
+
+/* Personal: AA's dollars for one index task and for one coding-agent run, kept apart — both
+   benchmark costs, neither a bill — and the plan the pick runs on. No counter: they are not credits. */
+function personalMetrics(pick, slot, view) {
+  const run = slot.agent_run;
+  const runText = run && (run.exact || run.run) ? runCost(run, view) : "—";
+  const route = pick.personal || {};
+  return `<div class="metric"><b>${usd(pick.cost_usd)}</b><span>AA $ / task</span></div>
+    <div class="metric" title="${escapeHtml(
+      run && !run.exact && run.run ? `Nearest measured effort: ${run.effort_label}` : "One Coding Agent Index run"
+    )}"><b>${runText}</b><span>${runUnit(view)}${run && !run.exact && run.run ? " ≈" : ""}</span></div>
+    <div class="metric"><b class="plan-name">${escapeHtml((route.plan_label || "").split(" · ")[1] || "—")}</b><span>${escapeHtml(
+      (route.plan_label || "").split(" · ")[0] || "plan"
+    )}</span></div>`;
 }
 
 function roleBand(role) {
@@ -237,7 +300,7 @@ export function renderVerdicts(snap, animate) {
       asides.push(
         `Renames, commit messages, “where is this”: ${quick.effort_label} — ` +
           `${timeText(quick, snap.ceilings)}${quick.task_minutes_floor_from ? " (not timed; a lower bound)" : ""}, ` +
-          `${credits(quick.per_task_credits)} credits a task.`
+          (isPersonal(view) ? `${usd(quick.cost_usd)} per AA task.` : `${credits(quick.per_task_credits)} credits a task.`)
       );
     }
     if (role.id === "subagent" && slot.under_bar) {
@@ -265,12 +328,7 @@ export function renderVerdicts(snap, animate) {
               ? `<div class="metric"><b>${idx(slot.agentic_score)}</b><span>Agentic</span></div>`
               : `<div class="metric"><b>${idx(pick.score)}</b><span>Intelligence</span></div>`
           }
-          <div class="metric"><b data-count="card-${role.id}-task" data-value="${slot.per_task_credits ?? ""}"></b><span>credits / task</span></div>
-          ${
-            role.id === "subagent"
-              ? `<div class="metric"><b data-count="card-${role.id}-extra" data-value="${slot.extra_per_day ?? ""}"></b><span>extra index ${slot.extra_per_day === 1 ? "task" : "tasks"} / day</span></div>`
-              : `<div class="metric"><b data-count="card-${role.id}-month" data-value="${slot.month_credits ?? ""}"></b><span>base credits / mo</span></div>`
-          }
+          ${isPersonal(view) ? personalMetrics(pick, slot, view) : organisationMetrics(role, slot)}
         </div>
         ${useFor(view, role.id)}
         <div class="card-text">
@@ -286,13 +344,27 @@ export function renderVerdicts(snap, animate) {
   });
   runCounters(box, animate);
 
-  $("#showing-all-note").hidden = !view.showing_all;
+  renderLensBadge(snap);
+  const allNote = $("#showing-all-note");
+  allNote.hidden = !view.showing_all;
+  allNote.textContent = isPersonal(view)
+    ? "Showing models outside the three plans for comparison — they never take a role; the verdict below still uses included routes only."
+    : "Showing models disabled for us or not sold by Copilot — verdicts below may include models we cannot run.";
+  $("#toggle-all").textContent = isPersonal(view) ? "Show excluded models for comparison" : "Include models we cannot run";
   renderBenchmarkNote(view);
   renderPricingNote(view);
   renderModelNote(snap);
 
   const tier = current;
   const level = (view.patience || []).find((p) => p.id === snap.patience);
+  if (isPersonal(view)) {
+    const active = (view.subscriptions || []).filter((s) => !s.paused && s.state !== "unknown").length;
+    $("#verdict-sub").textContent = !view.ready
+      ? "Collecting from the sources — this page reloads itself every 5 minutes."
+      : `Chosen on ${active} of 3 subscriptions at ${level ? level.label.toLowerCase() : snap.patience} patience, ` +
+        "on included routes and documented efforts only. No budget: AA $ per task compares runs, and predicts no bill or quota.";
+    return;
+  }
   const where = tier
     ? `Sized inside the ${tier.name} tier at ${level ? level.label.toLowerCase() : snap.patience} patience`
     : "";
@@ -308,6 +380,18 @@ export function renderVerdicts(snap, animate) {
     : tier.base_day_complete === false
     ? `${where}: ${credits(tier.day_credits)} credits a day. A seat is empty, so no spare capacity is claimed.`
     : `${where}: ${credits(tier.day_credits)} credits a day, ${credits(tier.spare_day_credits)} of them spare for more runs.`;
+}
+
+/* A persistent text badge: which audience the verdict answers for, and whether it is a
+   hypothetical with the full board open. */
+function renderLensBadge(snap) {
+  const badge = $("#verdict-badge");
+  if (!badge) return;
+  const { view } = snap;
+  const personal = isPersonal(view);
+  const base = personal ? "Personal · 3 subscriptions" : `Organisation Copilot${snap.current && snap.current.name ? ` · ${snap.current.name}` : ""}`;
+  badge.textContent = view.showing_all ? `${base} · all=1` : base;
+  badge.className = `badge lens-badge ${view.showing_all ? "warn" : personal ? "personal" : "ok"}`;
 }
 
 /* A model GitHub already sells can arrive before its price does: Artificial Analysis times
@@ -388,15 +472,27 @@ function renderModelNote(snap) {
     );
     return;
   }
+  const personal = isPersonal(snap.view);
   note.append(
     document.createTextNode(
-      `${absent.label} is not on this board: ${absent.reason}. The verdict below is for the models we can start. `
+      personal
+        ? `${absent.label} has no included route on the three plans: ${absent.reason}. The verdict below uses included routes only. `
+        : `${absent.label} is not on this board: ${absent.reason} — it is disabled or not offered for Organisation Copilot. ` +
+            "The verdict below is for the models we can start. "
     )
   );
   const button = document.createElement("button");
   button.type = "button";
   button.className = "text-link";
-  button.textContent = "Open the full board to compare it";
+  button.textContent = personal ? "Show excluded models for comparison" : "Open the full board to compare it";
   button.addEventListener("click", actions.openFullBoardForModel);
   note.append(button);
+  if (absent.personal) {
+    // A deliberate link, never a silent switch: the Personal lens is another audience.
+    const link = document.createElement("a");
+    link.className = "text-link";
+    link.href = `/?lens=personal&model=${encodeURIComponent(absent.key)}#map`;
+    link.textContent = "Open it in Personal";
+    note.append(document.createTextNode(" · "), link);
+  }
 }

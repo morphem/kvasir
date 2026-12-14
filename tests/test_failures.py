@@ -254,7 +254,9 @@ def test_a_timeout_is_retried_once_after_five_minutes_and_recovery_clears_the_st
     assert first["retry_at"] == cadence.iso(T0 + timedelta(minutes=5))
     assert not db.latest(settings.db_path, "aa-agents")[0]  # a failed fetch writes no snapshot
 
-    for other in ("artificialanalysis", "copilot", "livenerf"):  # just polled: not due
+    from kvasir.collectors import MODULES
+
+    for other in (source for source in MODULES if source != "aa-agents"):  # just polled: not due
         db.log_run(settings.db_path, other, cadence.iso(T0), True, False, 1, None, None)
     upstream = Upstream(agents_ok())
     monkeypatch.setattr(scheduler, "client", lambda: mock(upstream))

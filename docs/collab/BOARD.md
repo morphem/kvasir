@@ -1,9 +1,8 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (in progress on `main`, shipping as unified `v2.25`):**
-   - **Step 1 (`EXP-03` §2, §3, §4, §5):** Safe failure categories + 7d/30d counts + one-shot 5-min transient retry (`artificialanalysis`, `aa-agents`), dead AI Stupid Level polling cleanup, `URLSearchParams` Bifrost fragment validation + 2-variant harness compare link, and on-demand "Score and cost history" disclosure in `#chart-detail`.
-   - **Step 2 (`EXP-02` Stage 2):** Personal 3×$20 subscriptions lens (`ChatGPT Plus · Codex CLI`, `Claude Pro · Claude Code`, `Paid Google AI Pro · Antigravity CLI`) under strict effort policy (3 live `.md` readers + reviewed Codex effort extract, Option C, 48h grace period, session-only plan pause, Bifrost `#mode=ind` link), plus unified `v2.25` changelog & `tools/x1-run` verification.
+1. **Controller (completed on `main`, ready to push/deploy as `v2.25`):** Implemented and verified both **Step 1 (`EXP-03` §2–§5)** and **Step 2 (`EXP-02` Stage 2 — Personal 3×$20 subscriptions lens)** (`278` pytest tests passing, `tools/x1-run` `20261214-141124-6ca4ce` passed in 26 s with Organisation + Personal desktop & `390×844` mobile screens verified).
+2. **Next:** Deploy `v2.25` via `x1-255` CI/CD + Unraid, verify live Personal plan collection on production, and open `EXP-04` if needed.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.

@@ -34,3 +34,24 @@ def september_board() -> tuple[list[dict], dict]:
     )
     rows, _ = artificialanalysis.fold([artificialanalysis._row(r) for r in records.values()])
     return rows, {"benchmark_version": "4.3", "row_count": len(rows)}
+
+
+def plan_readings() -> list[tuple]:
+    """The three Personal plan sources, parsed from their saved public documents.
+
+    (module, rows, meta) each — the shape a collection round archives.
+    """
+    from kvasir.collectors import personal_chatgpt, personal_claude, personal_google
+
+    return [
+        (personal_chatgpt, *personal_chatgpt.parse(fixture("plan-codex-pricing.md"), fixture("plan-codex-models.md"))),
+        (
+            personal_claude,
+            *personal_claude.parse(
+                fixture("plan-claude-model-config.md"),
+                fixture("plan-claude-pro.html"),
+                fixture("plan-claude-fable.html"),
+            ),
+        ),
+        (personal_google, *personal_google.parse(fixture("plan-antigravity-models.md"))),
+    ]

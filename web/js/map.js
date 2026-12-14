@@ -14,10 +14,10 @@
    animates the move. */
 
 import {
-  EFFORT_NAMES, agentic, credits, idx, loopMinutes, minutesFigure, num, shortTokens, taskCredits,
-  terminalBenchLabel, timeText, timing, usd,
+  EFFORT_NAMES, agentic, credits, idx, isPersonal, loopMinutes, minutesFigure, num, shortTokens, taskCost,
+  taskCredits, terminalBenchLabel, timeText, timing, usd,
 } from "./format.js";
-import { $, copilotBadge, escapeHtml, scrollBehavior, tag } from "./dom.js";
+import { $, copilotBadge, escapeHtml, routeBadge, scrollBehavior, tag } from "./dom.js";
 import { eddaLink } from "./links.js";
 import { CHARTS, radioGroup } from "./navigation.js";
 import {
@@ -499,7 +499,11 @@ function showTip(hit) {
   tip.innerHTML = `
     <b>${escapeHtml(candidate.label)}</b>
     <span>${idx(candidate.score)} Intelligence · ${
-      candidate.cost_usd ? `${credits(taskCredits(candidate, snap.view))} credits a task` : "not priced"
+      candidate.cost_usd
+        ? isPersonal(snap.view)
+          ? `${usd(candidate.cost_usd)} AA a task`
+          : `${credits(taskCredits(candidate, snap.view))} credits a task`
+        : "not priced"
     }</span>
     <span>${
       !present(minutes)
@@ -605,7 +609,11 @@ export function renderChartDetail(snap) {
     <div class="badges">
       <span class="badge">${idx(candidate.score)} Intelligence</span>
       <span class="badge">${
-        candidate.priced ? `${credits(taskCredits(candidate, view))} credits / task` : "not priced yet"
+        candidate.priced
+          ? isPersonal(view)
+            ? `${usd(candidate.cost_usd)} AA / task`
+            : `${credits(taskCredits(candidate, view))} credits / task`
+          : "not priced yet"
       }</span>
       <span class="badge" ${
         floor ? `title="Not timed — ${escapeHtml(EFFORT_NAMES[floor] || floor)} already takes this long: a lower bound"` : ""
@@ -615,7 +623,7 @@ export function renderChartDetail(snap) {
           : `${timeText(candidate, ceilings)} a task${floor ? " · lower bound" : ""}`
       }</span>
       ${candidate.output_tokens ? `<span class="badge">${num(candidate.output_tokens)} tokens out</span>` : ""}
-      ${copilotBadge(candidate.copilot)}
+      ${isPersonal(view) ? routeBadge(candidate, view.statuses) : copilotBadge(candidate.copilot)}
       ${frontierLine}
       ${standing}
     </div>
@@ -638,7 +646,11 @@ export function renderChartDetail(snap) {
                  return `<button type="button" class="family-row ${here ? "here" : ""}" data-id="${escapeHtml(id)}">
                    <span class="headline">${escapeHtml(variant.effort_label)}${frontier.has(id) ? ' <i class="fmark cyan">frontier</i>' : ""}</span>
                    <span class="mono">${idx(variant.score)} · ${
-                     variant.priced ? `${credits(taskCredits(variant, view))} cr` : "unpriced"
+                     variant.priced
+                       ? isPersonal(view)
+                         ? usd(variant.cost_usd)
+                         : `${credits(taskCredits(variant, view))} cr`
+                       : "unpriced"
                    } · ${timeText(variant, ceilings)}</span>
                  </button>`;
                })
