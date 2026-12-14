@@ -1,8 +1,8 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Production (`v2.25`):** Live at `https://kvasir.blinkneuron.eu` (`278` tests passing, all 7 live sources green, both `Organisation Copilot` and `Personal` lenses verified).
-2. **Explorer (`EXP-04`):** Redesign Kvasir's unbalanced top header and 3-row control stack (eliminating the empty desktop void, integrating/iterating the Nano Banana prism hero artwork), and define a **unified BlinkNeuron Triad Header & Chrome Standard** (`Kvasir` · `Bifrost` · `Edda`) with ready-to-paste alignment notes for Bifrost and Edda.
+1. **Production (`v2.26`):** Deploying **EXP-04** (aligned 3-column segmented control deck, theme-aware inline SVG prism, shared BlinkNeuron triad header & `What's new` dialog standard, archived AISL chip folded into Sources).
+2. **Next:** Apply the shared EXP-04 header & chrome handoff notes in **Bifrost** and **Edda**, and verify live `v2.26` across Organisation and Personal views.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.
@@ -20,7 +20,7 @@
 | EXP-01 | Fresh-eyes product, scoring, UX, collector, and ecosystem audit of Kvasir (`v2.22`) + collector prototype (`1a19cc2`) | Explorer | APPROVED | [Verdict audit and prototype](exp-01-verdict.md) |
 | EXP-02 | Personal 3×$20 subscriptions lens (OpenAI + Anthropic + Google) alongside default org Copilot + vanilla ES-module & interactive UX refresh | Explorer | APPROVED | [Personal lens and frontend design](exp-02-personal.md) |
 | EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
-| EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | REVIEW | [Prism prototype and shared header](exp-04-prism.md) |
+| EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | APPROVED | [Prism prototype and shared header](exp-04-prism.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 
@@ -36,3 +36,4 @@ Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PA
 - **2026-12-13:** `GPT-6.3 Astra` (`gpt-6.3-astra`) disabled in default organisation Copilot config alongside `gpt-6-astra`, `gpt-6.2-astra`, and `fable`. `POST /api/refresh` gated behind operator token (`KVASIR_REFRESH_TOKEN` / `/data`). EXP-01 Batches A–C deployed as `v2.23`.
 - **2026-12-14:** EXP-02 approved in two phases: **Stage 1 (`v2.24`)** native ES-module split + card-to-map jump + 2-variant comparison; **Stage 2 (`v2.25`)** Personal 3×$20 subscriptions lens (Option C without Copilot credit conversion, native routes only in v1, 48-hour evidence grace period, session-only plan pause, strict effort policy after evidence gate).
 - **2026-12-14:** EXP-03 approved (§2 Bifrost fragment validation + 2-variant harness link, §3 collector failure categories + 7d/30d stats + 1× transient retry, §4 dead AI Stupid Level polling removal, §5 on-demand variant history in `#chart-detail`), combined with EXP-02 Stage 2 into `v2.25` in two sequential commits. Edda lifecycle notices wait for Edda to export `vendorId` and typed events.
+- **2026-12-14:** EXP-04 second pass (`4c9cdde` / `ad11bd9`) approved and integrated as `v2.26`: 3-column segmented control deck aligned with role cards, theme-aware inline SVG prism, archived AISL chip moved into Sources (live alerts remain above verdict), and shared BlinkNeuron triad header standard (`--bn-display`, `--bn-news: 36rem`, `1.65rem` myth button).

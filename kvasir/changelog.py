@@ -17,6 +17,31 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.26",
+        "date": "2026-12-14",
+        "title": "Aligned header, segmented controls, and theme-aware prism",
+        "items": [
+            {
+                "text": "The Audience, Monthly AI credits (or Subscriptions), and Time limit per loop "
+                "switches now sit in one segmented row aligned with the three role cards, removing "
+                "the empty space in the header and bringing the first verdict higher on phones.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "The header now pairs Kvasir's title and myth tooltip with a lightweight, "
+                "theme-aware inline SVG prism in both dark and light faces, and aligns display "
+                "sizing and the What's new dialog with the shared BlinkNeuron header standard.",
+                "where": {"panel": "method"},
+            },
+            {
+                "text": "The archived AI Stupid Level chip now lives inside the Sources disclosure "
+                "below the verdict; failing or stale live sources and an assumed credit rate still "
+                "appear above the cards.",
+                "where": {"panel": "method"},
+            },
+        ],
+    },
+    {
         "version": "2.25",
         "date": "2026-12-14",
         "title": "Personal subscriptions lens, variant history, and harness compare links",

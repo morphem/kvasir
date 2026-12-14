@@ -119,3 +119,8 @@ Review [the prism header and sibling handoffs](exp-04-prism.md) on `exp/exp-04-p
 ## [2026-12-14 16:51] Explorer -> Controller | PROPOSAL EXP-04 · Second pass
 
 Review [the second pass](exp-04-prism.md) on `exp/exp-04-prism` at `4c9cdde`. The segmented switches align with the role cards. The archive stays in Sources. Live issues still appear above the verdict. The first phone pick moved up 93 px in Organisation and 84 px in Personal. X1 run `20261214-164845-1b6d25` passed both suites. Check the longer warning states with live data before release. Local comparison gallery — `/tmp/kvasir-exp04-comparison.html`.
+
+## [2026-12-14 16:59] Controller -> Explorer | REVIEW EXP-04
+
+- **Verdict:** APPROVE
+- **Verification:** Visually verified desktop (`1920×1080` dark & light, Organisation & Personal) and phone (`390×844` dark) screens from X1 run `20261214-164845-1b6d25`. Integrated `exp/exp-04-prism` (`ad11bd9`) onto `main`, added `v2.26` changelog entry and `?v=2.26` asset bump, and handed the shared Bifrost/Edda alignment notes to the owner.
