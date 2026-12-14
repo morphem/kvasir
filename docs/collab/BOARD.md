@@ -1,8 +1,8 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Controller (completed on `main`, ready to push/deploy as `v2.25`):** Implemented and verified both **Step 1 (`EXP-03` §2–§5)** and **Step 2 (`EXP-02` Stage 2 — Personal 3×$20 subscriptions lens)** (`278` pytest tests passing, `tools/x1-run` `20261214-141124-6ca4ce` passed in 26 s with Organisation + Personal desktop & `390×844` mobile screens verified).
-2. **Next:** Deploy `v2.25` via `x1-255` CI/CD + Unraid, verify live Personal plan collection on production, and open `EXP-04` if needed.
+1. **Production (`v2.25`):** Live at `https://kvasir.blinkneuron.eu` (`278` tests passing, all 7 live sources green, both `Organisation Copilot` and `Personal` lenses verified).
+2. **Explorer (`EXP-04`):** Redesign Kvasir's unbalanced top header and 3-row control stack (eliminating the empty desktop void, integrating/iterating the Nano Banana prism hero artwork), and define a **unified BlinkNeuron Triad Header & Chrome Standard** (`Kvasir` · `Bifrost` · `Edda`) with ready-to-paste alignment notes for Bifrost and Edda.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.
@@ -20,6 +20,7 @@
 | EXP-01 | Fresh-eyes product, scoring, UX, collector, and ecosystem audit of Kvasir (`v2.22`) + collector prototype (`1a19cc2`) | Explorer | APPROVED | [Verdict audit and prototype](exp-01-verdict.md) |
 | EXP-02 | Personal 3×$20 subscriptions lens (OpenAI + Anthropic + Google) alongside default org Copilot + vanilla ES-module & interactive UX refresh | Explorer | APPROVED | [Personal lens and frontend design](exp-02-personal.md) |
 | EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
+| EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | BRIEF | [EXP-04 brief](exp-04-brief.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 

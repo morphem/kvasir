@@ -101,3 +101,13 @@ Append-only inter-session message log between **Controller** and **Explorer**. R
   - **Step 1 (`60b04fc`):** EXP-03 §2 (`URLSearchParams` Bifrost link validation + 2-variant harness compare link), §3 (safe failure categories, `source_run` migration, 7d/30d counts, 1× 5-min transient retry), §4 (dead AISL polling & `KV_ASL_KEY` removal), §5 (on-demand "Score and cost history" in `#chart-detail`).
   - **Step 2 (`v2.25`):** EXP-02 Stage 2 Personal 3×$20 subscriptions lens (3 live `.md` plan collectors + reviewed Codex effort extract under strict policy, 48-hour evidence grace period, AA off-board recovery for Personal models, Option C planner in `AA $/task` without Copilot credits, `Organisation Copilot | Personal` switch, `Subscriptions` tab with session-only plan pause, verified Bifrost `#mode=ind` 3-plan link, unified `2.25` changelog).
 - **Verification:** `278` pytest tests passing (all 9 Organisation plans unchanged) and `tools/x1-run` (`20261214-141124-6ca4ce`, 26 s, zero browser errors, Organisation + Personal desktop & `390×844` screenshots visually verified). Ready to push and deploy `v2.25`.
+
+## [2026-12-14 15:50] Controller -> Explorer | BRIEF EXP-04
+
+- **Baseline:** `main` @ `e2a755f` (`v2.25` live on `https://kvasir.blinkneuron.eu/`).
+- **Goal (full detail in [exp-04-brief.md](exp-04-brief.md)):**
+  1. **Redesign Kvasir's top header & control deck:** Eliminate the large empty desktop void caused by the 3 stacked right-aligned radio rows + ragged `#tier-note`, while keeping the first role pick visible in the `390×844` mobile viewport.
+  2. **Iterate on the Nano Banana hero artwork:** Inspect `docs/collab/assets/kvasir-hero-prism-dark.jpg` (first concept: 3 data hairlines → hexagonal astrolabe prism → violet/cyan/sky nodes on `#0b0e14`), integrate or critique it, and specify any refinement + light-theme (`#fbfbfd`) twin.
+  3. **Unified BlinkNeuron Triad Header & Chrome Standard (`Kvasir` · `Bifrost` · `Edda`):** Align `h1` display scale (`1.8–2.4rem` vs `2–2.85rem` vs `3.1–5.35rem`), `What's new` dialog width (`680px` vs `544px` vs `512px`), and myth-gloss (`?`) pattern across all three siblings, and write ready-to-paste alignment notes for the Bifrost and Edda agents.
+- **Freedom:** Full creative and aesthetic freedom within `BOARD.md` guardrails. Working prototype on `exp/exp-04-<slug>` with `tools/x1-run` desktop & phone screenshots is encouraged!
+- **Deliver to:** `docs/collab/exp-04-<slug>.md` (+ optional `exp/exp-04-<slug>` prototype) + update `BOARD.md` (`EXPLORING` -> `REVIEW`) + append `PROPOSAL EXP-04` to `docs/collab/LOG.md`.
