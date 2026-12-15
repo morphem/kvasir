@@ -27,6 +27,15 @@ function readChoice() {
 }
 
 function init() {
+  const footer = document.querySelector("footer.site-foot, footer.site-footer, .wrap > footer");
+  // Keep the original position for expiry and give the keyboard a local focus target.
+  const saved = document.createElement("div");
+  saved.className = "bn-saved " + box.className;
+  saved.setAttribute("role", "status");
+  saved.tabIndex = -1;
+  saved.hidden = true;
+  box.before(saved);
+  const wide = box.classList.contains("page-width");
   const panel = document.createElement("div");
   panel.className = "bn-choice";
   box.append(panel);
@@ -89,6 +98,18 @@ function init() {
     const pl = document.documentElement.lang === "pl";
     const on = choice === true;
     const decided = choice !== null;
+    if (decided && footer && box.parentElement !== footer) {
+      box.classList.remove("page-width");
+      footer.append(box);
+    } else if (!decided) {
+      saved.hidden = true;
+      if (footer && box.parentElement === footer) {
+        box.classList.toggle("page-width", wide);
+        saved.after(box);
+      }
+    }
+    saved.textContent = pl ? "Wybór zapisany. Możesz go zmienić w stopce."
+      : "Choice saved. You can change it in the footer.";
     title.textContent = decided
       ? (pl ? (on ? "Statystyki włączone" : "Statystyki wyłączone") : (on ? "Usage sharing on" : "Usage sharing off"))
       : (pl ? "Pomóż rozwijać BlinkNeuron" : "Help improve " + product);
@@ -134,6 +155,7 @@ function init() {
   }
 
   function decide(allow) {
+    const firstChoice = choice === null;
     try {
       localStorage.setItem(key, JSON.stringify({ allow, until: Date.now() + lifetime }));
       storageFailed = false;
@@ -146,7 +168,14 @@ function init() {
     details.open = false;
     refresh(storageFailed ? null : readChoice());
     render();
-    (choice === true ? no : yes).focus({ preventScroll: true });
+    if (choice === null) {
+      (allow ? yes : no).focus({ preventScroll: true });
+    } else if (firstChoice && footer) {
+      saved.hidden = false;
+      saved.focus({ preventScroll: true });
+    } else {
+      summary.focus({ preventScroll: true });
+    }
   }
   yes.addEventListener("click", () => decide(true));
   no.addEventListener("click", () => decide(false));

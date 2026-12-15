@@ -31,11 +31,24 @@
 .bn-choice button:hover, .bn-choice summary:hover { background: var(--edge); }
 .bn-choice :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .bn-choice details { margin: 0; padding: 0; border: 0; }
-.bn-choice details[open] { flex-basis: 100%; }
+/* Reserve the same row for the summary in both states, even on older engines. */
+.bn-choice details { flex-basis: 100%; min-width: 0; }
+@supports selector(details::details-content) {
+  .bn-choice details { display: contents; }
+  .bn-choice details::details-content { flex: 0 0 100%; min-width: 0; }
+  .bn-choice details:not([open])::details-content { display: none; }
+  .bn-choice summary { flex: none; }
+}
+.bn-saved { margin-block: 1rem; color: var(--dim); font: .9rem/1.5 system-ui, sans-serif; }
+footer [data-usage] { flex: 0 0 100%; min-width: 0; }
+footer .bn-choice { margin: .5rem 0 0; padding: .5rem 0; border: 0; background: transparent; }
+footer .bn-choice > div { flex-basis: 10rem; }
+footer .bn-choice button { min-width: 6rem; }
 .bn-choice p { margin: .4rem 0; max-width: 85ch; font: inherit; color: inherit; }
 @media (max-width: 38rem) {
   .bn-choice > div { flex-basis: 100%; }
   .bn-choice button { flex: 1; min-width: 0; padding-inline: .35rem; }
-  .bn-choice details { flex-basis: 100%; }
-  .bn-choice summary { padding-inline: 0; }
+  .bn-choice summary { flex-basis: 100%; padding-inline: 0; }
+  footer .bn-choice > div { flex: 1 1 100%; }
+  footer .bn-choice summary { flex-basis: auto; padding-inline: .5rem; }
 }

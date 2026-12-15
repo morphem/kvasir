@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.29",
+        "date": "2026-12-15",
+        "title": "Usage settings in the footer",
+        "items": [
+            {
+                "text": "Find usage settings in the footer after you choose. Privacy stays in place when you open it.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.28",
         "date": "2026-12-14",
         "title": "Optional usage statistics",
