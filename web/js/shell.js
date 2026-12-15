@@ -32,34 +32,41 @@ const THEME_KEY = "bn.theme";
 
 export function initTheme() {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
-  const activeTheme = () => {
-    const chosen = stored(THEME_KEY);
-    return chosen === "light" || chosen === "dark" ? chosen : prefersDark.matches ? "dark" : "light";
-  };
+  const button = $("#theme");
+  const valid = (value) => value === "dark" || value === "light" ? value : null;
+  let override = valid(stored(THEME_KEY));
+  const systemTheme = () => prefersDark.matches ? "dark" : "light";
+  const activeTheme = () => override ?? systemTheme();
   const paint = () => {
     const theme = activeTheme();
-    const button = $("#theme");
-    button.hidden = false;
+    if (override) document.documentElement.dataset.theme = override;
+    else delete document.documentElement.dataset.theme;
     button.dataset.effective = theme;
     button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
     button.title = button.getAttribute("aria-label");
     $('meta[name="theme-color"]').content = theme === "dark" ? "#0b0e14" : "#fbfbfd";
-    // Native UI (scrollbars, form controls) follows this hint too, not only the stylesheet.
-    const chosen = stored(THEME_KEY);
-    $('meta[name="color-scheme"]').content = chosen === "light" || chosen === "dark" ? chosen : "dark light";
+    $('meta[name="color-scheme"]').content = override ?? "dark light";
+    button.hidden = false;
   };
-  $("#theme").addEventListener("click", () => {
+  button.addEventListener("click", () => {
     const next = activeTheme() === "dark" ? "light" : "dark";
     const apply = () => {
-      document.documentElement.dataset.theme = next;
-      store(THEME_KEY, next);
+      override = next === systemTheme() ? null : next;
+      try {
+        if (override) localStorage.setItem(THEME_KEY, override);
+        else localStorage.removeItem(THEME_KEY);
+      } catch { /* The in-memory choice still applies to this page. */ }
       paint();
     };
-    // The same cross-fade the tier switch uses, so the page changes face in one breath.
     if (document.startViewTransition && !reducedMotion()) document.startViewTransition(apply);
     else apply();
   });
   prefersDark.addEventListener("change", paint);
+  window.addEventListener("storage", (event) => {
+    if (event.key !== THEME_KEY && event.key !== null) return;
+    override = valid(event.newValue);
+    paint();
+  });
   paint();
 }
 

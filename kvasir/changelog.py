@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.30",
+        "date": "2026-12-15",
+        "title": "A consistent navigation bar",
+        "items": [
+            {
+                "text": "The service links stay in place across BlinkNeuron. Use the switch on the right to change the theme.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.29",
         "date": "2026-12-15",
         "title": "Usage settings in the footer",

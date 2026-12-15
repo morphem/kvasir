@@ -561,8 +561,7 @@ footer a:hover { color: var(--text); }
 .meter .violet-fill { background: var(--violet); }
 
 /* The instrument stays outside the text flow. The controls use the full page width. */
-.topbar { padding-block: 0.9rem 1rem; }
-.wordmark-row { justify-content: space-between; }
+.topbar { padding-block: .5rem 1rem; }
 .identity { position: relative; padding-block: 1.45rem 1.7rem; }
 .identity h1 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.05; }
 .tagline { color: var(--dim); margin: 0.35rem 0 0; font-size: 0.95rem; }
@@ -606,7 +605,7 @@ footer a:hover { color: var(--text); }
   .prism { display: none; }
 }
 @media (max-width: 48rem) {
-  .topbar { padding-block: 0.65rem; }
+  .topbar { padding-bottom: .65rem; }
   .identity { padding-block: 0.65rem; }
   .tagline { font-size: 0.85rem; }
   .title-row .version-link { margin-left: auto; }
@@ -884,7 +883,13 @@ button.toggle.primary { color: var(--cyan); background: color-mix(in srgb, var(-
 }
 
 /* ---- theme switch (the blinkneuron.eu control) ---- */
-.wordmark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+.wordmark-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  column-gap: .5rem;
+  min-height: 44px;
+}
 
 /* ---- sibling bar (xreal/brand-blinkneuron.md, "Sibling bar") ----
    The wordmark is the home link, followed by every service, separated by thin dots. Every link
@@ -892,8 +897,32 @@ button.toggle.primary { color: var(--cyan); background: color-mix(in srgb, var(-
    The current one is --text at 700, the others --dim at 500: weight and value mark it, and no
    accent is spent on navigation. Wraps on a narrow screen, never scrolls. */
 .siblings {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem;
-  font-size: 0.95rem; letter-spacing: -0.03em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  gap: .15rem .5rem;
+  font: .95rem/1.2 var(--sans);
+  letter-spacing: -.03em;
+}
+.siblings a.wordmark { font-size: inherit; line-height: inherit; }
+/* Reserve each name at its bold width so the current link never shifts the next one. */
+.siblings [data-name]::after {
+  content: attr(data-name);
+  display: block;
+  visibility: hidden;
+  font-weight: 700;
+  height: 0;
+  line-height: 0;
+}
+@media (max-width: 26rem) {
+  .siblings { column-gap: .35rem; }
+}
+@media (max-width: 24rem) {
+  .siblings { column-gap: .27rem; font-size: .875rem; }
+}
+@media (max-width: 21rem) {
+  .siblings { column-gap: .12rem; font-size: .8rem; }
 }
 .siblings a { color: var(--dim); font-weight: 500; text-decoration: none; border-radius: 3px; }
 .siblings a:hover { color: var(--text); text-decoration: none; }
@@ -906,9 +935,20 @@ button.toggle.primary { color: var(--cyan); background: color-mix(in srgb, var(-
   #models .row-focus td { border-block-end-color: Highlight; }
 }
 .theme-btn {
-  background: none; border: 1px solid var(--edge); border-radius: 999px;
-  width: 34px; height: 28px; padding: 0; cursor: pointer; color: var(--dim);
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  color: var(--dim);
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 .theme-btn:hover { color: var(--text); border-color: var(--dim); }
 .theme-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
