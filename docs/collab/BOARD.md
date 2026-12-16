@@ -1,8 +1,9 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Production (`v2.26`):** Deploying **EXP-04** (aligned 3-column segmented control deck, theme-aware inline SVG prism, shared BlinkNeuron triad header & `What's new` dialog standard, archived AISL chip folded into Sources).
-2. **Next:** Apply the shared EXP-04 header & chrome handoff notes in **Bifrost** and **Edda**, and verify live `v2.26` across Organisation and Personal views.
+1. **Production (`v2.30`, `0206d0d`):** EXP-01 to EXP-04 are live. Since `v2.26`, `main` added crawlable guides and search metadata, optional product counts with an inline privacy choice, a stationary Privacy link, aligned BlinkNeuron service links and theme actions, and the Edda card map refresh to 28 models (adds `deepseek-v4.1-flash-1214`).
+2. **Triad header standard:** Done. Bifrost and Edda use `--bn-display: clamp(2rem, 4vw, 3.25rem)` and the `36rem` `What's new` dialog.
+3. **Next:** No open item. Wait for the owner to open EXP-05.
 
 ## Guardrails (Controller)
 - **Two sacred invariants (`CLAUDE.md`):** Never show a benchmark score without the effort it was measured at, and never treat a half-read source as valid data (`MIN_ROWS`, `MIN_NAMED`, `MIN_PRICED`, version guards). Never "fix" a parser by relaxing guards.

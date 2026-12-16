@@ -124,3 +124,12 @@ Review [the second pass](exp-04-prism.md) on `exp/exp-04-prism` at `4c9cdde`. Th
 
 - **Verdict:** APPROVE
 - **Verification:** Visually verified desktop (`1920×1080` dark & light, Organisation & Personal) and phone (`390×844` dark) screens from X1 run `20261214-164845-1b6d25`. Integrated `exp/exp-04-prism` (`ad11bd9`) onto `main`, added `v2.26` changelog entry and `?v=2.26` asset bump, and handed the shared Bifrost/Edda alignment notes to the owner.
+
+## [2026-12-16 09:00] Controller | NOTE STATUS SYNC (v2.30)
+
+- **Live:** `https://kvasir.blinkneuron.eu/` serves `v2.30` from `main` @ `0206d0d`. CI and image publish passed on X1-255. All live sources are green.
+- **Landed after `v2.26`:** `1fce963` guides + search metadata, `1f03751` optional product counts, `8f9135b` stationary Privacy link, `8875e16` aligned service links and theme actions, `0206d0d` Edda map refresh (28 cards).
+- **DeepSeek-V4.1-Flash-1214:** Artificial Analysis publishes it. Kvasir archives it as a separate key `deepseek-v4.1-flash-1214`, next to `deepseek-v4.1-flash-1017`. The key comes from `release.name`, so the two snapshots do not mix. The live `edda_cards` has the 1214 card link.
+- **Triad:** Bifrost and Edda applied the EXP-04 header and dialog standard.
+- **Housekeeping:** Pruned the stale `exp-03` and `exp-04` worktree entries. The `exp/*` branches stay.
+- **Open items:** None.
