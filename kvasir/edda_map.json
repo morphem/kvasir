@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12",
+  "generatedAt": "2026-12-16",
   "origin": "https://edda.blinkneuron.eu",
   "models": {
     "gpt-oss-120b": {
@@ -190,6 +190,13 @@
       "url": "https://edda.blinkneuron.eu/models/gpt-6-3-astra/",
       "releaseDate": "2026-12-11",
       "cardDate": "2026-12-11"
+    },
+    "deepseek-v4.1-flash-1214": {
+      "id": "deepseek-v4-1-flash-1214",
+      "name": "DeepSeek-V4.1-Flash-1214",
+      "url": "https://edda.blinkneuron.eu/models/deepseek-v4-1-flash-1214/",
+      "releaseDate": "2026-12-14",
+      "cardDate": "2026-12-14"
     }
   }
 }
