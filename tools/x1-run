@@ -23,7 +23,7 @@
 # Commands run with bash in the unpacked tree. They see X1_OUT (this run's output
 # directory, copied back), X1_CACHE (~/ci/cache), TMPDIR (private to the run) and the shared
 # cache variables (npm_config_cache, PLAYWRIGHT_BROWSERS_PATH, GRADLE_USER_HOME,
-# UV_CACHE_DIR, PIP_CACHE_DIR). Exit 77 means "skipped".
+# UV_CACHE_DIR, PIP_CACHE_DIR) and PLAYWRIGHT_SKIP_BROWSER_GC=1. Exit 77 means "skipped".
 #
 # The pack is every file git tracks or would track (not ignored), as it is on disk now. On
 # X1-255 it becomes a fresh git repository whose one commit holds what is tracked here, and
@@ -112,6 +112,9 @@ main() {
   local run=$HOME/$RUN
   export X1_OUT=$run/out X1_CACHE=$HOME/ci/cache TMPDIR=$run/tmp
   export npm_config_cache=$X1_CACHE/npm PLAYWRIGHT_BROWSERS_PATH=$X1_CACHE/playwright
+  # The cache is shared with the CI runners and other runs. The GC of "playwright install"
+  # would delete their browsers. ci-prune on X1-255 caps the cache size.
+  export PLAYWRIGHT_SKIP_BROWSER_GC=1
   export GRADLE_USER_HOME=$X1_CACHE/gradle UV_CACHE_DIR=$X1_CACHE/uv PIP_CACHE_DIR=$X1_CACHE/pip
   mkdir -p "$X1_OUT" "$TMPDIR" "$X1_CACHE"/{npm,playwright,gradle,uv,pip}
   : > "$X1_OUT/summary.tsv"
