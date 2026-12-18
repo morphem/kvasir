@@ -5,7 +5,7 @@ name: CI
 # Pull requests from forks always run on ubuntu-latest.
 on:
   push:
-    branches: [main, master, "claude/**"]
+    branches: [main, master, "feature/**"]
   pull_request:
   workflow_dispatch:
     inputs:
