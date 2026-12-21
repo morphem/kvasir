@@ -5,35 +5,34 @@ Inclusion is read from the Codex pricing page's markdown twin: the `CodexPlanFea
 (a Plus column per model). Both must have the Plus column, the matrix must say the Codex CLI is
 available on Plus, and together they must name at least MIN_ROWS models.
 
-Effort is not in a table for any plan. The model page's per-model effort lists live only in the
-JavaScript of an illustrative picker, which is not evidence about the CLI and is never read. The
-prose states an effort for three models only, so those statements are a *reviewed extract*
-(EFFORT_EXTRACT): the source, its two sections, the capture date and the hash of those sections
-as reviewed. Each run reads the page again and checks three things:
+Effort comes from two documents on the same host, joined by rule (owner decision 2026-12-21,
+which relaxed the EXP-02 rule that only plan-scoped prose may grant an effort):
 
-- the two sections hash as reviewed;
-- both sections sit in a surface block (`<ContentModeSwitch ids=...>`) that includes `cli` —
-  a statement scoped to the app or the web says nothing about the Codex CLI;
-- every paragraph that names the Plus plan together with an effort or reasoning term is the set
-  as reviewed (`plus_notes`), with the same surface scope. A new or moved Plus note is a plan
-  restriction nobody reviewed.
+- The model-selection guide (`/docs/model-selection.md`). Every "GPT-<version> <Name> · <Effort>"
+  mention documents that effort for that model. The guide is not scoped to a plan; OpenAI
+  documents Codex CLI efforts per model, not per plan. A guide with fewer than
+  MIN_SELECTION_PAIRS model-effort pairs or MIN_SELECTION_MODELS models is a half read and is
+  refused.
+- The model page (`/docs/models.md`). Its per-model statements are a *reviewed extract*
+  (EFFORT_EXTRACT): the source, its two sections, the capture date and the hash of those sections
+  as reviewed. They apply only if the sections hash as reviewed and sit in a surface block
+  (`<ContentModeSwitch ids=...>`) that includes `cli`.
 
-If any check fails, no statement applies, and every Plus effort shows as "Check effort". An
-effort without a statement is never granted. A reviewed Plus limit (`plus_notes.limits`) is
-applied to the grant on every surface, even where its block excludes the CLI: an effort that
-the documents withhold from Plus anywhere is not granted to Plus here.
-
-The model-selection guide (`/docs/model-selection.md`) is not read. Its Model · Effort tables
-are recommendations for no particular plan ("Availability, tools, reasoning settings, and usage
-limits differ by product and model version"). They name GPT-6.3 Astra at Extra high and Max,
-which the model page withholds from Plus in the app and on the web.
+Plus notes guard both. Every paragraph of the model page that names the Plus plan together with
+an effort or reasoning term must be the set as reviewed (`plus_notes`), with the same surface
+scope. A new or moved Plus note is a plan restriction nobody reviewed: no effort is granted, and
+every Plus effort shows as "Check effort". A reviewed Plus limit (`plus_notes.limits`) clamps the
+grant only if its surfaces include the CLI. The one reviewed limit (GPT-6.3 Astra at Light and
+Medium on Plus) is scoped to the app and the web, so it is carried in the metadata and named on
+the page, but it does not clamp the Codex CLI. The owner checked GPT-6.3 Astra at every effort in
+the Codex CLI on Plus on 2026-12-21.
 """
 
 from __future__ import annotations
 
 import re
 
-from ..naming import model_key
+from ..naming import EFFORT_LABELS, model_key
 from . import plans
 
 SOURCE = "plan-chatgpt-plus"
@@ -45,9 +44,14 @@ URL = "https://learn.chatgpt.com/docs/pricing.md"
 SITE_URL = "https://learn.chatgpt.com/docs/pricing"
 MODELS_URL = "https://learn.chatgpt.com/docs/models.md"
 MODELS_SITE_URL = "https://learn.chatgpt.com/docs/models"
+MODEL_SELECTION_URL = "https://learn.chatgpt.com/docs/model-selection.md"
+MODEL_SELECTION_SITE_URL = "https://learn.chatgpt.com/docs/model-selection"
 
 MIN_ROWS = 5
 MIN_MATRIX_MODELS = 3
+# The 2026-12-21 guide names 16 distinct pairs over 4 models.
+MIN_SELECTION_PAIRS = 10
+MIN_SELECTION_MODELS = 3
 
 # Reviewed on 2026-12-21 against the markdown twin of the model page. Only per-model statements
 # about the efforts a client can select are here; generic advice ("Medium balances speed and
@@ -94,6 +98,9 @@ _TOKEN = re.compile(r'\b(title|name|plus|id):\s*"([^"]*)"')
 _SWITCH = re.compile(r'<ContentModeSwitch\b[^>]*\bids?="([^"]*)"[^>]*>(.*?)</ContentModeSwitch>', re.S)
 _PLUS = re.compile(r"\bPlus\b")
 _EFFORT_TERM = re.compile(r"\b(light|low|medium|high|max|ultra|effort|reasoning)\b", re.I)
+# "GPT-6.3 Astra · Extra high". The effort word set is closed; another word is reported, not read.
+_MENTION = re.compile(r"\b(GPT-\d+(?:\.\d+)?\s+[A-Z][a-z]+)\s*·\s*(Extra\s+high|[A-Za-z]+)", re.I)
+_EFFORT_WORD = {"light": "low", "low": "low", "medium": "medium", "high": "high", "extra high": "xhigh", "max": "max"}
 
 
 def _matrix(raw: str) -> tuple[list[tuple[str, str, str]], bool]:
@@ -180,14 +187,45 @@ def _plus_notes(models_md: str) -> list[str]:
     return sorted(notes)
 
 
-def _grant(key: str) -> list[str]:
-    """A statement's efforts, less any effort a reviewed Plus limit withholds."""
-    efforts = EFFORT_EXTRACT["statements"][key]["efforts"]
+def _selection(selection_md: str) -> tuple[dict[str, set[str]], list[str]]:
+    """Model key -> efforts the guide names, and the effort words it used that are not efforts.
+
+    Only text that reaches the CLI is read: outside every surface block, or in a block that
+    includes `cli`.
+    """
+    found: dict[str, set[str]] = {}
+    unread: set[str] = set()
+    for ids, text in _scopes(selection_md):
+        if "*" not in ids and "cli" not in ids:
+            continue
+        for name, word in _MENTION.findall(text):
+            effort = _EFFORT_WORD.get(" ".join(word.lower().split()))
+            if effort is None:
+                unread.add(word)
+                continue
+            found.setdefault(model_key(" ".join(name.split())), set()).add(effort)
+    pairs = sum(len(efforts) for efforts in found.values())
+    if pairs < MIN_SELECTION_PAIRS or len(found) < MIN_SELECTION_MODELS:
+        raise ValueError(
+            f"chatgpt-plus: {pairs} model-effort pairs over {len(found)} models in the model-selection guide"
+            " — page changed"
+        )
+    return found, sorted(unread)
+
+
+def _cli_limit(key: str) -> list[str] | None:
+    """The efforts a reviewed Plus limit allows for the CLI, or None if no limit reaches the CLI."""
     limit = EFFORT_EXTRACT["plus_notes"]["limits"].get(key)
-    return [effort for effort in efforts if limit is None or effort in limit["efforts"]]
+    if limit is None or "cli" not in limit["surfaces"]:
+        return None
+    return limit["efforts"]
 
 
-def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
+def _label(efforts) -> str:
+    return ", ".join(EFFORT_LABELS[effort] for effort in efforts)
+
+
+def parse(pricing_md: str, models_md: str, selection_md: str) -> tuple[list[dict], dict]:
     matrix, has_plus = _matrix(pricing_md)
     if not has_plus:
         raise ValueError("chatgpt-plus: the plan matrix has no Plus column — page changed")
@@ -234,6 +272,7 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
     if len(found) < MIN_ROWS:
         raise ValueError(f"chatgpt-plus: read {len(found)} models — page changed")
 
+    selection, unread = _selection(selection_md)
     current = _extract_hash(models_md)
     in_cli = _sections_in_cli(models_md)
     notes = _plus_notes(models_md)
@@ -242,16 +281,23 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
     reviewed = current == EFFORT_EXTRACT["sha256"] and in_cli and notes_reviewed
     rows = []
     for key, info in sorted(found.items()):
+        guide = selection.get(key, set()) if notes_reviewed else set()
         statement = EFFORT_EXTRACT["statements"].get(key) if reviewed else None
-        efforts = _grant(key) if statement else []
+        stated = set(statement["efforts"]) if statement else set()
+        efforts = [effort for effort in plans.LADDER if effort in guide | stated]
+        limit = _cli_limit(key)
+        if limit is not None:
+            efforts = [effort for effort in efforts if effort in limit]
+        basis = []
+        if guide:
+            basis.append(f"Model selection guide names {_label(e for e in plans.LADDER if e in guide)}")
+        if statement:
+            basis.append(f"Models page, reviewed {EFFORT_EXTRACT['captured_on']}: “{statement['quote']}”")
         rows.append(
             plans.row(
                 PLAN, CLIENT, key, info["status"],
                 efforts=efforts,
-                efforts_basis=(
-                    f"Reviewed extract of {EFFORT_EXTRACT['captured_on']}: “{statement['quote']}”"
-                    if efforts else ""
-                ),
+                efforts_basis="; ".join(basis) if efforts else "",
                 source_name=info["name"],
                 source_url=SITE_URL,
                 section_name=info["section"],
@@ -262,7 +308,7 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
         "plan": PLAN,
         "client": CLIENT,
         "row_count": len(rows),
-        "documents": [SITE_URL, MODELS_SITE_URL],
+        "documents": [SITE_URL, MODELS_SITE_URL, MODEL_SELECTION_SITE_URL],
         "effort_extract": {
             "source_url": EFFORT_EXTRACT["source_url"],
             "sections": EFFORT_EXTRACT["sections"],
@@ -276,6 +322,13 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
             "plus_notes_reviewed": notes_reviewed,
             "plus_limits": EFFORT_EXTRACT["plus_notes"]["limits"],
             "models": sorted(EFFORT_EXTRACT["statements"]),
+            "model_selection": {
+                "source_url": MODEL_SELECTION_SITE_URL,
+                "sha256": plans.sha256(selection_md),
+                "efforts": {key: [e for e in plans.LADDER if e in efforts] for key, efforts in sorted(selection.items())},
+                "pairs": sum(len(efforts) for efforts in selection.values()),
+                "unread_words": unread,
+            },
         },
     }
     return rows, meta
@@ -287,4 +340,5 @@ async def fetch(client) -> tuple[list[dict], dict]:
     with stage("fetch"):
         pricing = await plans.get(client, URL, HOST)
         models = await plans.get(client, MODELS_URL, HOST)
-    return parse(pricing, models)
+        selection = await plans.get(client, MODEL_SELECTION_URL, HOST)
+    return parse(pricing, models, selection)

@@ -61,6 +61,7 @@ def seed_archive(db_path: str, cold: bool = False) -> None:
                 (
                     (FIXTURES / "plan-codex-pricing.md").read_text(encoding="utf-8"),
                     (FIXTURES / "plan-codex-models.md").read_text(encoding="utf-8"),
+                    (FIXTURES / "plan-codex-model-selection.md").read_text(encoding="utf-8"),
                 ),
             ),
             (

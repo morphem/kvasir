@@ -58,11 +58,15 @@ def roles(view: dict, patience: str) -> tuple:
 # ---------- ChatGPT Plus · Codex CLI ----------
 
 
-def chatgpt(pricing=None, models=None):
+def chatgpt(pricing=None, models=None, selection=None):
     return personal_chatgpt.parse(
         pricing if pricing is not None else fixture("plan-codex-pricing.md"),
         models if models is not None else fixture("plan-codex-models.md"),
+        selection if selection is not None else fixture("plan-codex-model-selection.md"),
     )
+
+
+FULL = ["low", "medium", "high", "xhigh", "max"]
 
 
 def test_chatgpt_plus_reads_eight_models_from_the_matrix_and_the_plus_column():
@@ -74,25 +78,60 @@ def test_chatgpt_plus_reads_eight_models_from_the_matrix_and_the_plus_column():
     }
     assert all(row["status"] == "included" and row["effort"] == "default" for row in rows)
     assert meta["effort_extract"]["reviewed"] is True
+    assert meta["documents"][-1] == "https://learn.chatgpt.com/docs/model-selection"
 
 
-def test_codex_effort_is_the_reviewed_extract_only():
+def test_codex_effort_joins_the_selection_guide_and_the_reviewed_extract():
     by_key = {row["model_key"]: row for row in chatgpt()[0]}
-    assert by_key["gpt-6.3-astra"]["efforts"] == ["low"]
+    # Model selection guide: every "GPT-<version> <Name> · <Effort>" mention.
+    assert by_key["gpt-6.3-astra"]["efforts"] == FULL
+    assert by_key["gpt-6.2-sol"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_key["gpt-6.1-terra"]["efforts"] == ["low", "medium", "high"]
+    # Models page: Luna "up to Max" adds Max to the guide's Low to Extra High.
+    assert by_key["gpt-6-luna"]["efforts"] == FULL
     assert by_key["gpt-6-astra"]["efforts"] == ["low"]
-    assert by_key["gpt-6-luna"]["efforts"] == ["low", "medium", "high", "xhigh", "max"]
-    # Sol, Terra and the rest have no per-model statement: nothing is granted.
-    for key in ("gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6.2-astra", "gpt-6.1-sol"):
-        assert by_key[key]["efforts"] == [], key
+    # Not named at any effort in either document: nothing is granted.
+    for key in ("gpt-6-sol", "gpt-6.2-astra", "gpt-6.1-sol"):
+        assert by_key[key]["efforts"] == [] and by_key[key]["efforts_basis"] == "", key
+    assert "Model selection guide" in by_key["gpt-6.2-sol"]["efforts_basis"]
 
 
-def test_a_changed_effort_section_withdraws_every_statement():
+def test_the_selection_guide_reads_only_known_effort_words():
+    rows, meta = chatgpt(selection=fixture("plan-codex-model-selection.md") + "\n**GPT-6.1 Terra · Pro**\n")
+    assert {row["model_key"]: row for row in rows}["gpt-6.1-terra"]["efforts"] == ["low", "medium", "high"]
+    assert meta["effort_extract"]["model_selection"]["unread_words"] == ["Pro"]
+
+
+def test_a_half_read_selection_guide_is_refused():
+    raw = fixture("plan-codex-model-selection.md")
+    # The numbered list alone: 8 pairs over 4 models, under MIN_SELECTION_PAIRS.
+    with pytest.raises(ValueError, match="8 model-effort pairs .* model-selection"):
+        chatgpt(selection=raw.split("**Model strengths**")[0])
+    with pytest.raises(ValueError, match="model-selection"):
+        chatgpt(selection="# Model selection\n\nNothing here.")
+
+
+def test_selection_text_outside_the_cli_is_not_read():
+    raw = fixture("plan-codex-model-selection.md")
+    at = raw.index("## Find the right model")
+    scoped = raw[:at] + '<ContentModeSwitch group="codex-surface" ids="app,web">\n' + raw[at:] + "\n</ContentModeSwitch>\n"
+    # Only the numbered list still reaches the CLI, and that is a half read.
+    with pytest.raises(ValueError, match="8 model-effort pairs"):
+        chatgpt(selection=scoped)
+    cli = scoped.replace('ids="app,web">', 'ids="app,web,cli">')
+    assert {row["model_key"]: row for row in chatgpt(selection=cli)[0]}["gpt-6.1-terra"]["efforts"] == ["low", "medium", "high"]
+
+
+def test_a_changed_effort_section_withdraws_only_the_models_page_statements():
     models = fixture("plan-codex-models.md").replace(
         "For Luna, start with **High**.", "For Luna, start with **Medium**."
     )
     rows, meta = chatgpt(models=models)
     assert meta["effort_extract"]["reviewed"] is False
-    assert all(row["efforts"] == [] for row in rows)
+    by_key = {row["model_key"]: row for row in rows}
+    assert by_key["gpt-6-luna"]["efforts"] == ["low", "medium", "high", "xhigh"]  # no "up to Max"
+    assert by_key["gpt-6-astra"]["efforts"] == []
+    assert by_key["gpt-6.3-astra"]["efforts"] == FULL
 
 
 def test_the_plus_astra_note_is_reviewed_and_scoped_to_app_and_web():
@@ -102,11 +141,11 @@ def test_the_plus_astra_note_is_reviewed_and_scoped_to_app_and_web():
     limit = extract["plus_limits"]["gpt-6.3-astra"]
     assert limit["efforts"] == ["low", "medium"] and limit["surfaces"] == ["app", "web"]
     assert limit["quote"] in fixture("plan-codex-models.md")
-    # The note does not reach the CLI, so it grants nothing: Astra stays at the stated Low.
-    assert {row["model_key"]: row for row in rows}["gpt-6.3-astra"]["efforts"] == ["low"]
+    # The note does not reach the CLI, so it does not clamp the Codex CLI grant.
+    assert {row["model_key"]: row for row in rows}["gpt-6.3-astra"]["efforts"] == FULL
 
 
-def test_a_new_plus_effort_note_withdraws_every_statement():
+def test_a_new_plus_effort_note_withdraws_every_effort():
     models = fixture("plan-codex-models.md").replace(
         "Luna suits focused, repeatable tasks.",
         "Luna suits focused, repeatable tasks.\n\nOn Plus, Luna offers **Low** only.",
@@ -117,7 +156,7 @@ def test_a_new_plus_effort_note_withdraws_every_statement():
     assert all(row["efforts"] == [] for row in rows)
 
 
-def test_the_plus_note_moved_into_the_cli_withdraws_every_statement():
+def test_the_plus_note_moved_into_the_cli_withdraws_every_effort():
     models = fixture("plan-codex-models.md").replace(
         '<ContentModeSwitch group="codex-surface" ids="app,web">',
         '<ContentModeSwitch group="codex-surface" ids="app,web,cli">',
@@ -127,7 +166,7 @@ def test_the_plus_note_moved_into_the_cli_withdraws_every_statement():
     assert all(row["efforts"] == [] for row in rows)
 
 
-def test_effort_sections_outside_the_cli_withdraw_every_statement():
+def test_effort_sections_outside_the_cli_withdraw_the_models_page_statements():
     raw = fixture("plan-codex-models.md")
     at = raw.index("### Pick a reasoning effort")
     start = raw.rfind('ids="app,web,cli,ide"', 0, at)
@@ -135,14 +174,32 @@ def test_effort_sections_outside_the_cli_withdraw_every_statement():
     rows, meta = chatgpt(models=models)
     assert meta["effort_extract"]["sections_in_cli"] is False
     assert meta["effort_extract"]["reviewed"] is False
-    assert all(row["efforts"] == [] for row in rows)
+    by_key = {row["model_key"]: row for row in rows}
+    assert by_key["gpt-6-astra"]["efforts"] == [] and by_key["gpt-6-luna"]["efforts"] == FULL[:4]
 
 
-def test_a_plus_limit_removes_a_stated_effort(monkeypatch):
+def test_a_plus_limit_clamps_the_cli_only_when_it_reaches_the_cli(monkeypatch):
     limits = {"gpt-6-luna": {"efforts": ["low", "medium"], "surfaces": ["app"], "quote": "test"}}
     monkeypatch.setitem(personal_chatgpt.EFFORT_EXTRACT["plus_notes"], "limits", limits)
-    by_key = {row["model_key"]: row for row in chatgpt()[0]}
-    assert by_key["gpt-6-luna"]["efforts"] == ["low", "medium"]
+    assert {row["model_key"]: row for row in chatgpt()[0]}["gpt-6-luna"]["efforts"] == FULL
+    limits["gpt-6-luna"]["surfaces"] = ["app", "cli"]
+    assert {row["model_key"]: row for row in chatgpt()[0]}["gpt-6-luna"]["efforts"] == ["low", "medium"]
+
+
+def test_the_selection_guide_redirected_to_another_host_is_refused():
+    def handler(request):
+        if request.url.host == "learn.chatgpt.com" and request.url.path == "/docs/model-selection.md":
+            return httpx.Response(301, headers={"location": "https://elsewhere.example/docs/model-selection.md"})
+        if request.url.path == "/docs/models.md":
+            return httpx.Response(200, text=fixture("plan-codex-models.md"))
+        return httpx.Response(200, text=fixture("plan-codex-pricing.md"))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await personal_chatgpt.fetch(client)
+
+    with pytest.raises(ValueError, match="redirected"):
+        asyncio.run(go())
 
 
 def test_the_models_page_redirected_to_another_host_is_refused():
@@ -354,7 +411,7 @@ def test_an_expired_plan_is_unknown_and_leaves_the_picks():
     view = personal.build(board(), personal.plan_states(readings, NOW))
     neon = [c for c in view["excluded"] if c["key"] == "gemini-4-neon"]
     assert neon and all(c["personal"]["status"] == "unknown" for c in neon)
-    assert roles(view, "fast")[0] == "Opus 5.5 · Max"  # as if Google were paused
+    assert roles(view, "fast")[0] == "GPT-6.3 Astra · Max"  # as if Google were paused
 
 
 # ---------- classification ----------
@@ -368,14 +425,21 @@ def find(view, key, effort, where=("candidates", "excluded")):
     raise AssertionError((key, effort))
 
 
-def test_astra_is_included_at_low_and_check_effort_above():
+def test_codex_efforts_follow_the_documents_and_check_effort_the_rest():
     view = personal.build(board(), states())
-    assert find(view, "gpt-6.3-astra", "low")["personal"]["status"] == "included"
-    for effort in ("medium", "high", "xhigh", "max"):
-        c = find(view, "gpt-6.3-astra", effort)
-        assert c["personal"]["status"] == "check_effort" and not c["available"], effort
-    for effort in ("low", "medium", "high", "xhigh", "max"):
-        assert find(view, "gpt-6.2-sol", effort)["personal"]["status"] == "check_effort"
+    documented = {
+        "gpt-6.3-astra": ("low", "medium", "high", "xhigh", "max"),
+        "gpt-6.2-sol": ("low", "medium", "high", "xhigh"),
+        "gpt-6.1-terra": ("low", "medium", "high"),
+        "gpt-6-luna": ("low", "medium", "high", "xhigh", "max"),
+    }
+    for key, efforts in documented.items():
+        for effort in ("low", "medium", "high", "xhigh", "max"):
+            c = find(view, key, effort)
+            if effort in efforts:
+                assert c["personal"]["status"] == "included" and c["available"], (key, effort)
+            else:
+                assert c["personal"]["status"] == "check_effort" and not c["available"], (key, effort)
 
 
 def test_fable_is_extra_charge_and_deprecated_models_say_so():
@@ -403,41 +467,38 @@ def test_no_role_ever_holds_a_variant_that_is_not_included():
 # ---------- Option C ----------
 
 
+ASTRA_FAST = ("GPT-6.3 Astra · Max", "GPT-6.3 Astra · Medium", "GPT-6.3 Astra · Medium")
+ASTRA_SLOW = ("GPT-6.3 Astra · Max", "GPT-6.3 Astra · Extra High", "GPT-6.3 Astra · Extra High")
+
+
 def test_option_c_matches_the_strict_evidence_gate():
     view = personal.build(board(), states())
-    assert view["eligible_count"] == 32
-    for patience in ("fast", "balanced"):
-        assert roles(view, patience) == ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · Low", "GPT-6.3 Astra · Low")
-    assert roles(view, "any") == ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · High", "Gemini 4 Neon · High")
+    assert view["eligible_count"] == 43
+    assert roles(view, "fast") == ASTRA_FAST
+    assert roles(view, "balanced") == ASTRA_SLOW and roles(view, "any") == ASTRA_SLOW
+    assert view["plans_by_patience"]["fast"]["roles"]["worker"]["quick"]["label"] == "GPT-6.3 Astra · Low"
     any_worker = view["plans_by_patience"]["any"]["roles"]["worker"]
-    assert any_worker["quick"]["label"] == "Gemini 4 Neon · Low"
+    assert any_worker["quick"]["label"] == "GPT-6.3 Astra · Medium"
     sub = view["plans_by_patience"]["fast"]["roles"]["subagent"]
     assert sub["bar"]["score"] == 54.2 and sub["under_bar"] is False
 
 
 @pytest.mark.parametrize(
-    "paused, fast, any_",
+    "paused, fast, balanced, any_",
     [
         (
             {"chatgpt-plus"},
             ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · Low", "Gemini 4 Neon · Low"),
+            ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · Low", "Gemini 4 Neon · Low"),
             ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · High", "Gemini 4 Neon · High"),
         ),
-        (
-            {"claude-pro"},
-            ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · Low", "GPT-6.3 Astra · Low"),
-            ("Gemini 4 Neon · Extra High", "Gemini 4 Neon · High", "Gemini 4 Neon · High"),
-        ),
-        (
-            {"google-ai-pro"},
-            ("Opus 5.5 · Max", "GPT-6.3 Astra · Low", "GPT-6.3 Astra · Low"),
-            ("Opus 5.5 · Max", "Opus 5.5 · Extra High", "GPT-6.3 Astra · Low"),
-        ),
+        ({"claude-pro"}, ASTRA_FAST, ASTRA_SLOW, ASTRA_SLOW),
+        ({"google-ai-pro"}, ASTRA_FAST, ASTRA_SLOW, ASTRA_SLOW),
     ],
 )
-def test_pausing_a_plan_recomputes_every_role(paused, fast, any_):
+def test_pausing_a_plan_recomputes_every_role(paused, fast, balanced, any_):
     view = personal.build(board(), states(), frozenset(paused))
-    assert roles(view, "fast") == fast and roles(view, "balanced") == fast
+    assert roles(view, "fast") == fast and roles(view, "balanced") == balanced
     assert roles(view, "any") == any_
     assert view["paused"] == sorted(paused)
 
@@ -521,13 +582,13 @@ def test_the_api_serves_the_personal_lens(local):
     assert all(s["state"] == "verified" for s in body["subscriptions"])
     assert body["bifrost_url"].startswith("https://bifrost.blinkneuron.eu/harnesses/#mode=ind&")
     fast = body["plans_by_patience"]["fast"]["roles"]
-    assert fast["architect"]["pick"]["label"] == "Gemini 4 Neon · Extra High"
+    assert fast["architect"]["pick"]["label"] == "GPT-6.3 Astra · Max"
     assert all("agent_run" in slot for slot in fast.values() if slot.get("pick"))
 
-    paused = client.get("/api/view?lens=personal&pause=google-ai-pro").json()
-    assert paused["paused"] == ["google-ai-pro"]
-    assert paused["plans_by_patience"]["fast"]["roles"]["architect"]["pick"]["label"] == "Opus 5.5 · Max"
-    assert next(s for s in paused["subscriptions"] if s["id"] == "google-ai-pro")["paused"] is True
+    paused = client.get("/api/view?lens=personal&pause=chatgpt-plus").json()
+    assert paused["paused"] == ["chatgpt-plus"]
+    assert paused["plans_by_patience"]["fast"]["roles"]["architect"]["pick"]["label"] == "Gemini 4 Neon · Extra High"
+    assert next(s for s in paused["subscriptions"] if s["id"] == "chatgpt-plus")["paused"] is True
 
 
 @pytest.mark.parametrize(

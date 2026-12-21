@@ -1,7 +1,7 @@
 # Collaboration Board — Kvasir
 
 ## Current Goal
-1. **Production (`v2.30`, `0206d0d`):** EXP-01 to EXP-04 are live. Since `v2.26`, `main` added crawlable guides and search metadata, optional product counts with an inline privacy choice, a stationary Privacy link, aligned BlinkNeuron service links and theme actions, and the Edda card map refresh to 28 models (adds `deepseek-v4.1-flash-1214`).
+1. **Production (`v2.34`):** EXP-01 to EXP-04 are live, plus Gemini Helium / Antigravity parser fixes (`v2.31`), Edda map refresh to 29 models, top-bar Personal subscription switches persisted in `localStorage` (`v2.33`), and full documented ChatGPT Plus · Codex CLI effort lines (`v2.34`).
 2. **Triad header standard:** Done. Bifrost and Edda use `--bn-display: clamp(2rem, 4vw, 3.25rem)` and the `36rem` `What's new` dialog.
 3. **Next:** No open item. Wait for the owner to open EXP-05.
 
@@ -38,3 +38,4 @@ Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PA
 - **2026-12-14:** EXP-02 approved in two phases: **Stage 1 (`v2.24`)** native ES-module split + card-to-map jump + 2-variant comparison; **Stage 2 (`v2.25`)** Personal 3×$20 subscriptions lens (Option C without Copilot credit conversion, native routes only in v1, 48-hour evidence grace period, session-only plan pause, strict effort policy after evidence gate).
 - **2026-12-14:** EXP-03 approved (§2 Bifrost fragment validation + 2-variant harness link, §3 collector failure categories + 7d/30d stats + 1× transient retry, §4 dead AI Stupid Level polling removal, §5 on-demand variant history in `#chart-detail`), combined with EXP-02 Stage 2 into `v2.25` in two sequential commits. Edda lifecycle notices wait for Edda to export `vendorId` and typed events.
 - **2026-12-14:** EXP-04 second pass (`4c9cdde` / `ad11bd9`) approved and integrated as `v2.26`: 3-column segmented control deck aligned with role cards, theme-aware inline SVG prism, archived AISL chip moved into Sources (live alerts remain above verdict), and shared BlinkNeuron triad header standard (`--bn-display`, `--bn-news: 36rem`, `1.65rem` myth button).
+- **2026-12-21:** Personal lens updated (`v2.31`–`v2.34`): three top-bar subscription switches saved in `localStorage` (`kvasir.paused`) with `Select at least one subscription` empty state; ChatGPT Plus · Codex CLI relaxed to Variant 1 (rule-based parsing of documented per-model efforts from `learn.chatgpt.com/docs/model-selection.md` + `models.md`, full `low..max` for `gpt-6.3-astra` verified by the owner on Plus, with transparent app/web caveat in UI copy).

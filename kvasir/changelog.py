@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.34",
+        "date": "2026-12-21",
+        "title": "Full Codex CLI effort lines on ChatGPT Plus",
+        "items": [
+            {
+                "text": "ChatGPT Plus in Personal mode now reads documented per-model reasoning efforts from OpenAI's Model selection guide alongside Models, bringing GPT-6.3 Astra (Low to Max), GPT-6.2 Sol (Low to Extra High), GPT-6.1 Terra (Low to High) and GPT-6 Luna (Low to Max) onto the board.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.33",
         "date": "2026-12-21",
         "title": "Toggle your Personal subscriptions at the top",

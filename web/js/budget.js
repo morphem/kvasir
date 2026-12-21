@@ -2,7 +2,7 @@
    the most recent verdict change, read from the verdict log on demand. In Personal the same
    panel is "Subscriptions": each plan's evidence, its check time and a pause this browser remembers. */
 
-import { ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
+import { EFFORT_NAMES, ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
 import { $, escapeHtml, runCounters, tag } from "./dom.js";
 import { parseBifrost } from "./links.js";
 import { NONE_SELECTED, ROLE_IDS, noneSelected, spareText } from "./view.js";
@@ -241,15 +241,30 @@ function extractNote(sub) {
   const extract = sub.effort_extract;
   if (!extract) return "";
   const checked = (sub.rows || []).filter((row) => row.status === "included" && !row.family);
+  const named = checked.filter((row) => (row.efforts || []).length);
   const unconfirmed = checked.filter((row) => !(row.efforts || []).length).map((row) => row.source_name);
-  const state = extract.reviewed
-    ? `Codex CLI efforts come from a reviewed extract of ${escapeHtml(extract.captured_on)} (“${escapeHtml(
-        extract.sections.join("” and “")
-      )}”, SHA-256 ${escapeHtml(extract.sha256.slice(0, 12))}…): GPT-6.3 Astra and GPT-6 Astra at Low, GPT-6 Luna up to Max.`
-    : "The Codex effort sections changed since the reviewed extract, so no Codex effort is confirmed until it is reviewed again.";
-  return `<p class="why">${state} Every other effort — GPT-6.3 Astra Medium to Max, GPT-6.2 Sol and the rest${
-    unconfirmed.length ? ` (${escapeHtml(unconfirmed.slice(0, 4).join(", "))}${unconfirmed.length > 4 ? "…" : ""})` : ""
-  } — shows as <b>Check effort</b> and takes no role.</p>`;
+  const levels = named
+    .map((row) => `${escapeHtml(row.source_name)} ${escapeHtml(row.efforts.map((e) => EFFORT_NAMES[e] || e).join(", "))}`)
+    .join("; ");
+  const source = extract.plus_notes_reviewed
+    ? `OpenAI documents Codex CLI efforts per model, not per plan: the Model selection guide names each model with an effort, and the Models page adds per-model statements${
+        extract.reviewed ? "" : " (those changed since the review of " + escapeHtml(extract.captured_on) + ", so only the guide is read)"
+      }. Documented for the CLI: ${levels || "none"}.`
+    : "A Plus note about effort on the Models page changed since it was reviewed, so no Codex CLI effort is confirmed until it is reviewed again.";
+  const appNotes = Object.entries(extract.plus_limits || {})
+    .filter(([, limit]) => !(limit.surfaces || []).includes("cli"))
+    .map(([key, limit]) => {
+      const row = checked.find((r) => r.model_key === key);
+      return `${escapeHtml(row ? row.source_name : key)} to ${escapeHtml(
+        limit.efforts.map((e) => (e === "low" ? "Light" : EFFORT_NAMES[e] || e)).join(" and ")
+      )}`;
+    });
+  const app = appNotes.length
+    ? ` The ChatGPT desktop app and web limit Plus ${appNotes.join(", ")}; that note does not cover the CLI.`
+    : "";
+  return `<p class="why">${source}${app} In the CLI, check the levels you can select with <code>/model</code>. Any other effort${
+    unconfirmed.length ? `, and every effort of ${escapeHtml(unconfirmed.slice(0, 4).join(", "))}${unconfirmed.length > 4 ? "…" : ""},` : ""
+  } shows as <b>Check effort</b> and takes no role.</p>`;
 }
 
 function subscriptionCard(sub, statuses) {

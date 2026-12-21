@@ -44,7 +44,14 @@ def plan_readings() -> list[tuple]:
     from kvasir.collectors import personal_chatgpt, personal_claude, personal_google
 
     return [
-        (personal_chatgpt, *personal_chatgpt.parse(fixture("plan-codex-pricing.md"), fixture("plan-codex-models.md"))),
+        (
+            personal_chatgpt,
+            *personal_chatgpt.parse(
+                fixture("plan-codex-pricing.md"),
+                fixture("plan-codex-models.md"),
+                fixture("plan-codex-model-selection.md"),
+            ),
+        ),
         (
             personal_claude,
             *personal_claude.parse(
