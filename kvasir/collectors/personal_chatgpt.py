@@ -5,14 +5,28 @@ Inclusion is read from the Codex pricing page's markdown twin: the `CodexPlanFea
 (a Plus column per model). Both must have the Plus column, the matrix must say the Codex CLI is
 available on Plus, and together they must name at least MIN_ROWS models.
 
-Effort is not in a table anywhere. The model page's per-model effort lists live only in the
-JavaScript of an illustrative picker ("Selections in this preview don't change your ChatGPT
-settings"), which is not evidence about the CLI and is never read. The prose states an effort for
-three models only, so those statements are a *reviewed extract* (EFFORT_EXTRACT): the source,
-its two sections, the capture date and the hash of those sections as reviewed. Each run reads
-the page again and hashes the same sections. While the hash matches, the statements apply; when
-the sections change, no statement applies until someone reviews them again, and every Plus
-effort shows as "Check effort". An effort without a statement is never granted.
+Effort is not in a table for any plan. The model page's per-model effort lists live only in the
+JavaScript of an illustrative picker, which is not evidence about the CLI and is never read. The
+prose states an effort for three models only, so those statements are a *reviewed extract*
+(EFFORT_EXTRACT): the source, its two sections, the capture date and the hash of those sections
+as reviewed. Each run reads the page again and checks three things:
+
+- the two sections hash as reviewed;
+- both sections sit in a surface block (`<ContentModeSwitch ids=...>`) that includes `cli` —
+  a statement scoped to the app or the web says nothing about the Codex CLI;
+- every paragraph that names the Plus plan together with an effort or reasoning term is the set
+  as reviewed (`plus_notes`), with the same surface scope. A new or moved Plus note is a plan
+  restriction nobody reviewed.
+
+If any check fails, no statement applies, and every Plus effort shows as "Check effort". An
+effort without a statement is never granted. A reviewed Plus limit (`plus_notes.limits`) is
+applied to the grant on every surface, even where its block excludes the CLI: an effort that
+the documents withhold from Plus anywhere is not granted to Plus here.
+
+The model-selection guide (`/docs/model-selection.md`) is not read. Its Model · Effort tables
+are recommendations for no particular plan ("Availability, tools, reasoning settings, and usage
+limits differ by product and model version"). They name GPT-6.3 Astra at Extra high and Max,
+which the model page withholds from Plus in the app and on the web.
 """
 
 from __future__ import annotations
@@ -35,17 +49,19 @@ MODELS_SITE_URL = "https://learn.chatgpt.com/docs/models"
 MIN_ROWS = 5
 MIN_MATRIX_MODELS = 3
 
-# Reviewed on 2026-12-14 against the markdown twin of the model page. Only per-model statements
+# Reviewed on 2026-12-21 against the markdown twin of the model page. Only per-model statements
 # about the efforts a client can select are here; generic advice ("Medium balances speed and
-# depth") names no model and grants nothing.
+# depth") names no model and grants nothing. The 2026-12-14 review held the same three
+# statements; the sections changed wording only ("ChatGPT Work on the web" became "ChatGPT on
+# the web", and two sentences about the desktop app now say "Codex").
 EFFORT_EXTRACT = {
     "source_url": MODELS_URL,
     "sections": ["Pick a reasoning effort", "Know when to use Max or Ultra"],
-    "captured_on": "2026-12-14",
+    "captured_on": "2026-12-21",
     # SHA-256 of the two sections, whitespace folded, joined by a newline (`_extract_hash`).
-    "sha256": "2e0b953d29ebf41aa975d7dceefb996a8e7c938376deea7d96db164132615dc5",
+    "sha256": "2c089522d916a60ad56e6c9f1d134a60042a992271af531d7f7d47caf8771470",
     # The whole markdown twin as captured, for provenance only.
-    "document_sha256": "06a26a7b5cceb379316b3acee52f7df074326d3f08fcd14a4846bf29803ddf19",
+    "document_sha256": "56d3b7ae1dac1e8545cc143a48ccb1422c38939953afd160f6adec44e0e81aab",
     "statements": {
         "gpt-6.3-astra": {
             "efforts": ["low"],
@@ -60,10 +76,24 @@ EFFORT_EXTRACT = {
             "quote": "GPT-6 Luna supports reasoning efforts up to **Max**, but not **Ultra**.",
         },
     },
+    "plus_notes": {
+        # SHA-256 of every Plus effort note with its surface scope (`_plus_notes`).
+        "sha256": "375dab31f7577fdceaeb685498f667580639d7ac96f7f5fd24db70d6fa41e7e4",
+        "limits": {
+            "gpt-6.3-astra": {
+                "efforts": ["low", "medium"],
+                "surfaces": ["app", "web"],
+                "quote": "On Plus, the Astra options are **Light** and **Medium**.",
+            },
+        },
+    },
 }
 
 _STATUS = {"available": "included", "limited": "included", "unavailable": "unavailable"}
 _TOKEN = re.compile(r'\b(title|name|plus|id):\s*"([^"]*)"')
+_SWITCH = re.compile(r'<ContentModeSwitch\b[^>]*\bids?="([^"]*)"[^>]*>(.*?)</ContentModeSwitch>', re.S)
+_PLUS = re.compile(r"\bPlus\b")
+_EFFORT_TERM = re.compile(r"\b(light|low|medium|high|max|ultra|effort|reasoning)\b", re.I)
 
 
 def _matrix(raw: str) -> tuple[list[tuple[str, str, str]], bool]:
@@ -122,6 +152,41 @@ def _extract_hash(models_md: str) -> str:
     return plans.sha256("\n".join(texts))
 
 
+def _scopes(models_md: str) -> list[tuple[tuple[str, ...], str]]:
+    """(surfaces, text) for each surface block, then ("*",) for the text outside every block."""
+    blocks = [
+        (tuple(sorted(found.group(1).split(","))), found.group(2))
+        for found in _SWITCH.finditer(models_md)
+    ]
+    return [*blocks, (("*",), _SWITCH.sub("", models_md))]
+
+
+def _sections_in_cli(models_md: str) -> bool:
+    """Every reviewed section sits in a block whose surfaces include the CLI."""
+    for name in EFFORT_EXTRACT["sections"]:
+        heading = re.compile(rf"^#+\s*{re.escape(name)}\s*$", re.M)
+        if not any("cli" in ids and heading.search(text) for ids, text in _scopes(models_md)):
+            return False
+    return True
+
+
+def _plus_notes(models_md: str) -> list[str]:
+    """Each paragraph that names the Plus plan and an effort term, prefixed with its surfaces."""
+    notes = []
+    for ids, text in _scopes(models_md):
+        for paragraph in re.split(r"\n\s*\n", text):
+            if _PLUS.search(paragraph) and _EFFORT_TERM.search(paragraph):
+                notes.append(f"{','.join(ids)}|{plans.squash(paragraph)}")
+    return sorted(notes)
+
+
+def _grant(key: str) -> list[str]:
+    """A statement's efforts, less any effort a reviewed Plus limit withholds."""
+    efforts = EFFORT_EXTRACT["statements"][key]["efforts"]
+    limit = EFFORT_EXTRACT["plus_notes"]["limits"].get(key)
+    return [effort for effort in efforts if limit is None or effort in limit["efforts"]]
+
+
 def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
     matrix, has_plus = _matrix(pricing_md)
     if not has_plus:
@@ -170,17 +235,22 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
         raise ValueError(f"chatgpt-plus: read {len(found)} models — page changed")
 
     current = _extract_hash(models_md)
-    reviewed = current == EFFORT_EXTRACT["sha256"]
+    in_cli = _sections_in_cli(models_md)
+    notes = _plus_notes(models_md)
+    notes_hash = plans.sha256("\n".join(notes))
+    notes_reviewed = notes_hash == EFFORT_EXTRACT["plus_notes"]["sha256"]
+    reviewed = current == EFFORT_EXTRACT["sha256"] and in_cli and notes_reviewed
     rows = []
     for key, info in sorted(found.items()):
         statement = EFFORT_EXTRACT["statements"].get(key) if reviewed else None
+        efforts = _grant(key) if statement else []
         rows.append(
             plans.row(
                 PLAN, CLIENT, key, info["status"],
-                efforts=statement["efforts"] if statement else [],
+                efforts=efforts,
                 efforts_basis=(
                     f"Reviewed extract of {EFFORT_EXTRACT['captured_on']}: “{statement['quote']}”"
-                    if statement else ""
+                    if efforts else ""
                 ),
                 source_name=info["name"],
                 source_url=SITE_URL,
@@ -200,6 +270,11 @@ def parse(pricing_md: str, models_md: str) -> tuple[list[dict], dict]:
             "sha256": EFFORT_EXTRACT["sha256"],
             "current_sha256": current,
             "reviewed": reviewed,
+            "sections_in_cli": in_cli,
+            "plus_notes_sha256": EFFORT_EXTRACT["plus_notes"]["sha256"],
+            "current_plus_notes_sha256": notes_hash,
+            "plus_notes_reviewed": notes_reviewed,
+            "plus_limits": EFFORT_EXTRACT["plus_notes"]["limits"],
             "models": sorted(EFFORT_EXTRACT["statements"]),
         },
     }

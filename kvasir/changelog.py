@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.32",
+        "date": "2026-12-21",
+        "title": "Re-verified ChatGPT Plus reasoning efforts",
+        "items": [
+            {
+                "text": "ChatGPT Plus in the Personal lens restores documented Codex CLI efforts (GPT-6.3 Astra and GPT-6 Astra at Low, GPT-6 Luna up to Max) after OpenAI updated its model docs, and guards Plus-specific effort notes.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.31",
         "date": "2026-12-21",
         "title": "Gemini Helium on Paid Google AI Pro and Edda",

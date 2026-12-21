@@ -95,6 +95,70 @@ def test_a_changed_effort_section_withdraws_every_statement():
     assert all(row["efforts"] == [] for row in rows)
 
 
+def test_the_plus_astra_note_is_reviewed_and_scoped_to_app_and_web():
+    rows, meta = chatgpt()
+    extract = meta["effort_extract"]
+    assert extract["sections_in_cli"] is True and extract["plus_notes_reviewed"] is True
+    limit = extract["plus_limits"]["gpt-6.3-astra"]
+    assert limit["efforts"] == ["low", "medium"] and limit["surfaces"] == ["app", "web"]
+    assert limit["quote"] in fixture("plan-codex-models.md")
+    # The note does not reach the CLI, so it grants nothing: Astra stays at the stated Low.
+    assert {row["model_key"]: row for row in rows}["gpt-6.3-astra"]["efforts"] == ["low"]
+
+
+def test_a_new_plus_effort_note_withdraws_every_statement():
+    models = fixture("plan-codex-models.md").replace(
+        "Luna suits focused, repeatable tasks.",
+        "Luna suits focused, repeatable tasks.\n\nOn Plus, Luna offers **Low** only.",
+    )
+    rows, meta = chatgpt(models=models)
+    assert meta["effort_extract"]["plus_notes_reviewed"] is False
+    assert meta["effort_extract"]["reviewed"] is False
+    assert all(row["efforts"] == [] for row in rows)
+
+
+def test_the_plus_note_moved_into_the_cli_withdraws_every_statement():
+    models = fixture("plan-codex-models.md").replace(
+        '<ContentModeSwitch group="codex-surface" ids="app,web">',
+        '<ContentModeSwitch group="codex-surface" ids="app,web,cli">',
+    )
+    rows, meta = chatgpt(models=models)
+    assert meta["effort_extract"]["reviewed"] is False
+    assert all(row["efforts"] == [] for row in rows)
+
+
+def test_effort_sections_outside_the_cli_withdraw_every_statement():
+    raw = fixture("plan-codex-models.md")
+    at = raw.index("### Pick a reasoning effort")
+    start = raw.rfind('ids="app,web,cli,ide"', 0, at)
+    models = raw[:start] + 'ids="app,web,ide"' + raw[start + len('ids="app,web,cli,ide"') :]
+    rows, meta = chatgpt(models=models)
+    assert meta["effort_extract"]["sections_in_cli"] is False
+    assert meta["effort_extract"]["reviewed"] is False
+    assert all(row["efforts"] == [] for row in rows)
+
+
+def test_a_plus_limit_removes_a_stated_effort(monkeypatch):
+    limits = {"gpt-6-luna": {"efforts": ["low", "medium"], "surfaces": ["app"], "quote": "test"}}
+    monkeypatch.setitem(personal_chatgpt.EFFORT_EXTRACT["plus_notes"], "limits", limits)
+    by_key = {row["model_key"]: row for row in chatgpt()[0]}
+    assert by_key["gpt-6-luna"]["efforts"] == ["low", "medium"]
+
+
+def test_the_models_page_redirected_to_another_host_is_refused():
+    def handler(request):
+        if request.url.host == "learn.chatgpt.com" and request.url.path == "/docs/models.md":
+            return httpx.Response(301, headers={"location": "https://elsewhere.example/docs/models.md"})
+        return httpx.Response(200, text=fixture("plan-codex-pricing.md"))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await personal_chatgpt.fetch(client)
+
+    with pytest.raises(ValueError, match="redirected"):
+        asyncio.run(go())
+
+
 def test_chatgpt_plus_refuses_a_page_without_the_plus_column():
     with pytest.raises(ValueError, match="Plus column"):
         chatgpt(pricing=fixture("plan-codex-pricing.md").replace('id: "plus"', 'id: "plus-old"'))
