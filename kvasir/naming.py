@@ -46,6 +46,12 @@ _STRIP_PREFIXES = ("claude ", "claude-", "google ", "openai ", "anthropic ", "xa
 
 ALIASES = {
     "gemini-3.1-pro-preview": "gemini-3.1-pro",
+    # Antigravity's model docs dropped the "4" from Gemini 4 element names in Dec 2026;
+    # Artificial Analysis and Edda still key them under gemini-4-*.
+    "gemini-argon": "gemini-4-argon",
+    "gemini-carbon": "gemini-4-carbon",
+    "gemini-hydrogen": "gemini-4-hydrogen",
+    "gemini-neon": "gemini-4-neon",
     "opus-4.8-fast-mode": "opus-4.8-fast",
 }
 

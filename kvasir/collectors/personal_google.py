@@ -33,7 +33,7 @@ MIN_INCLUDED = 2
 
 _BASE = re.compile(r"Most adjustable Gemini models offer (?P<levels>[^.]+?) thinking levels", re.I)
 _EXTRA = re.compile(
-    r"(?P<names>(?:\*\*[^*]+\*\*(?:,\s*|\s+and\s+)?)+)\s+add a fourth level[^.]*?`(?P<effort>xhigh)` in the \[Antigravity CLI\]",
+    r"(?P<names>(?:\*\*[^*]+\*\*(?:\s*\([^)]*\))?(?:,\s*and\s+|,\s*|\s+and\s+)?)+)\s+add a fourth level[^.]*?`(?P<effort>xhigh)` in the \[Antigravity CLI\]",
     re.I,
 )
 _LEVEL_WORDS = {"low": "low", "medium": "medium", "high": "high"}

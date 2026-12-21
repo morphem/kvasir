@@ -17,6 +17,21 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.31",
+        "date": "2026-12-21",
+        "title": "Gemini Helium on Paid Google AI Pro and Edda",
+        "items": [
+            {
+                "text": "Paid Google AI Pro now recognises Gemini Helium at Extra High effort and matches Antigravity's shortened Gemini 4 names (Neon, Carbon, Hydrogen, Argon).",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "Added the Edda model card link for Gemini Helium.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.30",
         "date": "2026-12-15",
         "title": "A consistent navigation bar",

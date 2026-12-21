@@ -227,6 +227,33 @@ def test_google_ai_pro_reads_the_plan_matrix_and_the_cli_efforts():
     assert by_key["orchestrator"]["status"] == "context"
 
 
+def test_google_ai_pro_handles_gemini_helium_parenthetical_and_short_names():
+    raw = (
+        fixture("plan-antigravity-models.md")
+        .replace(
+            "**Gemini 4 Neon** and **Gemini 4 Hydrogen** add a fourth level",
+            "**Gemini Neon**, **Gemini Helium** (which defaults to `High`), and **Gemini Hydrogen** add a fourth level",
+        )
+        .replace("[Gemini 4 Neon]", "[Gemini Neon]")
+        .replace("[Gemini 4 Carbon]", "[Gemini Carbon]")
+        .replace("[Gemini 4 Hydrogen]", "[Gemini Hydrogen]")
+        .replace("[Gemini 4 Argon]", "[Gemini Argon]")
+        .replace(
+            "| ![](/assets/image/icons/models/gemini.png)[Gemini Hydrogen](/blog/gemini-4-hydrogen-in-google-antigravity) | ✅ | ✅ | ✅ | ✅ |",
+            "| ![](/assets/image/icons/models/gemini.png)[Gemini Helium](/blog/gemini-helium-in-google-antigravity) | ✅ | ✅ | ✅ | ✅ |\n"
+            "| ![](/assets/image/icons/models/gemini.png)[Gemini Hydrogen](/blog/gemini-4-hydrogen-in-google-antigravity) | ✅ | ✅ | ✅ | ✅ |",
+        )
+    )
+    rows, _ = personal_google.parse(raw)
+    by_key = {row["model_key"]: row for row in rows}
+    assert by_key["gemini-helium"]["status"] == "included"
+    assert by_key["gemini-helium"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_key["gemini-4-neon"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_key["gemini-4-hydrogen"]["efforts"] == ["low", "medium", "high", "xhigh"]
+    assert by_key["gemini-4-carbon"]["efforts"] == ["low", "medium", "high"]
+    assert by_key["gemini-4-argon"]["status"] == "unavailable"
+
+
 def test_google_ai_pro_refuses_a_page_without_its_column_or_mapping():
     raw = fixture("plan-antigravity-models.md")
     with pytest.raises(ValueError, match="Google AI Pro column"):
