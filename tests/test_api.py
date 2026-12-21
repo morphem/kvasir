@@ -595,3 +595,15 @@ def test_the_archived_drift_stays_readable_and_moves_no_pick():
     body = api.get("/api/view").json()
     assert body["drift_live"] is False and body["sources"]["stupidlevel"]["retired"] is True
     assert body["plans"] == before
+
+
+def test_cors_allows_edda_and_blocks_other_origins():
+    api = client()
+    for origin in ("https://edda.blinkneuron.eu", "https://lab.prawdzik.eu", "http://127.0.0.1:4173"):
+        response = api.get("/api/view", params={"all": "true"}, headers={"Origin": origin})
+        assert response.status_code == 200
+        assert response.headers.get("access-control-allow-origin") == origin
+
+    denied = api.get("/api/view", headers={"Origin": "https://example.invalid"})
+    assert denied.status_code == 200
+    assert "access-control-allow-origin" not in denied.headers

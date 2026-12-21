@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import agents, cadence, changelog, db, edda, personal, recommend, scheduler
@@ -76,6 +77,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Kvasir", version=__version__, lifespan=lifespan)
+
+# Allow Edda (production, lab preview, and local verification) to read live task runs via GET.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://edda.blinkneuron.eu", "https://lab.prawdzik.eu"],
+    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
+    allow_methods=["GET", "HEAD"],
+    allow_headers=[],
+    allow_credentials=False,
+)
 
 
 def _next_run(source: str, entry: dict | None) -> str | None:
