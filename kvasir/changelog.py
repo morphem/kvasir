@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.33",
+        "date": "2026-12-21",
+        "title": "Toggle your Personal subscriptions at the top",
+        "items": [
+            {
+                "text": "Personal mode now has three subscription switches (ChatGPT Plus, Claude Pro, Google AI Pro) in the top control bar. Pick the one, two or three plans you pay for — your choice stays saved in this browser.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.32",
         "date": "2026-12-21",
         "title": "Re-verified ChatGPT Plus reasoning efforts",

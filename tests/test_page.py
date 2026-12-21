@@ -405,3 +405,53 @@ def test_public_search_pages():
     for url in urls:
         page = WEB / url.text.removeprefix(base) / "index.html"
         assert f'<link rel="canonical" href="{url.text}">' in page.read_text()
+
+
+def test_personal_subscriptions_switch_takes_the_tier_place():
+    deck = HTML[HTML.index('<div class="deck">'):]
+    deck = deck[: deck.index('<p id="tier-note">')]
+    assert '<div class="tier-tabs" id="plan-tabs" role="group" aria-label="Subscriptions" hidden></div>' in deck
+    assert "plans-line" not in HTML and "plans-line" not in ALL_JS
+    verdict = (JS_DIR / "verdict.js").read_text(encoding="utf-8")
+    # Native checkboxes in labels, dressed like the tier radios; both doors share one action.
+    assert '<input type="checkbox" name="plan"' in verdict
+    assert 'actions.togglePause(sub.id, { from: "deck" })' in verdict
+    assert "actions.togglePause(button.dataset.pause)" in (JS_DIR / "budget.js").read_text(encoding="utf-8")
+    assert "for this session" not in ALL_JS and "this session only" not in ALL_JS
+
+
+def test_paused_plans_are_remembered_in_this_browser_and_never_shared():
+    from kvasir import personal
+
+    assert 'const PAUSED_STORAGE_KEY = "kvasir.paused";' in ENTRY
+    ids = json.loads(re.search(r"const PLAN_IDS = (\[[^\]]*\]);", ENTRY).group(1))
+    assert ids == list(personal.PLAN_IDS)
+    returning = re.search(r"returningKeys: \[([^\]]*)\]", ENTRY).group(1)
+    assert "PAUSED_STORAGE_KEY" in returning
+    # Saved on a toggle, read when Personal opens (from the address or the audience switch).
+    toggle = ENTRY[ENTRY.index("  togglePause("):]
+    toggle = toggle[: toggle.index("\n  },")]
+    assert "store(PAUSED_STORAGE_KEY" in toggle
+    assert 'paused: id === "personal" ? storedPaused() : new Set()' in ENTRY
+    assert 'if (state.lens === "personal") state.paused = storedPaused();' in ENTRY
+    # A stored id outside the known plans is dropped, never sent to the API.
+    stored = ENTRY[ENTRY.index("function storedPaused()"):]
+    assert "PLAN_IDS.filter" in stored[: stored.index("\n}\n")]
+    sync = ENTRY[ENTRY.index("function syncUrl()"):]
+    assert "paused" not in sync[: sync.index("\n}\n")]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_zero_selected_subscriptions_say_so():
+    out = _node(
+        'import { NONE_SELECTED, noneSelected } from "./view.js";\n'
+        "const subs = (p) => p.map((paused, i) => ({ id: `p${i}`, paused }));\n"
+        "process.stdout.write(JSON.stringify([NONE_SELECTED,\n"
+        "  noneSelected({ lens: 'personal', subscriptions: subs([true, true, true]) }),\n"
+        "  noneSelected({ lens: 'personal', subscriptions: subs([true, false, true]) }),\n"
+        "  noneSelected({ lens: 'personal', subscriptions: [] }),\n"
+        "  noneSelected({ lens: 'organisation', subscriptions: subs([true]) })]));"
+    )
+    assert json.loads(out) == ["Select at least one subscription", True, False, False, False]
+    for panel in ("verdict.js", "budget.js"):
+        assert "NONE_SELECTED" in (JS_DIR / panel).read_text(encoding="utf-8"), panel

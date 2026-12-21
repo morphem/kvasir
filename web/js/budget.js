@@ -1,11 +1,11 @@
 /* The Budget panel: a day on the selected tier, what the merit-only shortlist would cost, and
    the most recent verdict change, read from the verdict log on demand. In Personal the same
-   panel is "Subscriptions": each plan's evidence, its check time and a session-only pause. */
+   panel is "Subscriptions": each plan's evidence, its check time and a pause this browser remembers. */
 
 import { ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
 import { $, escapeHtml, runCounters, tag } from "./dom.js";
 import { parseBifrost } from "./links.js";
-import { ROLE_IDS, spareText } from "./view.js";
+import { NONE_SELECTED, ROLE_IDS, noneSelected, spareText } from "./view.js";
 
 let actions = {};
 
@@ -217,7 +217,8 @@ export function initBudget(callbacks = {}) {
 /* ---------- Personal: subscriptions ----------
    One card per plan: the plan and its native client, whether its evidence is verified, how old
    the last check is, the documents it was read from, how many AA variants each status holds,
-   and a Pause button that leaves the plan out for this session only. No quota gauge: no plan
+   and a Pause button that leaves the plan out — the same state as the deck's Subscriptions
+   switch, remembered in this browser and never put in a shared link. No quota gauge: no plan
    publishes one, so the page says the remaining usage is unknown. */
 
 const STATE_TEXT = {
@@ -266,9 +267,9 @@ function subscriptionCard(sub, statuses) {
         <div class="dim">${escapeHtml(sub.client)}</div>
       </div>
       <button type="button" class="toggle" data-pause="${escapeHtml(sub.id)}" aria-pressed="${sub.paused}"
-        aria-label="${escapeHtml(`${sub.paused ? "Resume" : "Pause"} ${sub.name} for this session`)}">${sub.paused ? "Resume" : "Pause"}</button>
+        aria-label="${escapeHtml(`${sub.paused ? "Resume" : "Pause"} ${sub.name}`)}">${sub.paused ? "Resume" : "Pause"}</button>
     </div>
-    <p><span class="badge ${cls}">${escapeHtml(text)}</span>${sub.paused ? ' <span class="badge warn">Paused this session</span>' : ""}</p>
+    <p><span class="badge ${cls}">${escapeHtml(text)}</span>${sub.paused ? ' <span class="badge warn">Paused</span>' : ""}</p>
     <p class="dim sub-meta">${checked}${sub.expires_at && sub.state !== "unknown" ? ` · evidence valid until ${escapeHtml(longDate(sub.expires_at))}` : ""}</p>
     <p class="sub-counts">${count("included")}${count("check_effort")}${count("extra_charge")}${count("unknown")}</p>
     <p class="dim sub-meta">AA variants per status, deprecated ones included. Remaining usage unknown.</p>
@@ -305,18 +306,18 @@ function renderSubscriptions(snap) {
       <td class="num">${pick ? escapeHtml(timeText(pick, snap.ceilings)) : "—"}</td>
     </tr>`;
   }).join("");
-  const paused = subs.filter((s) => s.paused).length;
   box.innerHTML = `
     <div class="eyebrow">Personal · three $20 subscriptions</div>
     <h2>Subscriptions: what each plan includes, as its public documents say</h2>
     <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
       A route is a plan, its native client and an effort the client documents. Only <b>Included</b> routes take a role.
       Evidence is valid for ${num(view.grace_hours)} hours after the last successful check; after that the plan is
-      <b>Unknown</b> and leaves the picks — a failed read never counts as a removal. Pause a plan to see the roles
-      without it: the pause lasts for this session only, and a shared link restores all three plans.
+      <b>Unknown</b> and leaves the picks — a failed read never counts as a removal. Pause a plan here or in the
+      Subscriptions switch at the top to see the roles without it: this browser remembers the choice, and a
+      shared link still opens all three plans.
     </p>
     <div class="sub-grid">${subs.map((sub) => subscriptionCard(sub, statuses)).join("")}</div>
-    ${paused === subs.length && subs.length ? '<p class="note">Every plan is paused, so no role is filled.</p>' : ""}
+    ${noneSelected(view) ? `<p class="note">${NONE_SELECTED}: every plan is paused, so no role is filled.</p>` : ""}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Roles on the subscriptions">
       <table id="subscriptions-roles">
         <thead><tr><th>Role</th><th>Model</th><th>Plan · client</th><th class="num">AA $ / task</th><th class="num">Min / task</th></tr></thead>

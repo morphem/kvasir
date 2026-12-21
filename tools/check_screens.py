@@ -129,7 +129,11 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
     for lens in ("organisation", "personal"):
         if lens == "personal":
             page.goto(f"{url}/?lens=personal")
-            page.locator("#plans-line").wait_for()
+            page.locator("#plan-tabs input[type=checkbox]").first.wait_for()
+            if page.locator("#plan-tabs input:checked").count() != 3:
+                report(f"Personal deck must show 3 checked subscriptions at {suffix}.")
+            if page.locator("#tier-tabs").is_visible():
+                report(f"Personal deck shows the credit tiers at {suffix}.")
             page.locator("#version-link").wait_for()
         page.evaluate("window.scrollTo(0, 0)")
         if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
@@ -225,6 +229,42 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
         "() => document.querySelector('#subscriptions [data-pause]')?.getAttribute('aria-pressed') === 'true'",
         timeout=5_000,
     )
+    # The deck switch follows the card, and the choice survives a reload but not the address.
+    first = page.locator("#subscriptions [data-pause]").first.get_attribute("data-pause")
+    deck_box = page.locator(f'#plan-tabs input[value="{first}"]')
+    if deck_box.is_checked():
+        report("The deck switch did not follow a pause from the Subscriptions card.")
+    if "pause" in page.url:
+        report("A paused plan reached the address.")
+    page.reload()
+    page.locator("#plan-tabs input[type=checkbox]").first.wait_for()
+    if page.locator(f'#plan-tabs input[value="{first}"]').is_checked():
+        report("A paused plan was not remembered across a reload.")
+    # Uncheck every plan from the deck: the page names the reason the roles are empty.
+    checked = page.locator("#plan-tabs input:checked").evaluate_all("boxes => boxes.map(b => b.value)")
+    for value in checked:
+        page.locator("#plan-tabs label").filter(has=page.locator(f'input[value="{value}"]')).click()
+        # Wait for the answer: the card in Subscriptions is redrawn from the server's state.
+        page.wait_for_function(
+            "v => document.querySelector(`#subscriptions [data-pause=\"${v}\"]`)?.getAttribute('aria-pressed') === 'true'",
+            arg=value,
+            timeout=5_000,
+        )
+    page.wait_for_function(
+        "() => (document.querySelector('#verdict-sub')?.textContent || '').includes('Select at least one subscription')",
+        timeout=5_000,
+    )
+    if "Select at least one subscription" not in (page.locator("#subscriptions").text_content() or ""):
+        report("The Subscriptions tab did not say to select at least one subscription.")
+    page.locator("#plan-tabs").scroll_into_view_if_needed()
+    path = output / f"personal-none-{suffix}.png"
+    page.screenshot(path=path, animations="disabled")
+    print(path.name)
+    # Organisation is untouched by the Personal choice.
+    page.goto(f"{url}/")
+    page.locator("#tier-tabs input").first.wait_for()
+    if page.locator("#plan-tabs").is_visible():
+        report("Organisation shows the Personal subscriptions switch.")
     # Leave the next capture on the default panel.
     page.evaluate("localStorage.clear()")
 

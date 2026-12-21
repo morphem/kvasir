@@ -9,7 +9,7 @@ import {
 import { $, bar, escapeHtml, runCounters, tag } from "./dom.js";
 import { eddaLink } from "./links.js";
 import { radioGroup } from "./navigation.js";
-import { candidateId, plan, sameAsTierText, sharedPickText } from "./view.js";
+import { NONE_SELECTED, candidateId, noneSelected, plan, sameAsTierText, sharedPickText } from "./view.js";
 
 let actions = {};
 
@@ -46,22 +46,44 @@ export function renderLensTabs(snap) {
   );
 }
 
+/* Personal: the three plans as one multi-select switch in the tier's place. Checked = the plan
+   is in the pool; unchecked = paused. The Subscriptions cards toggle the same state. */
+function renderPlanTabs(snap) {
+  const box = $("#plan-tabs");
+  const focused = box.contains(document.activeElement) ? document.activeElement.value : null;
+  box.innerHTML = "";
+  (snap.view.subscriptions || []).forEach((sub) => {
+    const wrapper = document.createElement("template");
+    const name = sub.name.replace(/^Paid /, "");
+    const state = sub.paused ? "Left out" : sub.state === "unknown" ? "Unknown" : "In use";
+    wrapper.innerHTML = `<label class="tier-tab">
+      <input type="checkbox" name="plan" ${sub.paused ? "" : "checked"}>
+      <b>${escapeHtml(name)}</b><span>${escapeHtml(state)}</span>
+    </label>`.trim();
+    const label = wrapper.content.firstElementChild;
+    const input = label.querySelector("input");
+    input.value = sub.id;
+    input.addEventListener("change", () => actions.togglePause(sub.id, { from: "deck" }));
+    box.append(label);
+  });
+  if (focused) box.querySelector(`input[value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
 export function renderTierTabs(snap) {
   const { view } = snap;
   const personal = isPersonal(view);
   $("#tier-tabs").hidden = personal;
+  $("#plan-tabs").hidden = !personal;
   $("#tier-eyebrow").textContent = personal ? "Subscriptions" : "Monthly AI credits";
-  const plansLine = $("#plans-line");
-  plansLine.hidden = !personal;
   if (personal) {
     $("#tier-tabs").innerHTML = "";
-    plansLine.textContent = (view.subscriptions || []).map((s) => s.name).join(" · ");
-    const paused = (view.subscriptions || []).filter((s) => s.paused).map((s) => s.name);
+    renderPlanTabs(snap);
     $("#tier-note").textContent =
-      "Remaining usage unknown: no plan publishes a meter, so nothing here is a quota." +
-      (paused.length ? ` Paused for this session: ${paused.join(", ")}.` : "");
+      "Remaining usage unknown: no plan publishes a meter, so nothing here is a quota. " +
+      "Your selection is remembered in this browser; a shared link opens all three plans.";
     return;
   }
+  $("#plan-tabs").innerHTML = "";
   const options = (view.budget_tiers || []).map((tier) => ({
     cls: "tier-tab",
     value: tier.id,
@@ -261,7 +283,9 @@ export function renderVerdicts(snap, animate) {
       box.append(
         tag(`<article class="card ${role.id} empty" style="view-transition-name:card-${role.id}">
           ${roleBand(role)}
-          <div class="pick-name dim">${view.pending ? "Not decided yet" : "No pick at this setting"}</div>
+          <div class="pick-name dim">${
+            view.pending ? "Not decided yet" : noneSelected(view) ? NONE_SELECTED : "No pick at this setting"
+          }</div>
           <div class="card-text">
             <p class="why">${escapeHtml(slot.why || "")}</p>
             ${view.pending ? "" : limit}
@@ -357,9 +381,13 @@ export function renderVerdicts(snap, animate) {
 
   const tier = current;
   const level = (view.patience || []).find((p) => p.id === snap.patience);
+  const sub = $("#verdict-sub");
+  sub.classList.toggle("note", noneSelected(view));
   if (isPersonal(view)) {
     const active = (view.subscriptions || []).filter((s) => !s.paused && s.state !== "unknown").length;
-    $("#verdict-sub").textContent = !view.ready
+    sub.textContent = noneSelected(view)
+      ? `${NONE_SELECTED}: every plan is left out, so no role is filled.`
+      : !view.ready
       ? "Collecting from the sources — this page reloads itself every 5 minutes."
       : `Chosen on ${active} of 3 subscriptions at ${level ? level.label.toLowerCase() : snap.patience} patience, ` +
         "on included routes and documented efforts only. No budget: AA $ per task compares runs, and predicts no bill or quota.";
@@ -370,7 +398,7 @@ export function renderVerdicts(snap, animate) {
     : "";
   // The pending message is the verdict while Copilot's model list is unread — a render must
   // not replace it with a sizing sentence about picks that do not exist.
-  $("#verdict-sub").textContent = view.pending
+  sub.textContent = view.pending
     ? "Waiting for GitHub Copilot's model list: until it is read, no model is recommended. " +
       "This page reloads itself every 5 minutes."
     : !view.ready

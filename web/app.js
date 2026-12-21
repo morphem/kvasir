@@ -25,6 +25,12 @@ import { renderDrift, renderFreshness, renderLiveNerf, renderMethod } from "./js
 const TIER_STORAGE_KEY = "kvasir.tier";
 const PATIENCE_STORAGE_KEY = "kvasir.patience";
 const MAP_STORAGE_KEY = "kvasir.map";
+// The Personal plans the reader left out, as a comma list. Remembered in this browser only:
+// a shared link never carries it, so a colleague opens all three plans.
+const PAUSED_STORAGE_KEY = "kvasir.paused";
+// The plan ids the API accepts in pause= (kvasir/personal.py PLAN_IDS). A stored id outside
+// this list is dropped, never sent: the API answers 400 to an unknown plan.
+const PLAN_IDS = ["chatgpt-plus", "claude-pro", "google-ai-pro"];
 const url = readUrl(location.search);
 const requestedKey = url.model;
 
@@ -34,7 +40,7 @@ const state = {
   // together with the answer that belongs to it, so a slow response can never relabel one
   // audience's picks as the other's.
   lens: "organisation",
-  paused: new Set(), // Personal plans the reader paused for this session; never stored or shared
+  paused: new Set(), // Personal plans the reader left out; remembered in this browser, never shared
   showAll: false,
   tier: null,
   patience: null,
@@ -168,7 +174,7 @@ function renderComparison() {
 }
 
 /* The address follows the audience, patience and full board, so a link reproduces the view —
-   except a paused plan: a shared link restores all three. */
+   except a paused plan: it stays in this browser, and a shared link restores all three. */
 function syncUrl() {
   const search = shareSearch({
     lens: state.lens,
@@ -181,20 +187,32 @@ function syncUrl() {
   if (search !== location.search) history.replaceState(null, "", `${location.pathname}${search}${location.hash}`);
 }
 
+function storedPaused() {
+  const ids = (stored(PAUSED_STORAGE_KEY) || "").split(",");
+  return new Set(PLAN_IDS.filter((id) => ids.includes(id)));
+}
+
+// The selection asked for but not answered yet, so two quick toggles both count.
+let requestedPaused = null;
+
 const actions = {
   setLens(id) {
     if (!LENSES.includes(id) || id === state.lens) return;
     // The full board is a hypothetical of one audience; it never carries over to the other.
     setShowAll(false);
     window.bnMeasure?.("audience_changed");
-    load({ lens: id, animate: true });
+    load({ lens: id, animate: true, paused: id === "personal" ? storedPaused() : new Set() });
   },
-  togglePause(id) {
-    if (state.lens !== "personal") return;
-    const paused = new Set(state.paused);
+  /* From the deck switch or a Subscriptions card. Only the card asks for focus back: the
+     deck switch keeps its own focus when it is redrawn. */
+  togglePause(id, { from = "card" } = {}) {
+    if (state.lens !== "personal" || !PLAN_IDS.includes(id)) return;
+    const paused = new Set(requestedPaused || state.paused);
     if (paused.has(id)) paused.delete(id);
     else paused.add(id);
-    load({ paused, animate: true, refocusPause: id });
+    requestedPaused = paused;
+    store(PAUSED_STORAGE_KEY, [...paused].sort().join(","));
+    load({ paused, animate: true, refocusPause: from === "card" ? id : null });
   },
   setTier(id) {
     if (state.tier === id) return;
@@ -350,7 +368,13 @@ function dropLostComparison(view) {
 
 let viewRequest = 0;
 
-async function load({ animate = false, initial = false, lens = state.lens, paused = state.paused, refocusPause = null } = {}) {
+async function load({
+  animate = false,
+  initial = false,
+  lens = state.lens,
+  paused = requestedPaused || state.paused,
+  refocusPause = null,
+} = {}) {
   const request = ++viewRequest;
   const switching = lens !== state.lens;
   let view;
@@ -358,12 +382,16 @@ async function load({ animate = false, initial = false, lens = state.lens, pause
     view = await fetchView(lens, state.showAll, paused);
   } catch {
     // Keep the previous, labelled view, and put the switches back to what it answers.
-    if (request === viewRequest && state.view) renderAll();
+    if (request === viewRequest) {
+      requestedPaused = null;
+      if (state.view) renderAll();
+    }
     return;
   }
   // A late answer, or an answer for another audience, is dropped: it must never relabel the
   // picks on screen.
   if (request !== viewRequest || (view.lens || "organisation") !== lens) return;
+  requestedPaused = null;
   state.lens = lens;
   state.paused = new Set(lens === "personal" ? paused : []);
   if (switching) {
@@ -433,6 +461,7 @@ $("#toggle-all").addEventListener("click", () => {
 // The address may ask for Personal, a patience and the full board. A saved choice never does:
 // "/" always opens on Organisation.
 state.lens = url.lens;
+if (state.lens === "personal") state.paused = storedPaused();
 if (url.all) setShowAll(true);
 
 initTheme();
@@ -442,7 +471,7 @@ initBudget(actions);
 initMap(actions);
 initModels(actions);
 initNews({
-  returningKeys: [TIER_STORAGE_KEY, PATIENCE_STORAGE_KEY, PANEL_STORAGE_KEY, MAP_STORAGE_KEY],
+  returningKeys: [TIER_STORAGE_KEY, PATIENCE_STORAGE_KEY, PANEL_STORAGE_KEY, MAP_STORAGE_KEY, PAUSED_STORAGE_KEY],
   onGo({ panel, map }) {
     if (map) {
       setChart(map);

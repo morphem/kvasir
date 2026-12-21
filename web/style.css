@@ -583,7 +583,6 @@ footer a:hover { color: var(--text); }
 }
 .title-row .version-link:hover { color: var(--text); text-decoration-color: var(--cyan); }
 #tier-note { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 0.82rem; }
-.plans-line { align-self: center; margin: 0.4rem 0 0; font-size: 0.9rem; text-wrap: balance; }
 #verdicts-section { margin-top: 1.6rem; }
 .verdict-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
 .verdict-heading h2 { font-size: 1.22rem; }

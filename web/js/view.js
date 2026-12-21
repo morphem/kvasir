@@ -2,7 +2,7 @@
    a variant (key plus effort, never the display name), exact peers between roles, families,
    and the coding-agent runs of a variant. No DOM, no page state. */
 
-import { EFFORT_RANK } from "./format.js";
+import { EFFORT_RANK, isPersonal } from "./format.js";
 
 export const ROLE_IDS = ["architect", "worker", "subagent"];
 
@@ -175,4 +175,12 @@ export function codingRunFor(agents, candidate) {
         (b.score ?? -1) - (a.score ?? -1)
     );
   return { exact: false, runs: [], run: others[0] || null };
+}
+
+export const NONE_SELECTED = "Select at least one subscription";
+
+/* Every plan left out: the roles are empty because of the reader's own switch, not the data. */
+export function noneSelected(view) {
+  const subs = view.subscriptions || [];
+  return isPersonal(view) && subs.length > 0 && subs.every((s) => s.paused);
 }

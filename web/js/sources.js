@@ -293,7 +293,7 @@ export function renderMethod(snap) {
       among eligible included variants, the worker climbs the value ladder within patience while a
       point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)} and never scores or costs more
       than the architect, and a quicker effort of the worker's model is named for mechanical work.
-      Pause any plan in Subscriptions to recompute every role without it for this session.`
+      Pause any plan in the Subscriptions switch to recompute every role without it; this browser remembers the choice.`
     : `Three roles. The architect and the worker are sized on a small base day inside the tier,
       split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
       the architect takes the best model its share affords, the worker climbs the value ladder while
