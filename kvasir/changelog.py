@@ -17,6 +17,21 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.35",
+        "date": "2026-12-22",
+        "title": "Claude Opus 5.6 and Sonnet 5.6 on Claude Pro",
+        "items": [
+            {
+                "text": "Claude Pro in Personal mode now reads Claude Code's updated default-model table and version-range effort rules, bringing Claude Opus 5.6 (Low to Max, Pro default) and Claude Sonnet 5.6 (Low to Max) onto the board.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "Updated the Edda model card map to 31 models (added GLM-5.3 Flash and GPT-6.1 Terra).",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.34",
         "date": "2026-12-21",
         "title": "Full Codex CLI effort lines on ChatGPT Plus",

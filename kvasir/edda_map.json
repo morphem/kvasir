@@ -198,12 +198,26 @@
       "releaseDate": "2026-12-11",
       "cardDate": "2026-12-11"
     },
+    "gpt-6.1-terra": {
+      "id": "gpt-6-1-terra",
+      "name": "GPT-6.1 Terra",
+      "url": "https://edda.blinkneuron.eu/models/gpt-6-1-terra/",
+      "releaseDate": "2026-10-26",
+      "cardDate": "2026-10-26"
+    },
     "deepseek-v4.1-flash-1214": {
       "id": "deepseek-v4-1-flash-1214",
       "name": "DeepSeek-V4.1-Flash-1214",
       "url": "https://edda.blinkneuron.eu/models/deepseek-v4-1-flash-1214/",
       "releaseDate": "2026-12-14",
       "cardDate": "2026-12-14"
+    },
+    "glm-5.3-flash": {
+      "id": "glm-5-3-flash",
+      "name": "GLM-5.3-Flash",
+      "url": "https://edda.blinkneuron.eu/models/glm-5-3-flash/",
+      "releaseDate": "2026-08-26",
+      "cardDate": "2026-08-26"
     }
   }
 }

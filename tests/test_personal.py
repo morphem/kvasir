@@ -274,6 +274,42 @@ def test_claude_pro_includes_the_alias_models_and_bills_fable_extra():
     assert by_key["opus-5"]["status"] == by_key["sonnet-5"]["status"] == "unknown"
 
 
+def test_claude_pro_reads_account_type_table_and_later_effort_ranges():
+    config = """
+### `default` model setting
+
+| Account type | Default model |
+| :- | :- |
+| Pro, Max, Ultra, Team, and Anthropic API | Opus 5.6 |
+| Enterprise | Opus 5.5 |
+
+### Model aliases
+
+| Provider | `opus` | `sonnet` | `haiku` |
+| :- | :- | :- | :- |
+| Anthropic API | Opus 5.6 | Sonnet 5.6 | Haiku 5.5 |
+
+### Adjust effort level
+
+| Model | Levels |
+| :- | :- |
+| Fable models | `low`, `medium`, `high`, `xhigh`, `max` |
+| Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5 | `low`, `medium`, `high`, `xhigh`, `max` |
+| Opus 4.6 and Sonnet 4.6 | `low`, `medium`, `high`, `max` |
+"""
+    rows, meta = claude(config=config)
+    by_key = {row["model_key"]: row for row in rows}
+    ladder = ["low", "medium", "high", "xhigh", "max"]
+    assert meta["default_model"] == "opus-5.6"
+    for key in ("opus-5.6", "sonnet-5.6", "haiku-5.5"):
+        assert by_key[key]["status"] == "included"
+        assert by_key[key]["efforts"] == ladder
+    assert by_key["opus-5.6"]["conditions"] == "the Pro default"
+    assert by_key["opus-4.6"]["status"] == "unknown"
+    assert by_key["opus-4.6"]["efforts"] == ["low", "medium", "high", "max"]
+    assert "later" not in by_key
+
+
 def test_claude_pro_refuses_articles_that_lost_their_statements():
     with pytest.raises(ValueError, match="Claude Code access"):
         claude(pro=fixture("plan-claude-pro.html").replace("Claude Code access", "Claude access"))

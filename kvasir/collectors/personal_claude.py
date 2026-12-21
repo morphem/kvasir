@@ -44,25 +44,79 @@ _FABLE_ON_PRO = re.compile(
     r"On Pro plans\b[^.]*\ball three models run on pay-as-you-go usage credits", re.I
 )
 _DEFAULT_ON_PRO = re.compile(r"^\*\s+\*\*Pro\b[^*]*\*\*:\s*defaults to (?P<model>[A-Z][\w .]+?)\s*$", re.M)
+_AND_LATER = re.compile(r"^(?P<base>.+?)\s+and\s+later$", re.I)
+_FAMILY_VERSION = re.compile(r"^(?P<family>[a-z]+)-(?P<version>\d+(?:\.\d+)*)$")
 
 
 def _names(cell: str) -> list[str]:
-    """"Opus 5.5, Sonnet 5.5, Haiku 5.5, Opus 5, and Opus 4.7" -> each name."""
-    return [part.strip() for part in re.split(r",\s*(?:and\s+)?|\s+and\s+", cell) if part.strip()]
+    """"Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5" -> each entry."""
+    return [part.strip() for part in re.split(r",\s*(?:and\s+)?|\s+and\s+(?!later\b)", cell) if part.strip()]
 
 
-def _efforts_table(markdown: str) -> dict[str, list[str]]:
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def _version_ge(actual: tuple[int, ...], floor: tuple[int, ...]) -> bool:
+    width = max(len(actual), len(floor))
+    return actual + (0,) * (width - len(actual)) >= floor + (0,) * (width - len(floor))
+
+
+def _default_model_on_pro(markdown: str) -> str:
+    """Default model key for Pro, from either the Account type table or the legacy bullet list."""
+    default_section = plans.section(markdown, "`default` model setting")
+    header, rows = plans.markdown_table(default_section.splitlines(), "Account type")
+    if header and len(header) >= 2 and "default" in header[1].lower():
+        for cells in rows:
+            if len(cells) >= 2 and re.search(r"\bPro\b", cells[0]):
+                lead = re.split(r"(?:,|\.(?!\d))", cells[1].strip(), maxsplit=1)[0].strip()
+                if re.fullmatch(r"[A-Z][\w .]+", lead):
+                    return model_key(lead)
+    found = _DEFAULT_ON_PRO.search(default_section)
+    if found:
+        return model_key(found["model"])
+    raise ValueError("claude-pro: no default model for Pro — page changed")
+
+
+def _efforts_table(markdown: str) -> tuple[dict[str, list[str]], list[tuple[str, tuple[int, ...], list[str]]]]:
     body = plans.section(markdown, "Adjust effort level")
     header, rows = plans.markdown_table(body.splitlines(), "Model")
     if not header or len(header) < 2 or header[1].lower() != "levels":
         raise ValueError("claude-pro: no effort-level table — page changed")
-    out: dict[str, list[str]] = {}
+    exact: dict[str, list[str]] = {}
+    ranges: list[tuple[str, tuple[int, ...], list[str]]] = []
     for cells in rows:
         efforts = plans.efforts_in(cells[1] if len(cells) > 1 else "")
         for name in _names(cells[0]):
-            key = "fable" if name.lower() == "fable models" else model_key(name)
-            out[key] = efforts
-    return out
+            if name.lower() == "fable models":
+                exact["fable"] = efforts
+                continue
+            range_match = _AND_LATER.match(name)
+            if range_match:
+                base_key = model_key(range_match["base"])
+                parsed = _FAMILY_VERSION.match(base_key)
+                if not parsed:
+                    raise ValueError(f"claude-pro: unreadable effort range {name!r} — page changed")
+                ranges.append((parsed["family"], _version_tuple(parsed["version"]), efforts))
+                exact[base_key] = efforts
+                continue
+            exact[model_key(name)] = efforts
+    return exact, ranges
+
+
+def _efforts_for(
+    key: str,
+    exact: dict[str, list[str]],
+    ranges: list[tuple[str, tuple[int, ...], list[str]]],
+) -> list[str]:
+    if key in exact:
+        return exact[key]
+    parsed = _FAMILY_VERSION.match(key)
+    if not parsed:
+        return []
+    family, version = parsed["family"], _version_tuple(parsed["version"])
+    matched = [levels for f, floor, levels in ranges if f == family and _version_ge(version, floor)]
+    return matched[-1] if matched else []
 
 
 def _aliases(markdown: str) -> dict[str, str]:
@@ -89,13 +143,9 @@ def parse(config_md: str, pro_html: str, fable_html: str) -> tuple[list[dict], d
     if not _FABLE_ON_PRO.search(fable):
         raise ValueError("claude-pro: the Fable article has no Pro statement — page changed")
 
-    default_section = plans.section(config_md, "`default` model setting")
-    found = _DEFAULT_ON_PRO.search(default_section)
-    if not found:
-        raise ValueError("claude-pro: no default model for Pro — page changed")
-    default_key = model_key(found["model"])
+    default_key = _default_model_on_pro(config_md)
     aliases = _aliases(config_md)
-    efforts = _efforts_table(config_md)
+    efforts, effort_ranges = _efforts_table(config_md)
     if default_key not in aliases.values():
         raise ValueError("claude-pro: the Pro default is not one of the alias models — refused")
 
@@ -107,11 +157,12 @@ def parse(config_md: str, pro_html: str, fable_html: str) -> tuple[list[dict], d
         if key.startswith("fable"):
             raise ValueError("claude-pro: an alias resolves to Fable, which Pro bills extra — refused")
         included.add(key)
+        levels = _efforts_for(key, efforts, effort_ranges)
         rows.append(
             plans.row(
                 PLAN, CLIENT, key, "included",
-                efforts=efforts.get(key, []),
-                efforts_basis="Effort-level table, model configuration" if efforts.get(key) else "",
+                efforts=levels,
+                efforts_basis="Effort-level table, model configuration" if levels else "",
                 source_name=f"`{alias}` alias on the Anthropic API",
                 source_url=SITE_URL,
                 section_name="Model aliases · Adjust effort level",
