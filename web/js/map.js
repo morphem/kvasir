@@ -178,6 +178,13 @@ export function initMap(callbacks) {
     else if (act === "history-retry") loadHistory();
     else if (button.classList.contains("family-row")) actions.toggleVariant(button.getAttribute("data-id"));
   });
+  // Escape closes the detail from the chart or from inside it, and goes back to the point.
+  $(".map-layout").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !lastSnap?.selected) return;
+    const id = lastSnap.selected;
+    actions.selectVariant(null);
+    $(`#scatter .hit[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  });
   $("#compare").addEventListener("click", (event) => {
     if (event.target.closest('[data-action="clear-compare"]')) actions.clearCompare();
   });
@@ -424,7 +431,8 @@ export function renderMap(snap) {
       g.dataset.id = p.id;
       layer.append(g);
     }
-    const fill = p.ghost ? "none" : hue || (role ? colour[role] : "var(--dot)");
+    // A role keeps its colour under a variant line: the line has its own.
+    const fill = p.ghost ? "none" : role ? colour[role] : hue || "var(--dot)";
     const radius = role ? 7 : p.ghost ? 4 : hue ? 6 : 4.5;
     const edge = radius + 4 * Math.max(0, roles.length - 1); // where the role rings end
     const floor = !p.ghost && floored(p);
@@ -441,7 +449,7 @@ export function renderMap(snap) {
     }
     const html = `
       <circle r="${radius}" style="fill:${floor ? "none" : fill}${
-        floor ? `;stroke:${hue || (role ? colour[role] : "var(--dim)")}` : ""
+        floor ? `;stroke:${role ? colour[role] : hue || "var(--dim)"}` : ""
       }" class="${p.ghost ? "ghost" : role || hue ? "ring" : "dot"}"
         ${floor ? `stroke-width="2" stroke-dasharray="2 2"` : ""}/>
       ${roles
@@ -638,6 +646,7 @@ export function renderChartDetail(snap) {
   if (!box) return;
   const { view } = snap;
   const candidate = findCandidate(view, snap.selected);
+  $("#map-hint").hidden = Boolean(candidate);
   if (!candidate) {
     box.hidden = true;
     box.innerHTML = "";
@@ -710,7 +719,7 @@ export function renderChartDetail(snap) {
                  const id = candidateId(variant);
                  const here = id === candidateId(candidate);
                  return `<button type="button" class="family-row ${here ? "here" : ""}" data-id="${escapeHtml(id)}">
-                   <span class="headline">${escapeHtml(variant.effort_label)}${frontier.has(id) ? ' <i class="fmark cyan">frontier</i>' : ""}</span>
+                   <span class="headline">${escapeHtml(variant.effort_label)}${frontier.has(id) ? ' <i class="fmark cyan" title="On the value frontier">◆<span class="visually-hidden"> on the value frontier</span></i>' : ""}</span>
                    <span class="mono">${idx(variant.score)} · ${
                      variant.priced
                        ? isPersonal(view)
@@ -969,15 +978,21 @@ export function scrollToChart() {
 export function revealDetail({ fromChart = false } = {}) {
   const box = $("#chart-detail");
   if (!box || box.hidden) return;
+  box.parentElement.scrollTop = 0; // the side column may stand at its variant lines
   const strip = $("#section-tabs").offsetHeight + 12;
   const detail = box.getBoundingClientRect();
   const chart = $("#scatter").getBoundingClientRect();
   const dot = $(`#scatter g.pt[data-id="${CSS.escape(lastSnap?.selected || "")}"]`);
   const dotY = dot ? chart.top + (Number(dot.dataset.y) * chart.width) / 1000 : chart.top;
-  const start = fromChart ? chart.top - strip : 0;
-  const needed = detail.top + Math.min(detail.height, 220) - innerHeight;
+  // Beside the chart, the detail starts at the top of the layout; bring both in together.
+  const beside = detail.left >= chart.right;
+  const start = fromChart ? (beside ? $(".map-layout").getBoundingClientRect().top : chart.top) - strip : 0;
+  const needed = beside ? 0 : detail.top + Math.min(detail.height, 220) - innerHeight;
   const limit = Math.max(start, dotY - strip - 24);
-  const by = Math.min(Math.max(start, needed), limit);
+  // On a phone the detail is a sheet over the foot of the chart: keep the point above it.
+  const sheet = getComputedStyle(box).position === "sticky";
+  const under = sheet ? dotY + 48 - Math.min(detail.top, innerHeight - detail.height) : 0;
+  const by = Math.min(Math.max(start, needed, under), limit);
   if (fromChart || by > 0) scrollBy({ top: by, behavior: scrollBehavior() });
   const wrap = $(".scatter-wrap");
   if (dot && wrap.scrollWidth > wrap.clientWidth) {

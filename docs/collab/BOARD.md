@@ -22,6 +22,7 @@
 | EXP-02 | Personal 3×$20 subscriptions lens (OpenAI + Anthropic + Google) alongside default org Copilot + vanilla ES-module & interactive UX refresh | Explorer | APPROVED | [Personal lens and frontend design](exp-02-personal.md) |
 | EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
 | EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | APPROVED | [Prism prototype and shared header](exp-04-prism.md) |
+| EXP-05 | Answer-first layout: verdict sentence, what changed, one card for a shared loop variant, point detail beside the chart | Explorer | REVIEW | [Prototype and measurements](exp-05-answer-first.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 

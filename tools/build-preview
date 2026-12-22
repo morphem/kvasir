@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Build a static copy of web/ that reads the live, public API: a design to look at, not a deploy.
+#
+#   tools/build-preview DIR
+#
+# The lab serves publish/<name>/ of a project at https://lab.prawdzik.eu/dev/<project>/<name>/,
+# behind its login. The API allows that origin to read (kvasir/api.py, CORS). The usage module is
+# left out: a preview counts nothing.
+set -euo pipefail
+out="${1:?usage: tools/build-preview DIR}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+api="https://kvasir.blinkneuron.eu/api/"
+mkdir -p "$out"
+cp -r "$root/web/js" "$root/web/app.js" "$root/web/style.css" "$root/web/usage.css" "$out/"
+sed -e 's#\(href\|src\)="/\([a-z]\)#\1="./\2#g' -e '/usage\.js/d' \
+    -e 's#<head>#<head>\n<meta name="robots" content="noindex">#' "$root/web/index.html" > "$out/index.html"
+sed -i "s#href=\"./method/\"#href=\"https://kvasir.blinkneuron.eu/method/\"#" "$out/index.html"
+sed -i "s#\([\`\"']\)/api/#\1$api#g" "$out/app.js" "$out"/js/*.js

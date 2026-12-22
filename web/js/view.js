@@ -6,12 +6,12 @@ import { EFFORT_RANK, isPersonal } from "./format.js";
 
 export const ROLE_IDS = ["architect", "worker", "subagent"];
 
-/* Family line colours, in activation order. The frontier stays dashed grey-cyan, so even
-   the first hue reads as a different kind of line; three is where distinct hues run out.
+/* Family line colours, in activation order: none of them is a role's colour, so a line never
+   reads as a role. Three is where distinct hues run out.
    Colours are the stylesheet's tokens, never hex here: the page has a light and a dark face,
    and a literal would stay dark on white. SVG takes them through style="", because a CSS
    variable is not allowed in a presentation attribute. */
-export const FAMILY_HUES = ["var(--cyan)", "var(--violet)", "var(--amber)"];
+export const FAMILY_HUES = ["var(--line-1)", "var(--line-2)", "var(--line-3)"];
 export const MAX_FAMILIES = FAMILY_HUES.length;
 
 export function familyHue(active, key) {
@@ -66,6 +66,49 @@ export function families(view, requestedKey = null) {
       variants: members.sort((a, b) => (EFFORT_RANK[a.effort] ?? 9) - (EFFORT_RANK[b.effort] ?? 9)),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/* The verdict as one sentence, with an effort on every model it names. The roles are grouped by
+   exact variant; one model in every seat is named once. */
+const DOES = { architect: "plan", worker: "work", subagent: "delegate" };
+
+export function answerText(roles) {
+  const seats = ROLE_IDS.map((id) => ({ id, pick: roles && roles[id] && roles[id].pick }));
+  const groups = new Map();
+  seats.filter((seat) => seat.pick).forEach(({ id, pick }) => {
+    const key = candidateId(pick);
+    if (!groups.has(key)) groups.set(key, { pick, does: [] });
+    groups.get(key).does.push(DOES[id]);
+  });
+  if (!groups.size) return "";
+  const parts = [...groups.values()];
+  const name = familyName([parts[0].pick]);
+  const empty = seats.filter((seat) => !seat.pick).map((seat) => DOES[seat.id]);
+  const rest = empty.length ? ` No pick to ${empty.join(" or ")}.` : "";
+  if (!empty.length && parts.length === 1) return `${parts[0].pick.label} for everything.`;
+  const oneModel = parts.length > 1 && parts.every((part) => part.pick.key === parts[0].pick.key);
+  const list = parts
+    .map((part) => `${oneModel ? part.pick.effort_label : part.pick.label} to ${part.does.join(" and ")}`)
+    .join(", ");
+  return `${oneModel ? `${name}${empty.length ? "" : " for everything"}: ` : ""}${list}.${rest}`;
+}
+
+/* The newest record in which a role changed model or effort at one tier and patience. A record
+   without this tier, patience or role is skipped for it: nothing is inferred for older records.
+   A price change alone is not a switch. */
+export function lastSwitch(points, tier, patience) {
+  const id = (seat) => (seat ? candidateId(seat) : "");
+  const records = (points || [])
+    .map((point) => ({ at: point.captured_at, seats: point.plans?.[tier]?.[patience] }))
+    .filter(({ seats }) => seats && ROLE_IDS.some((role) => role in seats));
+  for (let i = records.length - 1; i > 0; i -= 1) {
+    const [before, after] = [records[i - 1].seats, records[i].seats];
+    const moved = ROLE_IDS.filter((role) => role in before && role in after && id(before[role]) !== id(after[role]));
+    if (moved.length) {
+      return { at: records[i].at, moved: moved.map((role) => ({ role, from: before[role], to: after[role] })) };
+    }
+  }
+  return records.length ? { at: records[0].at, moved: [] } : null;
 }
 
 /* The roles this exact variant fills in a plan. */

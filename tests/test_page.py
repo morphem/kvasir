@@ -475,6 +475,49 @@ def test_every_style_token_is_defined():
     sources = "\n".join(
         [HTML, ALL_JS, *(p.read_text(encoding="utf-8") for p in sorted(WEB.glob("*.css")))]
     )
-    used = set(re.findall(r"var\((--[a-z-]+)", sources))
-    defined = set(re.findall(r"(--[a-z-]+)\s*:", sources))
+    used = set(re.findall(r"var\((--[a-z0-9-]+)", sources))
+    defined = set(re.findall(r"(--[a-z0-9-]+)\s*:", sources))
     assert used <= defined, sorted(used - defined)
+
+
+@pytest.mark.parametrize(
+    "architect,worker,subagent,expected",
+    [
+        (("a", "max"), ("a", "high"), ("a", "high"), "A for everything: MAX to plan, HIGH to work and delegate."),
+        (("a", "high"), ("a", "high"), ("a", "high"), "A · HIGH for everything."),
+        (("a", "high"), ("b", "high"), ("a", "low"), "A · HIGH to plan, B · HIGH to work, A · LOW to delegate."),
+        (("a", "max"), ("a", "high"), None, "A: MAX to plan, HIGH to work. No pick to delegate."),
+        (("a", "max"), None, None, "A · MAX to plan. No pick to work or delegate."),
+        (None, None, None, ""),
+    ],
+)
+def test_the_answer_names_every_pick_with_its_effort(architect, worker, subagent, expected):
+    def seat(pick):
+        if pick is None:
+            return {"pick": None}
+        key, effort = pick
+        label = f"{key.upper()} · {effort.upper()}"
+        return {"pick": {"key": key, "effort": effort, "effort_label": effort.upper(), "label": label}}
+
+    roles = {"architect": seat(architect), "worker": seat(worker), "subagent": seat(subagent)}
+    out = _node(
+        'import { answerText } from "./view.js";\n'
+        f"process.stdout.write(answerText({json.dumps(roles)}));"
+    )
+    assert out == expected
+
+
+def test_the_last_switch_skips_price_moves_and_missing_roles():
+    def record(day, worker, cost):
+        seats = {"worker": {"key": "a", "effort": worker, "label": worker, "cost_uusd": cost}}
+        return {"captured_at": day, "plans": {"heavy": {"fast": seats}}}
+
+    points = [record("d1", "low", 1), record("d2", "high", 1), record("d3", "high", 2)]
+    out = _node(
+        'import { lastSwitch } from "./view.js";\n'
+        f"process.stdout.write(JSON.stringify([lastSwitch({json.dumps(points)}, 'heavy', 'fast'), "
+        f"lastSwitch({json.dumps(points)}, 'basic', 'fast')]));"
+    )
+    change, none = json.loads(out)
+    assert change["at"] == "d2" and [m["role"] for m in change["moved"]] == ["worker"]
+    assert none is None

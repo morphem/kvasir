@@ -141,9 +141,10 @@ def check_contracts(page: Page, url: str, output: Path, suffix: str, width: int,
             report(f"{lens} overflows at {suffix}.")
         if page.locator("#freshness .retired").count() or page.locator("#freshness-all .retired").count() != 1:
             report(f"{lens} must show the archive only in Sources.")
-        box = page.locator("#verdicts .card .pick-name").first.bounding_box()
+        # The answer names every pick with its effort, so it is what the first screen must hold.
+        box = page.locator("#answer").bounding_box()
         if box is None or box["y"] < 0 or box["y"] + box["height"] > height:
-            report(f"The first {lens} pick is outside {suffix}: {box}.")
+            report(f"The {lens} answer is outside {suffix}: {box}.")
         name = "verdict-first" if lens == "organisation" else "personal-first"
         path = output / f"{name}-{suffix}.png"
         page.screenshot(path=path, animations="disabled")
@@ -501,11 +502,12 @@ def capture(url: str, output: Path, cold_url: str | None = None, themes=("light"
                     page.on("console", check_console)
                     page.on("pageerror", lambda error: report(f"Page error. {error}"))
                     page.on("response", check_response)
+                    # The verdict log is read after the board; a check that moves on cancels it.
                     page.on(
                         "requestfailed",
-                        lambda request: report(
-                            f"Request failed. {request.url} ({request.failure})"
-                        ),
+                        lambda request: None
+                        if "/api/recommendations" in request.url and request.failure == "net::ERR_ABORTED"
+                        else report(f"Request failed. {request.url} ({request.failure})"),
                     )
                     suffix = f"{theme}-{width}x{height}"
                     check_contracts(page, url, output, suffix, width, height, report)

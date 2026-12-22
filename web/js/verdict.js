@@ -9,7 +9,9 @@ import {
 import { $, bar, escapeHtml, runCounters, tag } from "./dom.js";
 import { eddaLink } from "./links.js";
 import { radioGroup } from "./navigation.js";
-import { NONE_SELECTED, candidateId, noneSelected, plan, sameAsTierText, sharedPickText } from "./view.js";
+import {
+  NONE_SELECTED, answerText, candidateId, lastSwitch, noneSelected, plan, sameAsTierText, sharedPickText,
+} from "./view.js";
 
 let actions = {};
 
@@ -20,6 +22,65 @@ export function initVerdicts(callbacks) {
     const jump = event.target.closest("[data-jump]");
     if (jump) actions.jumpToMap(jump.dataset.jump);
   });
+  // The cards are columns of one table, so their details open and close together. `toggle` does
+  // not bubble: it is heard on the way down.
+  $("#verdicts").addEventListener(
+    "toggle",
+    (event) => {
+      if (!event.target.matches(".card-more") || event.target.open === moreOpen) return;
+      moreOpen = event.target.open;
+      document.querySelectorAll(".card-more").forEach((more) => (more.open = moreOpen));
+    },
+    true
+  );
+}
+
+let moreOpen = false;
+
+/* ---------- what changed ----------
+   The verdict log (/api/recommendations) holds the organisation's default board only, so the line
+   is never shown beside Personal picks or a full board. */
+const LOG_DAYS = 60;
+let log = null; // { at, points }
+let logSnap = null;
+
+async function readLog() {
+  const response = await fetch(`/api/recommendations?days=${LOG_DAYS}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  log = { at: Date.now(), points: (await response.json()).points || [] };
+}
+
+function renderChange(snap = logSnap) {
+  logSnap = snap;
+  const line = $("#verdict-change");
+  line.hidden = snap.showAll || isPersonal(snap.view) || !snap.current || Boolean(snap.view.pending);
+  if (line.hidden) return;
+  if (!log || Date.now() - log.at > 5 * 60 * 1000) {
+    const first = !log;
+    // The line is an extra: without the log it says nothing.
+    readLog().then(() => renderChange(), () => {});
+    if (first) return;
+  }
+  const change = lastSwitch(log.points, snap.tier, snap.patience);
+  if (!change) {
+    line.textContent = "";
+    return;
+  }
+  const day = new Date(change.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const name = (seat) => (seat ? seat.label : "no pick");
+  const groups = new Map();
+  change.moved.forEach(({ role, from, to }) => {
+    const text = `${name(from)} → ${name(to)}`;
+    groups.set(text, [...(groups.get(text) || []), role]);
+  });
+  line.innerHTML = groups.size
+    ? `<b>Changed ${escapeHtml(day)}</b>${[...groups]
+        .map(([text, roles]) => {
+          const who = roles.join(" and ");
+          return ` · <span>${escapeHtml(`${who[0].toUpperCase()}${who.slice(1)}: ${text}`)}</span>`;
+        })
+        .join("")}`
+    : `<b>No change</b> since ${escapeHtml(day)} at this setting`;
 }
 
 /* ---------- audience, tier and patience ---------- */
@@ -155,9 +216,14 @@ function clock(snap, role, pick, ceiling, animate) {
 }
 
 /* What a role is for, on its card. */
-function useFor(view, roleId) {
-  const tasks = (view.tasks || []).filter((task) => task.tier === roleId).map((task) => task.label);
-  return `<p class="use-for">${tasks.length ? `<b>Use it for</b> ${escapeHtml(tasks.join(" · "))}` : ""}</p>`;
+function useFor(view, roles) {
+  return `<div>${roles
+    .map((role) => {
+      const tasks = (view.tasks || []).filter((task) => task.tier === role.id).map((task) => task.label);
+      if (!tasks.length) return "";
+      return `<p class="use-for"><b>${roles.length > 1 ? escapeHtml(role.name) : "Use it for"}</b> ${escapeHtml(tasks.join(" · "))}</p>`;
+    })
+    .join("")}</div>`;
 }
 
 /* The pick as a coding agent, in the same words on all three cards: its own run, or — when
@@ -254,13 +320,17 @@ function personalMetrics(pick, slot, view) {
     )}</span></div>`;
 }
 
-function roleBand(role) {
-  return `<div class="role-band">
-    <span class="role-name">${escapeHtml(role.name)}<span class="role-mode">${
-      role.id === "subagent" ? "Delegated" : "Interactive"
-    }</span></span>
-    <span class="role-line">${escapeHtml(role.role)}</span>
-  </div>`;
+function roleBand(...roles) {
+  return `<div class="role-band">${roles
+    .map(
+      (role) => `<div class="role-half ${role.id}">
+        <span class="role-name">${escapeHtml(role.name)}<span class="role-mode">${
+          role.id === "subagent" ? "Delegated" : "Interactive"
+        }</span></span>
+        <span class="role-line">${escapeHtml(role.role)}</span>
+      </div>`
+    )
+    .join("")}</div>`;
 }
 
 export function renderVerdicts(snap, animate) {
@@ -269,9 +339,15 @@ export function renderVerdicts(snap, animate) {
   const current = snap.current;
   box.innerHTML = "";
   const roles = (current && current.roles) || {};
+  // One exact variant in both loop roles is one answer, so it is one card. The roles stay two:
+  // each keeps its name, its tasks and the score it was chosen on.
+  const loops = ["worker", "subagent"].map((id) => roles[id] && roles[id].pick);
+  const shared = Boolean(loops[0] && loops[1]) && candidateId(loops[0]) === candidateId(loops[1]);
+  box.classList.toggle("two", shared);
   view.tiers.forEach((role) => {
     const slot = roles[role.id];
-    if (!slot) return;
+    if (!slot || (shared && role.id === "subagent")) return;
+    const twin = shared && role.id === "worker" ? view.tiers.find((t) => t.id === "subagent") : null;
     const pick = slot.pick;
     if (!pick) {
       // An empty seat is an answer too: the server says which rule emptied it. While Copilot's
@@ -296,7 +372,8 @@ export function renderVerdicts(snap, animate) {
     }
     const effort = pick.effort === "default" ? "" : `<em class="pick-effort">${escapeHtml(pick.effort_label)}</em>`;
     const notes = [];
-    const asides = [];
+    const asides = []; // said on the card: when to use another role, or another effort
+    const reasons = [slot.why || ""]; // said in the details
     if (slot.out_of_reach) {
       const reach = slot.out_of_reach;
       notes.push(
@@ -327,23 +404,25 @@ export function renderVerdicts(snap, animate) {
           (isPersonal(view) ? `${usd(quick.cost_usd)} per AA task.` : `${credits(quick.per_task_credits)} credits a task.`)
       );
     }
-    if (role.id === "subagent" && slot.under_bar) {
-      notes.push(`Under the agentic bar: nothing at ${idx(slot.bar.score)} or more finishes within this patience.`);
+    const delegate = twin ? roles.subagent : role.id === "subagent" ? slot : null;
+    if (twin) reasons.push(`As the subagent: ${roles.subagent.why || ""}`);
+    if (delegate && delegate.under_bar) {
+      notes.push(`Under the agentic bar: nothing at ${idx(delegate.bar.score)} or more finishes within this patience.`);
     }
     if (slot.drift_replaced) {
       notes.push(`Drift veto: ${slot.drift_replaced} scores as well but is sliding on AI Stupid Level.`);
     }
-    if (role.id === "worker") {
-      const shared = sharedPickText(roles, pick);
-      if (shared) asides.push(shared);
+    if (role.id === "worker" && !twin) {
+      const peers = sharedPickText(roles, pick);
+      if (peers) reasons.push(peers);
     }
     // The name opens the map on this exact variant; the effort stays beside it, outside the
     // button, so the badge reads the same on every card.
     const name = `<button type="button" class="pick-jump" data-jump="${escapeHtml(candidateId(pick))}"
         aria-label="${escapeHtml(`${pick.label}: show on the map`)}">${escapeHtml(pick.label.split(" · ")[0])}</button>`;
     box.append(
-      tag(`<article class="card ${role.id}" style="view-transition-name:card-${role.id}">
-        ${roleBand(role)}
+      tag(`<article class="card ${role.id} ${twin ? "shared" : ""}" style="view-transition-name:card-${role.id}">
+        ${twin ? roleBand(role, twin) : roleBand(role)}
         <div class="pick-name">${name}${effort}</div>
         ${clock(snap, role.id, pick, slot.ceiling_minutes, animate)}
         <div class="metrics">
@@ -352,22 +431,32 @@ export function renderVerdicts(snap, animate) {
               ? `<div class="metric"><b>${idx(slot.agentic_score)}</b><span>Agentic</span></div>`
               : `<div class="metric"><b>${idx(pick.score)}</b><span>Intelligence</span></div>`
           }
+          ${twin ? `<div class="metric"><b>${idx(roles.subagent.agentic_score)}</b><span>Agentic</span></div>` : ""}
           ${isPersonal(view) ? personalMetrics(pick, slot, view) : organisationMetrics(role, slot)}
         </div>
-        ${useFor(view, role.id)}
+        ${useFor(view, twin ? [role, twin] : [role])}
         <div class="card-text">
-          <p class="why">${escapeHtml(slot.why || "")}</p>
           ${notes.map((note) => `<p class="note">${escapeHtml(note)}</p>`).join("")}
-          ${asides.map((aside) => `<p class="why aside">${escapeHtml(aside)}</p>`).join("")}
+          ${asides.map((aside) => `<p class="why">${escapeHtml(aside)}</p>`).join("")}
           ${agentRunLine(slot.agent_run, view)}
-          ${eddaLink(view, pick.key)}
         </div>
-        ${propertyRows(pick, snap)}
+        <details class="fold card-more" id="more-${role.id}" ${moreOpen ? "open" : ""}>
+          <summary>Why this one, and every number</summary>
+          <div class="card-text">
+            ${reasons.filter(Boolean).map((reason) => `<p class="why">${escapeHtml(reason)}</p>`).join("")}
+            ${eddaLink(view, pick.key)}
+          </div>
+          ${propertyRows(pick, snap)}
+        </details>
       </article>`)
     );
   });
   runCounters(box, animate);
 
+  $("#answer").textContent = view.pending
+    ? "Not decided yet"
+    : answerText(roles) || (noneSelected(view) ? NONE_SELECTED : view.ready ? "No pick at this setting" : "Collecting from the sources");
+  renderChange(snap);
   renderLensBadge(snap);
   const allNote = $("#showing-all-note");
   allNote.hidden = !view.showing_all;

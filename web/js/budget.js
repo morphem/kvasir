@@ -1,5 +1,4 @@
-/* The Budget panel: a day on the selected tier, what the merit-only shortlist would cost, and
-   the most recent verdict change, read from the verdict log on demand. In Personal the same
+/* The Budget panel: a day on the selected tier, and what the merit-only shortlist would cost. In Personal the same
    panel is "Subscriptions": each plan's evidence, its check time and a pause this browser remembers. */
 
 import { EFFORT_NAMES, ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
@@ -54,7 +53,6 @@ export function renderBudget(snap, animate) {
   $("#subscriptions").hidden = !personal;
   if (personal) {
     renderSubscriptions(snap);
-    renderVerdictChange(snap);
     return;
   }
   if (!current) return;
@@ -111,8 +109,6 @@ export function renderBudget(snap, animate) {
     );
   });
 
-  renderVerdictChange(snap);
-
   $("#budget-assumptions").textContent =
     `A tier is ${assumptions.working_days} working days of credits, to be used up — credits left at the ` +
     `end of the month pool back and buy nothing. The models are sized on a base day of ` +
@@ -129,85 +125,8 @@ export function renderBudget(snap, animate) {
     `Code completions are not billed in credits, so they are not counted here.`;
 }
 
-/* ---------- recent verdict change ----------
-   The verdict log (/api/recommendations) records a decision whenever a pick or its price moves.
-   This compares model and effort per role, an empty seat included, for the selected tier and
-   patience, and names the newest real switch. A record without this tier and patience, or
-   without a role, is skipped for it — nothing is inferred for older records. The log holds the
-   default board only, so the fold-out is hidden while the full board is open. The log is this
-   panel's own data: read on demand, kept here, never part of the page state. */
-const VERDICT_LOG_DAYS = 60;
-let verdictLog = null;
-let lastSnap = null;
-
-async function loadVerdictLog() {
-  const response = await fetch(`/api/recommendations?days=${VERDICT_LOG_DAYS}`, { cache: "no-store" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body = await response.json();
-  verdictLog = { at: Date.now(), points: body.points || [] };
-}
-
-function seatsOf(record, tier, patience) {
-  const seats = record.plans && record.plans[tier] && record.plans[tier][patience];
-  if (!seats || typeof seats !== "object") return null;
-  return ROLE_IDS.some((role) => role in seats) ? seats : null;
-}
-
-const seatId = (seat) => (seat ? `${seat.key}|${seat.effort}` : "");
-const seatLabel = (seat) => (seat ? seat.label : "no pick");
-
-/* Called on render and when the fold-out opens; a read in flight answers the latest render. */
-export function renderVerdictChange(snap = lastSnap) {
-  lastSnap = snap;
-  const fold = $("#verdict-change");
-  const body = $("#verdict-change-body");
-  if (!fold || !body || !snap) return;
-  // The log holds the organisation's default board only: never shown beside Personal picks.
-  const hide = snap.showAll || isPersonal(snap.view);
-  fold.hidden = hide;
-  if (hide || !fold.open) return;
-  const stale = !verdictLog || Date.now() - verdictLog.at > 5 * 60 * 1000;
-  if (stale) {
-    if (!verdictLog) body.textContent = "Reading the verdict log…";
-    loadVerdictLog().then(
-      () => renderVerdictChange(),
-      () => {
-        body.textContent = "The verdict log could not be read just now.";
-      }
-    );
-    if (!verdictLog) return;
-  }
-  const current = snap.current;
-  const level = (snap.view.patience || []).find((p) => p.id === snap.patience);
-  const where = current ? `${current.name} · ${(level || {}).label || snap.patience}` : snap.tier;
-  const records = verdictLog.points
-    .map((record) => ({ at: record.captured_at, seats: seatsOf(record, snap.tier, snap.patience) }))
-    .filter((record) => record.seats);
-  if (!records.length) {
-    body.textContent = `The verdict log holds no record for ${where} in the last ${VERDICT_LOG_DAYS} days.`;
-    return;
-  }
-  for (let i = records.length - 1; i > 0; i -= 1) {
-    const before = records[i - 1].seats;
-    const after = records[i].seats;
-    const moved = ROLE_IDS.filter((role) => role in before && role in after && seatId(before[role]) !== seatId(after[role]));
-    if (moved.length) {
-      body.textContent =
-        `On ${longDate(records[i].at)}, at ${where}: ` +
-        moved.map((role) => `the ${role} went from ${seatLabel(before[role])} to ${seatLabel(after[role])}`).join("; ") +
-        ". Each role is compared on model and effort; a price change alone is not a switch.";
-      return;
-    }
-  }
-  body.textContent =
-    `No role changed model or effort at ${where} in the ${records.length} ` +
-    `${records.length === 1 ? "verdict" : "verdicts"} recorded since ${longDate(records[0].at)} ` +
-    `(the log keeps the last ${VERDICT_LOG_DAYS} days here).`;
-}
-
 export function initBudget(callbacks = {}) {
   actions = callbacks;
-  $("#verdict-change").addEventListener("toggle", () => renderVerdictChange());
   $("#subscriptions").addEventListener("click", (event) => {
     const button = event.target.closest("[data-pause]");
     if (button && actions.togglePause) actions.togglePause(button.dataset.pause);

@@ -156,9 +156,12 @@
     <div class="section-head tight">
       <div>
         <div class="verdict-heading">
-          <h2>Today's verdict</h2>
+          <span class="verdict-kicker">Today's verdict</span>
           <span class="badge lens-badge" id="verdict-badge"></span>
         </div>
+        <h2 class="answer" id="answer">Which agent to start</h2>
+        <!-- From the verdict log: the newest real switch at this tier and patience. -->
+        <p class="changed" id="verdict-change" hidden></p>
         <p id="verdict-sub"></p>
       </div>
       <div class="controls">
@@ -170,47 +173,44 @@
     <p class="note" id="benchmark-note" hidden></p>
     <p class="note" id="pricing-note" hidden></p>
     <div class="verdicts" id="verdicts"></div>
-    <details class="fold sources-fold" id="sources-fold">
-      <summary id="sources-summary">Sources</summary>
-      <div class="freshness all" id="freshness-all"></div>
-    </details>
   </section>
 
-<div data-usage="board" hidden></div>
   <nav class="tabs" id="section-tabs" role="tablist" aria-label="Sections"></nav>
 
   <section data-panel="map">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">Where to use what</div>
-        <h2 id="map-title">Intelligence against cost per task</h2>
-        <p class="dim" id="map-sub" style="margin:.5rem 0 0;max-width:74ch"></p>
-      </div>
-      <div class="controls">
-        <button class="toggle" id="toggle-market" aria-pressed="false">Include the rest of the market</button>
-      </div>
+    <div class="map-head">
+      <h2 id="map-title">Intelligence against cost per task</h2>
+      <button class="toggle" id="toggle-market" aria-pressed="false">Include the rest of the market</button>
+      <div class="map-tabs" id="map-tabs" role="radiogroup" aria-label="Chart"></div>
     </div>
-    <div class="map-tabs" id="map-tabs" role="radiogroup" aria-label="Chart"></div>
-    <div class="chart-box">
-      <div class="map-key">
-        <span><i class="key-quadrant"></i> Most attractive quadrant</span>
-        <span><i class="key-pareto"></i> Pareto line</span>
-        <span><i style="background:var(--violet)"></i> Architect</span>
-        <span><i style="background:var(--cyan)"></i> Worker</span>
-        <span><i style="background:var(--sky)"></i> Subagent</span>
-        <span><i style="background:var(--dot)"></i> other models we can start</span>
-        <span id="key-market" hidden><i class="key-ghost"></i> not available to us</span>
+    <div class="map-layout">
+      <div class="chart-box">
+        <div class="map-key">
+          <span><i class="key-quadrant"></i> Most attractive quadrant</span>
+          <span><i class="key-pareto"></i> Pareto line</span>
+          <span><i style="background:var(--violet)"></i> Architect</span>
+          <span><i style="background:var(--cyan)"></i> Worker</span>
+          <span><i style="background:var(--sky)"></i> Subagent</span>
+          <span><i style="background:var(--dot)"></i> other models we can start</span>
+          <span id="key-market" hidden><i class="key-ghost"></i> not available to us</span>
+        </div>
+        <div class="scatter-wrap">
+          <svg id="scatter" viewBox="0 0 1000 520" role="img" aria-label="Intelligence against the selected measure"></svg>
+          <div class="tip" id="scatter-tip" hidden></div>
+        </div>
+        <p class="dim" id="map-sub"></p>
       </div>
-      <div class="family-picker" id="family-picker"></div>
-      <div class="scatter-wrap">
-        <svg id="scatter" viewBox="0 0 1000 520" role="img" aria-label="Intelligence against the selected measure"></svg>
-        <div class="tip" id="scatter-tip" hidden></div>
-      </div>
+      <!-- Beside the chart on a wide screen, under it on a tablet, a sheet at the foot of the
+           screen on a phone: the selected point and its numbers are seen together. -->
+      <aside class="map-side" aria-label="Selected variant and variant lines">
+        <div class="chart-detail" id="chart-detail" hidden></div>
+        <p class="map-hint dim" id="map-hint">Select a point to see its cost, time and every effort level.</p>
+        <div class="family-picker" id="family-picker"></div>
+      </aside>
     </div>
     <p class="note" id="compare-status" role="status" aria-live="polite" hidden></p>
     <p class="note" id="unpriced-note" hidden></p>
     <div class="chart-detail compare-box" id="compare" hidden></div>
-    <div class="chart-detail" id="chart-detail" hidden></div>
     <details class="fold" id="ladder-fold">
       <summary>Value ladder <span class="dim">— what each next point of Intelligence costs</span></summary>
       <p class="dim" style="margin:.6rem 0 0;max-width:70ch">
@@ -240,12 +240,6 @@
     </div>
     <p class="dim" id="budget-assumptions" style="margin:1rem 0 0;font-size:.85rem"></p>
     </div>
-    <!-- Read on demand from the verdict log. Hidden with the full board open: the log records
-         only the default board. -->
-    <details class="fold" id="verdict-change">
-      <summary>Recent verdict change</summary>
-      <p class="dim" id="verdict-change-body" style="margin:.6rem 0 0;max-width:80ch">Open to read the verdict log.</p>
-    </details>
   </section>
 
   <section data-panel="agents" hidden="until-found">
@@ -358,6 +352,11 @@
   </section>
 
   <footer>
+    <details class="fold sources-fold" id="sources-fold">
+      <summary id="sources-summary">Sources</summary>
+      <div class="freshness all" id="freshness-all"></div>
+    </details>
+    <div data-usage="board" hidden></div>
     <div id="archive"></div>
     <p class="dim" style="font-size:.85rem;margin:1.2rem 0 0">
       Built for internal use inside one organisation — the model list mirrors what its Copilot

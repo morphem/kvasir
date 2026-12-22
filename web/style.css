@@ -15,6 +15,10 @@
   --violet: #7c5cff;
   --violet-text: #b9a6ff;
   --sky: #5aa6ff;
+  /* Variant lines: three hues that no role and no state uses. */
+  --line-1: #f2789f;
+  --line-2: #c9d65b;
+  --line-3: #f29a4a;
   --amber: #f5b544;
   --text: #e8ecf1;
   --dim: #8b97a8;
@@ -46,6 +50,9 @@
     --violet: #6b48f5;
     --violet-text: #5433e0;
     --sky: #2563d6;
+    --line-1: #c02668;
+    --line-2: #6b7a00;
+    --line-3: #b85a00;
     --amber: #b7791f;
     --text: #0b0e14;
     --dim: #5a6675;
@@ -66,6 +73,9 @@
   --violet: #6b48f5;
   --violet-text: #5433e0;
   --sky: #2563d6;
+  --line-1: #c02668;
+  --line-2: #6b7a00;
+  --line-3: #b85a00;
   --amber: #b7791f;
   --text: #0b0e14;
   --dim: #5a6675;
@@ -393,7 +403,7 @@ button.toggle {
 }
 button.toggle:hover { color: var(--text); border-color: var(--dim); }
 button.toggle[aria-pressed="true"] {
-  color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, transparent); border-color: color-mix(in srgb, var(--cyan) 50%, transparent);
+  color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); border-color: color-mix(in srgb, var(--text) 40%, transparent);
 }
 /* Opening the board to models we cannot run is a caveat, not a fit: amber, never cyan. */
 button.toggle.caveat[aria-pressed="true"] {
@@ -489,12 +499,12 @@ footer a:hover { color: var(--text); }
 .tier-tab .tier-sub, #patience-tabs .tier-tab > span { font: 0.72rem/1.35 var(--mono); }
 .tier-tab:hover { background: color-mix(in srgb, var(--dim) 10%, transparent); }
 .tier-tab:has(:checked) {
-  background: color-mix(in srgb, var(--cyan) 12%, var(--raise));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 22%, transparent);
+  background: color-mix(in srgb, var(--text) 10%, var(--raise));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .tier-tab:has(:checked)::after {
   content: ""; position: absolute; inset: auto 35% 0; height: 2px;
-  background: var(--cyan); border-radius: 1px;
+  background: var(--text); border-radius: 1px;
 }
 .tier-tab:has(:checked) b { font-weight: 700; }
 .tier-tab:has(:checked) > span { color: var(--text); }
@@ -569,6 +579,7 @@ footer a:hover { color: var(--text); }
 .meter i { display: block; height: 100%; border-radius: 999px; }
 .meter .cyan-fill { background: var(--cyan); }
 .meter .violet-fill { background: var(--violet); }
+.meter .dim-fill { background: var(--dim); }
 
 /* The instrument stays outside the text flow. The controls use the full page width. */
 .topbar { padding-block: .5rem 1rem; }
@@ -650,8 +661,7 @@ footer a:hover { color: var(--text); }
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-  margin: 2.6rem 0 1.6rem;
-  padding-bottom: 0.7rem;
+  margin: 1.6rem 0 1.2rem;
   border-bottom: 1px solid var(--edge);
   position: sticky;
   top: 0;
@@ -659,26 +669,12 @@ footer a:hover { color: var(--text); }
   z-index: 10;
 }
 .tab {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 0.42rem 0.9rem;
-  color: var(--dim);
-  cursor: pointer;
+  font: 500 0.92rem var(--sans); background: transparent; border: 0; padding: 0.5rem 0.2rem; margin-inline-end: 1.1rem;
+  color: var(--dim); cursor: pointer; box-shadow: inset 0 -2px 0 transparent;
 }
-.tab:hover { color: var(--text); background: var(--raise); }
+.tab:hover { color: var(--text); }
 .tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.tab[aria-selected="true"] {
-  color: var(--text);
-  background: color-mix(in srgb, var(--cyan) 13%, transparent);
-  border-color: color-mix(in srgb, var(--cyan) 50%, transparent);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
+.tab[aria-selected="true"] { color: var(--text); font-weight: 650; box-shadow: inset 0 -2px 0 var(--text); }
 [data-panel] { margin-top: 0; }
 /* A panel hidden "until found" keeps its box, so it must not keep its margin either. */
 [data-panel][hidden] { margin: 0; }
@@ -806,22 +802,22 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
 /* ---- the map ----
    Artificial Analysis's frame in the house colours: the attractive quadrant takes the "fits"
    cyan at a whisper, the opposite one a grey, and the splits are hairlines named at the axis. */
-.map-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 1.1rem; }
-.map-tab {
-  font: inherit; font-size: 0.9rem; font-weight: 600; letter-spacing: -0.01em;
-  background: transparent; color: var(--dim); cursor: pointer;
-  border: 1px solid var(--edge); border-radius: 10px; padding: 0.5rem 0.95rem;
+.map-tabs {
+  display: flex; width: fit-content; max-width: 100%; padding: 3px;
+  background: color-mix(in srgb, var(--raise) 76%, var(--ink)); border: 1px solid var(--edge); border-radius: 12px;
 }
-.map-tab:hover { color: var(--text); border-color: var(--dim); }
+.map-tab { font-size: 0.85rem; font-weight: 500; color: var(--dim); cursor: pointer; border-radius: 8px; padding: 0.42rem 0.9rem; text-align: center; }
+.map-tab:hover { color: var(--text); background: color-mix(in srgb, var(--dim) 10%, transparent); }
 .map-tab:has(:checked) {
-  color: var(--text); background: color-mix(in srgb, var(--cyan) 10%, transparent); border-color: color-mix(in srgb, var(--cyan) 50%, transparent);
+  color: var(--text); font-weight: 650; background: color-mix(in srgb, var(--text) 10%, var(--raise));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .map-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; margin-bottom: 0.8rem; font-size: 0.8rem; color: var(--dim); }
 .map-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .map-key span[hidden] { display: none; }
 .map-key i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .map-key i.key-quadrant { border-radius: 2px; background: color-mix(in srgb, var(--cyan) 16%, transparent); border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent); }
-.map-key i.key-pareto { width: 18px; height: 0; border-radius: 0; border-top: 2px dotted var(--cyan); }
+.map-key i.key-pareto { width: 18px; height: 0; border-radius: 0; border-top: 2px dotted var(--dim); }
 .map-key i.key-ghost { background: none; border: 1.5px solid var(--ghost); }
 
 #scatter .quad-best { fill: color-mix(in srgb, var(--cyan) 7%, transparent); }
@@ -833,7 +829,7 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
 #scatter .split { stroke: var(--dot); stroke-width: 1.2; }
 #scatter .split.second { stroke-dasharray: 4 5; }
 #scatter .split-label { fill: var(--dim); font: 11px var(--mono); }
-#scatter .pareto { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-dasharray: 1.5 5; stroke-linecap: round; opacity: 0.8; }
+#scatter .pareto { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 1.5 5; stroke-linecap: round; opacity: 0.5; }
 #scatter .cross { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 3 4; }
 #scatter circle.dot { opacity: 0.9; }
 #scatter circle.ring { stroke: var(--ink); stroke-width: 2; }
@@ -1131,3 +1127,74 @@ body::before {
 .sub-docs { margin: 0.25rem 0 0; font-size: 0.76rem; color: var(--dim); word-break: break-word; }
 .sub-docs a { color: var(--dim); text-decoration: underline; text-underline-offset: 0.16em; }
 .sub-docs a:hover { color: var(--text); }
+
+/* ---- answer first ----
+   The verdict is one sentence; the cards say which effort does what; everything else is one click
+   away. Mono capitals are kept for data labels (table heads, eyebrows), never for a control. */
+button.toggle, .family-chip, .fold > summary, .pin-btn {
+  font-family: var(--sans); font-size: 0.8rem; letter-spacing: 0; text-transform: none;
+}
+.pin-btn { font-size: 0.74rem; }
+.verdict-kicker { font-size: 0.85rem; font-weight: 600; color: var(--dim); }
+.answer { font-size: clamp(1.35rem, 2.6vw, 1.95rem); line-height: 1.2; margin-top: 0.45rem; text-wrap: balance; }
+.section-head.tight > div:first-child { flex: 1 1 30rem; }
+.section-head .answer { max-width: none; }
+.section-head .changed { color: var(--text); font-size: 0.92rem; margin-top: 0.55rem; max-width: 100ch; min-height: 1.5em; }
+.changed b { font-weight: 650; }
+.changed span { color: var(--dim); }
+.section-head #verdict-sub { font-size: 0.85rem; margin-top: 0.25rem; }
+.section-head.tight { align-items: flex-end; }
+
+.role-half { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.15rem 1rem; flex: 1 1 0; min-width: 0; }
+.role-half.architect { --accent: var(--violet); }
+.role-half.worker { --accent: var(--cyan); }
+.role-half.subagent { --accent: var(--sky); }
+.role-half .role-line { flex-basis: 100%; }
+.card.shared { border-top: 0; padding-top: calc(1.15rem + 2px); position: relative; }
+.card.shared::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px;
+  background: linear-gradient(90deg, var(--cyan) 50%, var(--sky) 50%);
+}
+.card.shared .role-band {
+  background: linear-gradient(90deg, var(--band) 50%, color-mix(in srgb, var(--sky) 10%, transparent) 50%);
+}
+.card.shared .role-half.subagent { padding-inline-start: 1rem; }
+.card.shared .role-half.subagent .role-mode { color: var(--sky); border: 1px dashed color-mix(in srgb, var(--sky) 50%, transparent); }
+.card.shared .metrics { grid-template-columns: repeat(4, 1fr); }
+.card .use-for + .use-for { margin-top: 0.4rem; }
+@media (min-width: 60rem) { .verdicts.two { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.card-more { margin-top: 0.2rem; }
+.card-more > summary { color: var(--dim); }
+.card-more .card-text { margin: 0.6rem 0 0.9rem; }
+footer .sources-fold { border-top: 0; padding-top: 0; margin-bottom: 1rem; }
+
+.map-head { display: grid; grid-template-columns: 1fr auto; gap: 0.7rem 1rem; align-items: center; }
+.map-head .map-tabs { grid-column: 1 / -1; }
+.map-layout { display: grid; gap: 0.8rem; margin-top: 0.8rem; }
+.map-layout .chart-box { margin-top: 0; min-width: 0; }
+.map-layout .chart-detail { margin-top: 0; border-top-color: var(--text); }
+.map-side { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
+.map-side .family-picker { margin: 0; }
+.map-side .family-row { gap: 0.5rem; font-size: 0.82rem; }
+.map-side .family-row .mono { white-space: nowrap; font-size: 0.76rem; }
+.map-side .fmark { margin-left: 0.35rem; }
+.map-hint { margin: 0; font-size: 0.85rem; }
+.map-hint[hidden] { display: none; }
+#map-sub { margin: 0.7rem 0 0; font-size: 0.8rem; max-width: 110ch; }
+@media (min-width: 72rem) {
+  /* The column is always there, so selecting a point never resizes the chart. */
+  .map-layout { grid-template-columns: minmax(0, 1fr) 21rem; }
+  .map-side { contain: size; overflow-y: auto; scrollbar-width: thin; }
+}
+@media (max-width: 700px) {
+  .map-head { grid-template-columns: 1fr; }
+  .map-tabs { width: 100%; }
+  .map-tab { flex: 1 1 auto; padding: 0.42rem 0.3rem; font-size: 0.78rem; }
+  .card.shared .metrics { grid-template-columns: 1fr 1fr; }
+  /* The sheet: sticky to the foot of the screen while the chart is in view, and gone with it. */
+  .map-side { display: contents; }
+  .map-layout .chart-detail {
+    position: sticky; bottom: 0; z-index: 11; max-height: 56svh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 14px 14px 0 0; box-shadow: 0 -14px 34px color-mix(in srgb, var(--shade) 50%, transparent);
+  }
+}

@@ -98,6 +98,8 @@ export function renderModels(snap) {
   priceHead.title = personal
     ? "Included, Check effort, Extra charge, Unavailable or Unknown — and the plan"
     : "Copilot price per million input / output tokens";
+  // Violet is a gap: here, a loop past the patience limit. Inside it the bar is only a length.
+  const limit = ((view.patience || []).find((p) => p.id === snap.patience) || {}).worker ?? null;
   const onBoard = new Set(view.candidates.map(candidateId));
 
   // The models switched off for us, and the ones nobody has scored, are listed only when the
@@ -148,7 +150,7 @@ export function renderModels(snap) {
         }>${timeText(candidate, ceilings)}</td>
         <td class="wait-cell" data-nosort>${
           minutes
-            ? `${bar(clockX(minutes), "violet-fill")}<span class="dim feel">${feel}</span>`
+            ? `${bar(clockX(minutes), limit !== null && timing(candidate).seconds > limit * 60 ? "violet-fill" : "dim-fill")}<span class="dim feel">${feel}</span>`
             : '<span class="dim feel">not timed</span>'
         }</td>
         <td class="num dim" data-sort="${first ?? ""}">${secs(first)}</td>
