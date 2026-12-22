@@ -21,6 +21,15 @@ export function tag(html) {
 export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const scrollBehavior = () => (reducedMotion() ? "auto" : "smooth");
 
+/* Run a re-render as one cross-fade, or plainly where that is not available or not wanted. A
+   switch that comes before the last fade drew a frame cuts it, and the browser then rejects its
+   `ready`: expected on a slow machine, so it is not an error. A render that
+   throws still reports, through `updateCallbackDone`. */
+export function crossFade(render) {
+  if (document.startViewTransition && !reducedMotion()) document.startViewTransition(render).ready.catch(() => {});
+  else render();
+}
+
 /* Move focus to an element that is not a control by nature (a region, a heading): it gets a
    programmatic tab stop only, so it never joins the tab order. */
 export function focusRegion(el, { scroll = true } = {}) {

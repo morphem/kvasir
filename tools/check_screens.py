@@ -361,6 +361,20 @@ def check_interactions(url: str) -> None:
             if not travelling[1] or travelling[0] < travelling[1]:
                 report(f"{travelling[0]} of {travelling[1]} points travel when the chart changes.")
             page.evaluate("document.querySelector('#map-tabs input[value=cost]').click()")
+            # A switch before the last cross-fade drew a frame: the cut fade must not be an error.
+            unhandled = page.evaluate(
+                """async () => {
+                  const reasons = [];
+                  addEventListener('unhandledrejection', event => reasons.push(String(event.reason)));
+                  for (const pace of ['fast', 'any', 'fast', 'any', 'balanced']) {
+                    document.querySelector(`input[name=patience][value=${pace}]`).click();
+                  }
+                  await new Promise(done => setTimeout(done, 800));
+                  return reasons;
+                }"""
+            )
+            if unhandled:
+                report(f"Fast switching leaves {len(unhandled)} unhandled errors: {unhandled[0]}")
             wrong = page.evaluate(CLICK_EVERY_POINT)
             if wrong:
                 report(f"A click opens a neighbour: {wrong}.")

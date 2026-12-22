@@ -93,21 +93,35 @@ export function answerText(roles) {
   return `${oneModel ? `${name}${empty.length ? "" : " for everything"}: ` : ""}${list}.${rest}`;
 }
 
-/* The newest record in which a role changed model or effort at one tier and patience. A record
-   without this tier, patience or role is skipped for it: nothing is inferred for older records.
-   A price change alone is not a switch. */
+/* What the newest day with a switch changed, at one tier and patience. The sources arrive hours
+   apart, so one release can move the roles in separate records: each role is compared across the
+   whole day, in the reader's time zone, and a day that ends where it began is not a switch. A
+   record without this tier, patience or role is skipped for it: nothing is inferred for older
+   records. A price change alone is not a switch. */
 export function lastSwitch(points, tier, patience) {
   const id = (seat) => (seat ? candidateId(seat) : "");
+  const dayOf = (at) => new Date(at).toDateString();
   const records = (points || [])
     .map((point) => ({ at: point.captured_at, seats: point.plans?.[tier]?.[patience] }))
     .filter(({ seats }) => seats && ROLE_IDS.some((role) => role in seats));
+  let day = null; // { at, roles: role -> { from, to } }, built from its newest record back
+  const moved = () =>
+    ROLE_IDS.filter((role) => day.roles[role] && id(day.roles[role].from) !== id(day.roles[role].to))
+      .map((role) => ({ role, ...day.roles[role] }));
   for (let i = records.length - 1; i > 0; i -= 1) {
-    const [before, after] = [records[i - 1].seats, records[i].seats];
-    const moved = ROLE_IDS.filter((role) => role in before && role in after && id(before[role]) !== id(after[role]));
-    if (moved.length) {
-      return { at: records[i].at, moved: moved.map((role) => ({ role, from: before[role], to: after[role] })) };
+    const { at, seats: after } = records[i];
+    const before = records[i - 1].seats;
+    if (day && dayOf(at) !== dayOf(day.at)) {
+      if (moved().length) break;
+      day = null;
     }
+    ROLE_IDS.forEach((role) => {
+      if (!(role in before && role in after) || id(before[role]) === id(after[role])) return;
+      day ??= { at, roles: {} };
+      day.roles[role] = { from: before[role], to: (day.roles[role] || { to: after[role] }).to };
+    });
   }
+  if (day && moved().length) return { at: day.at, moved: moved() };
   return records.length ? { at: records[0].at, moved: [] } : null;
 }
 

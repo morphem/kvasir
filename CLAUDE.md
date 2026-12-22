@@ -188,6 +188,14 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
 - **LiveNerf is a note, not a veto.** One line under Method's "Archived drift": Opus 5.5 through Claude Code on a
   Claude Max subscription, knowledge and reasoning questions, not coding, not Copilot — and the
   line says so. It replaces nothing of AI Stupid Level's role.
+- **The answer comes first, the evidence beside it (v2.40).** `answerText` says the plan in one
+  sentence, always with an effort for each model. Under it, `lastSwitch` says what changed on the
+  newest day with a switch, from the verdict log. It compares each role across that whole day in
+  the reader's time zone: on 2026-12-22 the architect moved three hours before the loop roles, and
+  reading only the newest record left the architect out. One variant in both loop roles is one
+  card with both role names. The reasons fold, the caveats do not. The detail of a point opens
+  beside the chart (a sheet on a phone) and never resizes it. Selection is neutral, so cyan,
+  violet and sky keep their meaning. On a phone the first screen must hold the answer.
 - **Excluded models are excluded, never dropped.** Collection and archiving always cover everything
   the sources publish; `/api/view?all=1` opens the board so the cost of the restriction is visible.
 

@@ -4,7 +4,7 @@
    Each panel under js/ gets a read-only snapshot of that state and named callbacks; no panel
    imports this file or another panel. Native ES modules, loaded as they are — no build step. */
 
-import { $, focusRegion, keepFocus, reducedMotion, scrollBehavior } from "./js/dom.js";
+import { $, crossFade, focusRegion, keepFocus, reducedMotion, scrollBehavior } from "./js/dom.js";
 import { ceilingsOf } from "./js/format.js";
 import { MAX_FAMILIES, candidateId, findCandidate, plan } from "./js/view.js";
 import {
@@ -89,11 +89,7 @@ function snapshot() {
    flash of new text. Browsers without it, and readers who asked for less motion, get the
    plain re-render. */
 function rerender() {
-  if (document.startViewTransition && !reducedMotion()) {
-    document.startViewTransition(() => renderAll({ animate: true }));
-  } else {
-    renderAll({ animate: !reducedMotion() });
-  }
+  crossFade(() => renderAll({ animate: !reducedMotion() }));
 }
 
 function renderMapPanel(snap = snapshot()) {

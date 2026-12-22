@@ -17,6 +17,30 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.40",
+        "date": "2026-12-22",
+        "title": "The answer first, the evidence beside it",
+        "items": [
+            {
+                "text": "The page opens with today's answer in one sentence: which model and effort to use to plan, to work and to delegate. The line below it says what changed last, and when.",
+            },
+            {
+                "text": "When the worker and the subagent are the same variant, they share one card. The reasons and the measurements open on all the cards together.",
+            },
+            {
+                "text": "The detail of a point opens beside the chart, so the chart stays in view. On a phone it opens as a sheet at the bottom of the screen. Escape closes it.",
+                "where": {"panel": "map", "map": "cost"},
+            },
+            {
+                "text": "Colour has one meaning again: cyan, violet and sky mark roles and gaps. A selected option is neutral, and the variant lines on the Map have colours of their own.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "The sources and their ages are now at the bottom of the page.",
+            },
+        ],
+    },
+    {
         "version": "2.39",
         "date": "2026-12-22",
         "title": "A steadier map, tabs and tables",

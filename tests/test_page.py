@@ -507,17 +507,53 @@ def test_the_answer_names_every_pick_with_its_effort(architect, worker, subagent
     assert out == expected
 
 
-def test_the_last_switch_skips_price_moves_and_missing_roles():
-    def record(day, worker, cost):
-        seats = {"worker": {"key": "a", "effort": worker, "label": worker, "cost_uusd": cost}}
-        return {"captured_at": day, "plans": {"heavy": {"fast": seats}}}
-
-    points = [record("d1", "low", 1), record("d2", "high", 1), record("d3", "high", 2)]
-    out = _node(
+def _last_switch(points, tier="heavy"):
+    return json.loads(_node(
         'import { lastSwitch } from "./view.js";\n'
-        f"process.stdout.write(JSON.stringify([lastSwitch({json.dumps(points)}, 'heavy', 'fast'), "
-        f"lastSwitch({json.dumps(points)}, 'basic', 'fast')]));"
-    )
-    change, none = json.loads(out)
-    assert change["at"] == "d2" and [m["role"] for m in change["moved"]] == ["worker"]
-    assert none is None
+        f"process.stdout.write(JSON.stringify(lastSwitch({json.dumps(points)}, {json.dumps(tier)}, 'fast')));"
+    ))
+
+
+def _verdict(at, cost=1, **seats):
+    picks = {role: {"key": "a", "effort": effort, "label": effort, "cost_uusd": cost} for role, effort in seats.items()}
+    return {"captured_at": at, "plans": {"heavy": {"fast": picks}}}
+
+
+def test_the_last_switch_skips_price_moves_and_missing_roles():
+    points = [
+        _verdict("2026-12-01T12:00:00", worker="low"),
+        _verdict("2026-12-02T12:00:00", worker="high"),
+        _verdict("2026-12-03T12:00:00", worker="high", cost=2),
+    ]
+    change = _last_switch(points)
+    assert change["at"] == "2026-12-02T12:00:00" and [m["role"] for m in change["moved"]] == ["worker"]
+    assert _last_switch(points, "basic") is None
+
+
+def test_the_last_switch_holds_the_whole_day():
+    """22 December: the architect moved at 00:27 and the loop roles at 03:27. The line named only
+    the loop roles."""
+    points = [
+        _verdict("2026-12-20T12:00:00", architect="low", worker="low"),
+        _verdict("2026-12-21T12:00:00", architect="medium", worker="low"),
+        _verdict("2026-12-22T00:27:00", architect="max", worker="low"),
+        _verdict("2026-12-22T03:27:00", architect="max", worker="medium"),
+        _verdict("2026-12-22T09:00:00", architect="max", worker="high"),
+    ]
+    change = _last_switch(points)
+    assert change["at"] == "2026-12-22T09:00:00"
+    assert [(m["role"], m["from"]["effort"], m["to"]["effort"]) for m in change["moved"]] == [
+        ("architect", "medium", "max"), ("worker", "low", "high"),
+    ]
+
+
+def test_a_day_that_ends_where_it_began_is_not_a_switch():
+    points = [
+        _verdict("2026-12-20T12:00:00", worker="low"),
+        _verdict("2026-12-21T12:00:00", worker="high"),
+        _verdict("2026-12-22T03:00:00", worker="max"),
+        _verdict("2026-12-22T09:00:00", worker="high"),
+    ]
+    change = _last_switch(points)
+    assert change["at"] == "2026-12-21T12:00:00" and change["moved"][0]["to"]["effort"] == "high"
+

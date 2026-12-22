@@ -1,6 +1,6 @@
 # EXP-05 | Answer first
 
-2026-12-22 · Kvasir v2.39 `f8e1aa2` · Prototype on `exp/exp-05-answer-first` · Not deployed
+2026-12-22 · Kvasir v2.39 `f8e1aa2` · Prototype on `exp/exp-05-answer-first` · Approved, shipped as v2.40
 
 Private preview with live data: `https://lab.prawdzik.eu/dev/kvasir/exp-05/`. Build it with
 `tools/build-preview publish/exp-05`.
@@ -31,8 +31,9 @@ Top of the chart, in CSS pixels from the top of the page, default view.
 | 1440 × 900 | 1875 | 1324 |
 | 390 × 844 | 4154 | 2459 |
 
-## Before a merge
+## Known at the merge
 
 - The phone contract changed: the first screen must hold the answer, not the first card.
 - The product-counts question is less visible in the footer. Fewer visitors will answer it.
-- Update `CLAUDE.md`, the changelog and the asset version.
+- The first version of `lastSwitch` read one record, so it left out a role that moved earlier on the
+  same day. It now compares the whole day.

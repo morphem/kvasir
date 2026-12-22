@@ -1,6 +1,6 @@
 /* The page's shell: storage, the light and dark faces, and the changelog dialog. */
 
-import { $, escapeHtml, reducedMotion } from "./dom.js";
+import { $, crossFade, escapeHtml } from "./dom.js";
 import { CHARTS, whereLabel } from "./navigation.js";
 
 /* View settings, not a user account: they live in localStorage and survive every reload. */
@@ -58,8 +58,7 @@ export function initTheme() {
       } catch { /* The in-memory choice still applies to this page. */ }
       paint();
     };
-    if (document.startViewTransition && !reducedMotion()) document.startViewTransition(apply);
-    else apply();
+    crossFade(apply);
   });
   prefersDark.addEventListener("change", paint);
   window.addEventListener("storage", (event) => {
