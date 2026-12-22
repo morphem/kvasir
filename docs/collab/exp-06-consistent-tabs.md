@@ -1,6 +1,6 @@
 # EXP-06 | Consistent tabs
 
-2026-12-22 · Kvasir v2.40 `d955db5` · Prototype on `exp/exp-06-consistent-tabs` · Not deployed
+2026-12-22 · Kvasir v2.40 `d955db5` · Prototype on `exp/exp-06-consistent-tabs` · Approved, shipped as v2.41
 
 Private preview with live data: `https://lab.prawdzik.eu/dev/kvasir/exp-06/`. Build it with
 `tools/build-preview publish/exp-06`.
@@ -23,7 +23,3 @@ Private preview with live data: `https://lab.prawdzik.eu/dev/kvasir/exp-06/`. Bu
 - The model name and effort had two spellings. There is one now.
 - At Any pace, Budget said that a variant "longer than any per task" cannot take a loop role.
 - On a phone the model column of All models covered most of the table.
-
-## Before a merge
-
-- Add the 2.41 changelog entry and set the asset version.

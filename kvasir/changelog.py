@@ -17,6 +17,33 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.41",
+        "date": "2026-12-22",
+        "title": "Model cards one click away, and a Method you can read",
+        "items": [
+            {
+                "text": "In every table, a model's name opens its card on Edda. On the role cards the link is beside the name again.",
+                "where": {"panel": "agents"},
+            },
+            {
+                "text": "Method is now six short rules with the key numbers above them. Open a rule to read all of it.",
+                "where": {"panel": "method"},
+            },
+            {
+                "text": "The colour key names every colour the page uses, and what it means.",
+                "where": {"panel": "method"},
+            },
+            {
+                "text": "The tabs with tables share one layout: what the table says is above it, and short notes on the columns are below it.",
+                "where": {"panel": "budget"},
+            },
+            {
+                "text": "Coloured text is easier to read, most of all in the light theme. On a phone, All models leaves more room for the numbers.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.40",
         "date": "2026-12-22",
         "title": "The answer first, the evidence beside it",

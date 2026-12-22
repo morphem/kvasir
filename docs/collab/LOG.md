@@ -138,3 +138,8 @@ Review [the second pass](exp-04-prism.md) on `exp/exp-04-prism` at `4c9cdde`. Th
 
 - **Verdict:** APPROVE (owner decision). Integrated as `v2.40`.
 - **Fixed at the merge:** `lastSwitch` compares the whole newest day, so a role that moved earlier that day is named. A cross-fade that is cut before its first frame no longer leaves an unhandled `AbortError`. The interaction check fails on the old code and passes on the new.
+
+## [2026-12-22 12:45] Controller | REVIEW EXP-06
+
+- **Verdict:** APPROVE (owner decision). Integrated as `v2.41`.
+- **Fixed in review:** Method again says where the subagent's cost and time come from. The coding alternative states its bounds. The LiveNerf note is two short paragraphs.

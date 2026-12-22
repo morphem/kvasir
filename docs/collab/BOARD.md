@@ -23,7 +23,7 @@
 | EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
 | EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | APPROVED | [Prism prototype and shared header](exp-04-prism.md) |
 | EXP-05 | Answer-first layout: verdict sentence, what changed, one card for a shared loop variant, point detail beside the chart | Explorer | APPROVED | [Prototype and measurements](exp-05-answer-first.md) |
-| EXP-06 | Consistent tabs: model names link to Edda, Method as six rules, a true colour key, one text layout, readable accent text | Explorer | REVIEW | [Changes and findings](exp-06-consistent-tabs.md) |
+| EXP-06 | Consistent tabs: model names link to Edda, Method as six rules, a true colour key, one text layout, readable accent text | Explorer | APPROVED | [Changes and findings](exp-06-consistent-tabs.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 
@@ -42,3 +42,4 @@ Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PA
 - **2026-12-14:** EXP-04 second pass (`4c9cdde` / `ad11bd9`) approved and integrated as `v2.26`: 3-column segmented control deck aligned with role cards, theme-aware inline SVG prism, archived AISL chip moved into Sources (live alerts remain above verdict), and shared BlinkNeuron triad header standard (`--bn-display`, `--bn-news: 36rem`, `1.65rem` myth button).
 - **2026-12-21:** Personal lens updated (`v2.31`–`v2.34`): three top-bar subscription switches saved in `localStorage` (`kvasir.paused`) with `Select at least one subscription` empty state; ChatGPT Plus · Codex CLI relaxed to Variant 1 (rule-based parsing of documented per-model efforts from `learn.chatgpt.com/docs/model-selection.md` + `models.md`, full `low..max` for `gpt-6.3-astra` verified by the owner on Plus, with transparent app/web caveat in UI copy).
 - **2026-12-22:** EXP-05 approved and integrated as `v2.40`: the answer in one sentence, what changed last under it, one card for a variant in both loop roles, point detail beside the chart, Sources and the optional product counts in the footer.
+- **2026-12-22:** EXP-06 approved and integrated as `v2.41`: a model's name links to its Edda card in every table, Method as six rules, a complete colour key, one text layout for the tabs with tables.
