@@ -7,7 +7,7 @@
    under the cards, and its summary says how many are current. */
 
 import { ago, ceilingText, dayMonth, frontierCodeLabel, isPersonal, num, terminalBenchLabel, until } from "./format.js";
-import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
+import { $, escapeHtml, makeSortable, notesHtml, roleChips, tag } from "./dom.js";
 import { modelName } from "./links.js";
 
 /* AI Stupid Level is retired (its data API became paid-only on 2026-11-26). Its last reading
@@ -267,11 +267,18 @@ export function renderLiveNerf(snap) {
         live.changes[live.changes.length - 1].window
       }; ${live.no_change} of ${live.windows} windows since launch week show no change`
     : `no change in ${live.windows} windows since launch week`;
-  note.innerHTML =
-    `<b>${escapeHtml(live.label)} through Claude Code</b> (<a href="${escapeHtml(live.url)}" target="_blank" rel="noopener">LiveNerf</a>, ` +
-    `${escapeHtml(live.license)}): ${verdict}; latest window ${escapeHtml(span)}: ${escapeHtml(delta)} against launch week. ` +
-    `<span class="dim">It measures knowledge and reasoning questions (GPQA, MMLU-Pro, competition math), not coding, ` +
-    "through a Claude Max subscription, not Copilot; its table publishes no effort. A note only: it changes no pick.</span>";
+  note.innerHTML = notesHtml([
+    [
+      `${live.label} through Claude Code`,
+      `<a href="${escapeHtml(live.url)}" target="_blank" rel="noopener">LiveNerf</a> (${escapeHtml(live.license)}): ` +
+        `${verdict}; latest window ${escapeHtml(span)}: ${escapeHtml(delta)} against launch week.`,
+    ],
+    [
+      "What it measures",
+      "Knowledge and reasoning questions (GPQA, MMLU-Pro, competition math), not coding, through a Claude Max " +
+        "subscription, not Copilot. Its table publishes no effort. A note only: it changes no pick.",
+    ],
+  ]);
 }
 
 /* ---------- Method, and the archive line in the footer ---------- */
@@ -358,7 +365,8 @@ export function renderMethod(snap) {
            Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench (multi-step work across
            tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal), averaged. It
            starts at the cheapest model that reaches ${bar} of the agentic leader and climbs while an agentic point
-           costs at most ${point}. Both evaluations run in Artificial Analysis's own agent harness.`,
+           costs at most ${point}. Both evaluations run in Artificial Analysis's own agent harness; its cost and time
+           per task still come from the Intelligence Index runs.`,
         ]
       )}
       ${methodCard(

@@ -785,7 +785,6 @@ footer a:hover { color: var(--text); }
 #agents td .reason { font-weight: 400; font-size: 0.8rem; }
 #agents tr.off td { color: var(--dim); }
 /* A second source beside the drift archive, stated as a fact. */
-.source-note { margin: 0.9rem 0 0; font-size: 0.85rem; max-width: 76rem; }
 .source-note a { color: inherit; text-decoration-color: var(--cyan); }
 td .feel { font-size: 0.76rem; margin-left: 0.5rem; white-space: nowrap; }
 

@@ -255,7 +255,9 @@ function renderCodingAlternative(snap) {
     box.innerHTML =
       lead +
       `On ${label}, ${side(alt.alternative)} against the worker's ${side(alt.pick)}. ` +
-      `It keeps to the worker's own bounds.${quicker} Context only: the worker is chosen on the Intelligence Index.`;
+      `It keeps to the worker's own bounds: ${
+        personal ? "an included route, priced" : "enabled for us, sold and priced, inside its share"
+      }, within patience, at or under the architect.${quicker} Context only: the worker is chosen on the Intelligence Index.`;
   } else if (alt.status === "none") {
     box.innerHTML =
       lead +

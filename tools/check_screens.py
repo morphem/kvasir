@@ -465,6 +465,11 @@ def check_interactions(url: str) -> None:
                     report(f"Rows without a model name that links to its card at {path}: {unnamed[:4]}.")
                 if page.locator("#method .method-card").count() != 6:
                     report(f"Method does not show its six rules at {path}.")
+                # Their score is agentic, their cost and time are not: the page has to say so.
+                if "still come from the Intelligence Index runs" not in " ".join(
+                    page.locator("#method").text_content().split()
+                ):
+                    report(f"Method does not say where the subagent's cost and time come from at {path}.")
                 page.close()
 
             page = open_page(clock=True)
