@@ -423,7 +423,7 @@ export function renderVerdicts(snap, animate) {
     box.append(
       tag(`<article class="card ${role.id} ${twin ? "shared" : ""}" style="view-transition-name:card-${role.id}">
         ${twin ? roleBand(role, twin) : roleBand(role)}
-        <div class="pick-name">${name}${effort}</div>
+        <div class="pick-name">${name}${effort}${eddaLink(view, pick.key)}</div>
         ${clock(snap, role.id, pick, slot.ceiling_minutes, animate)}
         <div class="metrics">
           ${
@@ -444,7 +444,6 @@ export function renderVerdicts(snap, animate) {
           <summary>Why this one, and every number</summary>
           <div class="card-text">
             ${reasons.filter(Boolean).map((reason) => `<p class="why">${escapeHtml(reason)}</p>`).join("")}
-            ${eddaLink(view, pick.key)}
           </div>
           ${propertyRows(pick, snap)}
         </details>

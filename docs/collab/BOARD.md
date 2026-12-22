@@ -23,6 +23,7 @@
 | EXP-03 | BlinkNeuron triad cohesion (Edda lifecycle/sync + Bifrost contract), collector observability/retry + AISL cleanup, and `/api/history` UX check | Explorer | APPROVED | [Model links, collection failures and archive detail](exp-03-bridges.md) |
 | EXP-04 | Kvasir top-header & control-deck redesign, Nano Banana hero artwork iteration, and unified BlinkNeuron triad header/chrome standard (`Kvasir` · `Bifrost` · `Edda`) | Explorer | APPROVED | [Prism prototype and shared header](exp-04-prism.md) |
 | EXP-05 | Answer-first layout: verdict sentence, what changed, one card for a shared loop variant, point detail beside the chart | Explorer | APPROVED | [Prototype and measurements](exp-05-answer-first.md) |
+| EXP-06 | Consistent tabs: model names link to Edda, Method as six rules, a true colour key, one text layout, readable accent text | Explorer | REVIEW | [Changes and findings](exp-06-consistent-tabs.md) |
 
 Status values: `BRIEF` -> `EXPLORING` -> `REVIEW` -> `APPROVED` | `REVISE` | `PARKED`
 

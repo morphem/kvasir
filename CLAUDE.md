@@ -196,6 +196,16 @@ reading with its real age, and the freshness chip goes amber. Never "fix" a pars
   card with both role names. The reasons fold, the caveats do not. The detail of a point opens
   beside the chart (a sheet on a phone) and never resizes it. Selection is neutral, so cyan,
   violet and sky keep their meaning. On a phone the first screen must hold the answer.
+- **Every tab has one layout.** Above a table: what it says and what stands out, side by side over
+  the whole width (`.panel-intro`). Under it: short titled notes in columns (`.panel-notes`,
+  `notesHtml`). No line of text runs the width of the page. Method is one card per rule, with the
+  whole rule in its fold; the numbers a rule turns on stand once, in the strip above the cards.
+- **A model's name is the link to its card on Edda.** `modelName` prints it in every table and
+  sentence: name in bold, then the effort. On a role card the name opens the Map, so the card link
+  stands beside it.
+- **An accent as text has its own shade** (`--cyan-text`, `--violet-text`, `--sky-text`,
+  `--amber-text`), at least 4.5:1 in both themes. Dots, bars and lines use the accent itself. The
+  interaction check measures it. The colour key in Method must say what the page really uses.
 - **Excluded models are excluded, never dropped.** Collection and archiving always cover everything
   the sources publish; `/api/view?all=1` opens the board so the cost of the restriction is visible.
 

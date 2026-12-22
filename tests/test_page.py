@@ -557,3 +557,20 @@ def test_a_day_that_ends_where_it_began_is_not_a_switch():
     change = _last_switch(points)
     assert change["at"] == "2026-12-21T12:00:00" and change["moved"][0]["to"]["effort"] == "high"
 
+
+def test_a_model_name_links_to_its_card_and_keeps_its_effort():
+    view = {"edda_cards": {
+        "a-1": {"name": "A 1", "url": "https://edda.blinkneuron.eu/models/a-1/"},
+        "b-1": {"name": "B 1", "url": "https://elsewhere.example/b-1/"},
+    }}
+    linked, foreign, absent = json.loads(_node(
+        'import { modelName } from "./links.js";\n'
+        f"const view = {json.dumps(view)};\n"
+        "process.stdout.write(JSON.stringify([modelName(view, 'a-1', 'A 1 · Extra High'), "
+        "modelName(view, 'b-1', 'B 1 · Low'), modelName(view, 'c', '<C>')]));"
+    ))
+    assert 'href="https://edda.blinkneuron.eu/models/a-1/"' in linked and "<b>A 1</b> · Extra High" in linked
+    assert 'aria-label="A 1 · Extra High: model card on Edda"' in linked
+    # Another origin is not a card, and a name is never printed as markup.
+    assert "<a" not in foreign and "<b>B 1</b> · Low" in foreign
+    assert absent == '<span class="model-name"><b>&lt;C&gt;</b></span>'

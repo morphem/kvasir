@@ -6,8 +6,8 @@
    effort are listed by name only. */
 
 import { credits, dayMonth, idx, isPersonal, minutesText, num, percent, usd } from "./format.js";
-import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
-import { renderBifrostLink } from "./links.js";
+import { $, escapeHtml, makeSortable, notesHtml, roleChips, tag } from "./dom.js";
+import { modelName, renderBifrostLink } from "./links.js";
 
 const AGENT_COMPONENTS = ["frontiercode", "terminal_bench", "swe_atlas_qna"];
 const COMPONENT_HEADS = {
@@ -60,7 +60,7 @@ export function renderAgents(snap) {
     top.textContent = source.last_error
       ? `Not read yet: ${source.last_error}`
       : "Not read yet — the first reading arrives with the next collection round.";
-    ["#agents-version-note", "#agents-harness", "#agents-unidentified"].forEach((sel) => ($(sel).hidden = true));
+    ["#agents-version-note", "#agents-notes", "#agents-unidentified"].forEach((sel) => ($(sel).hidden = true));
     $("#agents-caption").textContent = "";
     return;
   }
@@ -83,9 +83,7 @@ export function renderAgents(snap) {
       : `<b>${credits(best.per_run_credits)}</b> credits`
     : "";
   top.innerHTML = best
-    ? `<b>Highest measured run for an enabled model:</b> ${escapeHtml(best.label.split(" · ")[0])} · ${escapeHtml(
-        best.effort_label
-      )} in ${escapeHtml(best.harness_label)} — <b>${idx(best.score)}</b> on the index · ` +
+    ? `<b>Highest measured run for an enabled model:</b> ${modelName(view, best.key, best.label)} in ${escapeHtml(best.harness_label)} — <b>${idx(best.score)}</b> on the index · ` +
       `${bestCost} · <b>${escapeHtml(minutesText(best.wall_minutes))}</b> a run` +
       `${fallback(best)}.` +
       (personal || best.copilot_harness
@@ -116,15 +114,31 @@ export function renderAgents(snap) {
   }
 
   const spread = agents.harness_spread;
-  const harness = $("#agents-harness");
-  harness.hidden = !spread;
-  if (spread) {
-    harness.innerHTML =
-      `Harness matters: <b>${escapeHtml(spread.label)}</b> scores ${idx(spread.min)}–${idx(spread.max)} across ` +
-      `${spread.harnesses} harnesses at the same effort; <b>${escapeHtml(spread.copilot_label)}</b> is ` +
-      `${ordinal(spread.copilot_rank)} at ${idx(spread.copilot_score)}. Only the ${escapeHtml(spread.copilot_label)} ` +
-      "rows are a setup you can run as it is; the others show what the model does in its maker's harness.";
-  }
+  $("#agents-notes").hidden = false;
+  $("#agents-notes").innerHTML = notesHtml([
+    [
+      "A row",
+      "A harness, a model and an effort, scored on three agentic evaluations with equal weight.",
+    ],
+    [
+      personal ? "Cost and minutes" : "Credits and minutes",
+      "For one run, measured in the same runs as the score. The minutes are wall time: a longer clock than the loop the " +
+        "patience setting uses, so the two are never compared.",
+    ],
+    [
+      "Fallback",
+      "The share of attempts a safety refusal handed to another model to finish.",
+    ],
+    [
+      "The harness matters",
+      spread
+        ? `${escapeHtml(spread.label)} scores ${idx(spread.min)}–${idx(spread.max)} across ${spread.harnesses} harnesses ` +
+          `at the same effort; ${escapeHtml(spread.copilot_label)} is ${ordinal(spread.copilot_rank)} at ` +
+          `${idx(spread.copilot_score)}. Only the ${escapeHtml(spread.copilot_label)} rows are a setup you can run as it ` +
+          "is; the others show what the model does in its maker's harness."
+        : "",
+    ],
+  ]);
 
   const componentKeys = renderComponentHeads(agents.components);
   agents.rows.forEach((row) => {
@@ -132,9 +146,7 @@ export function renderAgents(snap) {
     const components = componentKeys.map((key) => (row.components || {})[key]);
     body.append(
       tag(`<tr class="${off ? "off" : ""}">
-        <td class="pick-cell" data-sort="${escapeHtml(row.label)}">${escapeHtml(row.label.split(" · ")[0])}<em>${escapeHtml(
-          row.effort_label
-        )}</em>${roleChips(snap.current, view.tiers, row.key, row.effort)}${
+        <td data-sort="${escapeHtml(row.label)}">${modelName(view, row.key, row.label)}${roleChips(snap.current, view.tiers, row.key, row.effort)}${
           off ? `<span class="dim reason"> · ${escapeHtml(row.unavailable_reason)}</span>` : ""
         }</td>
         <td data-sort="${escapeHtml(row.harness_label)}">${harnessChip(row)}</td>
@@ -163,8 +175,8 @@ export function renderAgents(snap) {
 
   const unnamed = $("#agents-unidentified");
   unnamed.hidden = !agents.unidentified.length;
-  unnamed.textContent =
-    "Not shown, because the source names no single model at one effort: " +
-    `${agents.unidentified.join(", ")}. Archived all the same.`;
+  $("#agents-unidentified-title").textContent = `${agents.unidentified.length} rows not shown`;
+  $("#agents-unidentified-list").textContent =
+    `The source names no single model at one effort: ${agents.unidentified.join(", ")}. Archived all the same.`;
   makeSortable("agents", { index: 2, dir: -1 });
 }

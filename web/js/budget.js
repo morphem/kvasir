@@ -2,8 +2,8 @@
    panel is "Subscriptions": each plan's evidence, its check time and a pause this browser remembers. */
 
 import { EFFORT_NAMES, ago, ceilingText, credits, isPersonal, longDate, num, timeText, usd } from "./format.js";
-import { $, escapeHtml, runCounters, tag } from "./dom.js";
-import { parseBifrost } from "./links.js";
+import { $, escapeHtml, notesHtml, runCounters, tag } from "./dom.js";
+import { modelName, parseBifrost } from "./links.js";
 import { NONE_SELECTED, ROLE_IDS, noneSelected, spareText } from "./view.js";
 
 let actions = {};
@@ -75,15 +75,16 @@ export function renderBudget(snap, animate) {
   $("#budget-verdict").textContent = current.pending
     ? "No model is sized yet: GitHub Copilot's model list has not been read, so nothing says which models we can start."
     : current.base_day_complete === false
-    ? `A seat on the base day is empty at this setting, so no base day is costed and no spare capacity ` +
-      `is claimed. ${referenceText(current)}`
+    ? "A seat on the base day is empty at this setting, so no base day is costed and no spare capacity is claimed."
     : `${num(assumptions.tasks_per_day)} tasks — the base day the models are sized on — take ` +
-      `${credits(current.base_day_credits)} of the ${credits(day)} credits (${used.toFixed(0)}%). ` +
+      `${credits(current.base_day_credits)} of the ${credits(day)} credits (${used.toFixed(0)}%).` +
       (options
-        ? `The other ${credits(current.spare_day_credits)} are there to be used: each day they buy ` +
-          `${options}. Unused credits buy nothing. `
-        : "") +
-      referenceText(current);
+        ? ` The other ${credits(current.spare_day_credits)} are there to be used: each day they buy ${options}. ` +
+          "Unused credits buy nothing."
+        : "");
+  const reference = $("#budget-reference");
+  reference.hidden = Boolean(current.pending);
+  reference.textContent = current.pending ? "" : referenceText(current);
 
   const body = $("#budget-table tbody");
   body.innerHTML = "";
@@ -96,7 +97,7 @@ export function renderBudget(snap, animate) {
     body.append(
       tag(`<tr>
         <td><span class="tier-chip ${role.accent}">${escapeHtml(role.name)}</span></td>
-        <td class="pick-cell">${escapeHtml(label)}</td>
+        <td>${slot.pick ? modelName(view, slot.pick.key, label) : escapeHtml(label)}</td>
         <td class="num">${credits(slot.per_task_credits)}</td>
         <td class="num">${baseTasks === undefined ? "—" : num(baseTasks / assumptions.working_days)}</td>
         <td class="num">${perDay}</td>
@@ -109,20 +110,38 @@ export function renderBudget(snap, animate) {
     );
   });
 
-  $("#budget-assumptions").textContent =
-    `A tier is ${assumptions.working_days} working days of credits, to be used up — credits left at the ` +
-    `end of the month pool back and buy nothing. The models are sized on a base day of ` +
-    `${assumptions.tasks_per_day} agent tasks (${num(assumptions.tasks_by_role.architect / assumptions.working_days)} planning, ` +
-    `${num(assumptions.tasks_by_role.worker / assumptions.working_days)} ordinary), ×${assumptions.overhead} for chat and ` +
-    `retries, split ${Math.round(assumptions.budget_shares.architect * 100)}/` +
-    `${Math.round(assumptions.budget_shares.worker * 100)} between the architect and the worker — the smallest day worth ` +
-    `planning for, not a forecast. What the day buys past it is shown per role, as if spent on that ` +
-    `role alone, ×${assumptions.overhead} included; past the patience limit money buys more runs in ` +
-    `parallel, not a better loop model. A task is one Artificial Analysis Intelligence Index task, ` +
-    `averaged over its evaluations. The worker and the subagent are the loops, so at this patience a ` +
-    `variant that takes longer than ${ceilingText((assumptions.patience[snap.patience] || {}).worker)} ` +
-    `per task cannot take either — the architect is exempt, because a plan is made once and on purpose. ` +
-    `Code completions are not billed in credits, so they are not counted here.`;
+  const limit = (assumptions.patience[snap.patience] || {}).worker;
+  const shares = assumptions.budget_shares;
+  $("#budget-assumptions").innerHTML = notesHtml([
+    [
+      "The base day",
+      `The models are sized on ${assumptions.tasks_per_day} agent tasks a day ` +
+        `(${num(assumptions.tasks_by_role.architect / assumptions.working_days)} planning, ` +
+        `${num(assumptions.tasks_by_role.worker / assumptions.working_days)} ordinary), ×${assumptions.overhead} for chat ` +
+        `and retries, split ${Math.round(shares.architect * 100)}/${Math.round(shares.worker * 100)} between the architect ` +
+        "and the worker. It is the smallest day worth planning for, not a forecast.",
+    ],
+    [
+      "The spare credits",
+      `A tier is ${assumptions.working_days} working days of credits, to be used up: credits left at the end of the month ` +
+        "pool back and buy nothing. What the day buys past the base day is shown per role, as if spent on that role " +
+        `alone, ×${assumptions.overhead} included.`,
+    ],
+    [
+      "The time limit",
+      (limit
+        ? "The worker and the subagent are the loops, so at this patience a variant that takes longer than " +
+          `${ceilingText(limit)} a task cannot take either. The architect is exempt: a plan is made once and on purpose. ` +
+          "Past the limit money buys more runs in parallel, not a better loop model."
+        : "At any pace no role has a limit. Set one above the verdict to keep slow variants out of the worker and the " +
+          "subagent, the loops."),
+    ],
+    [
+      "A task",
+      "One Artificial Analysis Intelligence Index task, averaged over its evaluations. Code completions are not billed " +
+        "in credits, so they are not counted here.",
+    ],
+  ]);
 }
 
 export function initBudget(callbacks = {}) {
@@ -181,9 +200,10 @@ function extractNote(sub) {
   const app = appNotes.length
     ? ` The ChatGPT desktop app and web limit Plus ${appNotes.join(", ")}; that note does not cover the CLI.`
     : "";
-  return `<p class="why">${source}${app} In the CLI, check the levels you can select with <code>/model</code>. Any other effort${
+  return `<details class="fold" data-keep="efforts-${escapeHtml(sub.id)}"><summary>Which efforts count, and why</summary>
+    <p class="why">${source}${app} In the CLI, check the levels you can select with <code>/model</code>. Any other effort${
     unconfirmed.length ? `, and every effort of ${escapeHtml(unconfirmed.slice(0, 4).join(", "))}${unconfirmed.length > 4 ? "…" : ""},` : ""
-  } shows as <b>Check effort</b> and takes no role.</p>`;
+  } shows as <b>Check effort</b> and takes no role.</p></details>`;
 }
 
 function subscriptionCard(sub, statuses) {
@@ -217,6 +237,7 @@ function subscriptionCard(sub, statuses) {
 function renderSubscriptions(snap) {
   const { view } = snap;
   const box = $("#subscriptions");
+  const open = [...box.querySelectorAll("details[open]")].map((fold) => fold.dataset.keep);
   const hadFocus = box.contains(document.activeElement) ? document.activeElement.dataset.pause : null;
   const subs = view.subscriptions || [];
   const statuses = view.statuses || {};
@@ -234,7 +255,7 @@ function renderSubscriptions(snap) {
     const pick = slot.pick;
     return `<tr>
       <td><span class="tier-chip ${escapeHtml(role.accent || "")}">${escapeHtml(role.name)}</span></td>
-      <td class="pick-cell">${escapeHtml(pick ? pick.label : "No pick")}</td>
+      <td>${pick ? modelName(view, pick.key, pick.label) : "No pick"}</td>
       <td>${escapeHtml(pick && pick.personal ? pick.personal.plan_label : "—")}</td>
       <td class="num">${pick ? usd(pick.cost_usd) : "—"}</td>
       <td class="num">${pick ? escapeHtml(timeText(pick, snap.ceilings)) : "—"}</td>
@@ -243,13 +264,13 @@ function renderSubscriptions(snap) {
   box.innerHTML = `
     <div class="eyebrow">Personal · three $20 subscriptions</div>
     <h2>Subscriptions: what each plan includes, as its public documents say</h2>
-    <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
-      A route is a plan, its native client and an effort the client documents. Only <b>Included</b> routes take a role.
-      Evidence is valid for ${num(view.grace_hours)} hours after the last successful check; after that the plan is
-      <b>Unknown</b> and leaves the picks — a failed read never counts as a removal. Pause a plan here or in the
-      Subscriptions switch at the top to see the roles without it: this browser remembers the choice, and a
-      shared link still opens all three plans.
-    </p>
+    <div class="panel-intro">
+      <p>A route is a plan, its native client and an effort the client documents. Only <b>Included</b> routes take a role.
+        Evidence is valid for ${num(view.grace_hours)} hours after the last successful check; after that the plan is
+        <b>Unknown</b> and leaves the picks — a failed read never counts as a removal.</p>
+      <p>Pause a plan here or in the Subscriptions switch at the top to see the roles without it. This browser
+        remembers the choice, and a shared link still opens all three plans.</p>
+    </div>
     <div class="sub-grid">${subs.map((sub) => subscriptionCard(sub, statuses)).join("")}</div>
     ${noneSelected(view) ? `<p class="note">${NONE_SELECTED}: every plan is paused, so no role is filled.</p>` : ""}
     <div class="table-scroll" tabindex="0" role="region" aria-label="Roles on the subscriptions">
@@ -258,16 +279,24 @@ function renderSubscriptions(snap) {
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <p class="dim" style="margin:1rem 0 0;font-size:.85rem">
-      AA $ / task is Artificial Analysis's cost of one Intelligence Index task at API prices — a benchmark cost for
-      comparing runs, not what a subscription bills, and no measure of how much of a plan's limit a task uses.
-      Remaining usage unknown: no plan publishes a meter, so this page shows no quota.
-    </p>
+    <div class="panel-notes">${notesHtml([
+      [
+        "AA $ / task",
+        "Artificial Analysis's cost of one Intelligence Index task at API prices: a benchmark cost for comparing runs, " +
+          "not what a subscription bills.",
+      ],
+      [
+        "Remaining usage unknown",
+        "No plan publishes a meter, so this page shows no quota. The cost says nothing about how much of a plan's " +
+          "limit a task uses.",
+      ],
+    ])}</div>
     ${
       verifiedLink
         ? `<p class="harness-line"><a href="${escapeHtml(verifiedLink)}" target="_blank" rel="noopener">Compare Codex CLI, Claude Code and Antigravity CLI in Bifrost ↗</a>
            <span class="dim">Personal mode, the three plans: what each client lets you control.</span></p>`
         : ""
     }`;
+  open.forEach((id) => box.querySelector(`[data-keep="${CSS.escape(id)}"]`)?.setAttribute("open", ""));
   if (hadFocus) box.querySelector(`[data-pause="${CSS.escape(hadFocus)}"]`)?.focus();
 }

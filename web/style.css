@@ -13,13 +13,18 @@
   --ghost: #5b6477;
   --cyan: #38e1c4;
   --violet: #7c5cff;
-  --violet-text: #b9a6ff;
   --sky: #5aa6ff;
   /* Variant lines: three hues that no role and no state uses. */
   --line-1: #f2789f;
   --line-2: #c9d65b;
   --line-3: #f29a4a;
   --amber: #f5b544;
+  /* The accents as text: a shade that keeps 4.5:1 on the page, a panel and the accent's own tint.
+     Dots, bars and lines use the accent itself. */
+  --cyan-text: #38e1c4;
+  --violet-text: #b9a6ff;
+  --sky-text: #5aa6ff;
+  --amber-text: #f5b544;
   --text: #e8ecf1;
   --dim: #8b97a8;
   --shade: #000;
@@ -48,12 +53,15 @@
     --ghost: #c2c9d5;
     --cyan: #12b394;
     --violet: #6b48f5;
-    --violet-text: #5433e0;
     --sky: #2563d6;
     --line-1: #c02668;
     --line-2: #6b7a00;
     --line-3: #b85a00;
     --amber: #b7791f;
+    --cyan-text: #087060;
+    --violet-text: #5433e0;
+    --sky-text: #1f56bb;
+    --amber-text: #8a5a12;
     --text: #0b0e14;
     --dim: #5a6675;
     --shade: rgb(11 14 20 / 22%);
@@ -71,12 +79,15 @@
   --ghost: #c2c9d5;
   --cyan: #12b394;
   --violet: #6b48f5;
-  --violet-text: #5433e0;
   --sky: #2563d6;
   --line-1: #c02668;
   --line-2: #6b7a00;
   --line-3: #b85a00;
   --amber: #b7791f;
+  --cyan-text: #087060;
+  --violet-text: #5433e0;
+  --sky-text: #1f56bb;
+  --amber-text: #8a5a12;
   --text: #0b0e14;
   --dim: #5a6675;
   --shade: rgb(11 14 20 / 22%);
@@ -125,10 +136,10 @@ h3 { font-size: 1rem; }
 
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dim { color: var(--dim); }
-.cyan { color: var(--cyan); }
-.violet { color: var(--violet); }
-.sky { color: var(--sky); }
-.amber { color: var(--amber); }
+.cyan { color: var(--cyan-text); }
+.violet { color: var(--violet-text); }
+.sky { color: var(--sky-text); }
+.amber { color: var(--amber-text); }
 
 /* ---- header ---- */
 header { padding: 1.15rem 0 1.5rem; border-bottom: 1px solid var(--edge); }
@@ -163,7 +174,7 @@ header { padding: 1.15rem 0 1.5rem; border-bottom: 1px solid var(--edge); }
 
 section { margin-top: 3.4rem; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.section-head p { color: var(--dim); margin: 0.5rem 0 0; max-width: 70ch; font-size: 0.95rem; }
+.section-head p { color: var(--dim); margin: 0.5rem 0 0; font-size: 0.95rem; }
 
 /* ---- verdict cards ---- */
 /* The cards share their row tracks (subgrid): the clock, the numbers and the property sheet
@@ -188,7 +199,7 @@ section { margin-top: 3.4rem; }
 .card-text { display: flex; flex-direction: column; gap: 0.55rem; }
 .edda-link { color: var(--dim); font-size: 0.8rem; font-weight: 500; white-space: nowrap; text-underline-offset: 0.18em; }
 .edda-link:hover, .edda-link:focus-visible { color: var(--text); }
-.card-text .edda-link { align-self: flex-start; }
+.pick-name .edda-link { margin-inline-start: 0.7rem; letter-spacing: 0; vertical-align: 0.2em; }
 .card { overflow: hidden; }
 .card.architect { border-top: 2px solid var(--violet); --accent: var(--violet); --band: color-mix(in srgb, var(--violet) 13%, transparent); }
 .card.worker { border-top: 2px solid var(--cyan); --accent: var(--cyan); --band: color-mix(in srgb, var(--cyan) 11%, transparent); }
@@ -203,7 +214,7 @@ section { margin-top: 3.4rem; }
   color: var(--dim); border: 1px solid var(--edge); border-radius: 999px; padding: 0.08rem 0.45rem;
   margin-left: 0.6rem; vertical-align: 0.12em; white-space: nowrap;
 }
-.card.subagent .role-mode { color: var(--sky); border-color: color-mix(in srgb, var(--sky) 50%, transparent); border-style: dashed; }
+.card.subagent .role-mode { color: var(--sky-text); border-color: color-mix(in srgb, var(--sky) 50%, transparent); border-style: dashed; }
 .use-for { margin: 0; font-size: 0.82rem; color: var(--dim); }
 .use-for b { color: var(--text); font-weight: 600; margin-right: 0.3rem; }
 
@@ -242,7 +253,7 @@ section { margin-top: 3.4rem; }
 .pick-effort {
   font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
   font-weight: 600;
-  color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, transparent);
+  color: var(--cyan-text); background: color-mix(in srgb, var(--cyan) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent);
   border-radius: 5px; padding: 0.1rem 0.42rem; margin-left: 0.45rem;
   white-space: nowrap; vertical-align: 0.22em;
@@ -251,7 +262,7 @@ section { margin-top: 3.4rem; }
   color: var(--violet-text); background: color-mix(in srgb, var(--violet) 18%, transparent); border-color: color-mix(in srgb, var(--violet) 50%, transparent);
 }
 .card.subagent .pick-effort {
-  color: var(--sky); background: color-mix(in srgb, var(--sky) 14%, transparent); border-color: color-mix(in srgb, var(--sky) 45%, transparent);
+  color: var(--sky-text); background: color-mix(in srgb, var(--sky) 14%, transparent); border-color: color-mix(in srgb, var(--sky) 45%, transparent);
 }
 .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.35rem; }
 .metric { border-top: 1px solid var(--edge); padding-top: 0.4rem; }
@@ -265,10 +276,10 @@ section { margin-top: 3.4rem; }
   font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase;
   border: 1px solid var(--edge); border-radius: 999px; padding: 0.25rem 0.6rem; color: var(--dim);
 }
-.badge.ok { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); color: var(--cyan); }
-.badge.warn { border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); }
-.badge.bad { border-color: color-mix(in srgb, var(--violet) 50%, transparent); color: var(--violet); }
-.note { font-size: 0.82rem; color: var(--amber); margin: 0; }
+.badge.ok { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); color: var(--cyan-text); }
+.badge.warn { border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber-text); }
+.badge.bad { border-color: color-mix(in srgb, var(--violet) 50%, transparent); color: var(--violet-text); }
+.note { font-size: 0.82rem; color: var(--amber-text); margin: 0; }
 /* An archived source is a fact to state, not a fault to flag. */
 .note.archived { color: var(--text); }
 
@@ -298,8 +309,8 @@ th[role="button"] { cursor: pointer; user-select: none; }
 th[role="button"]:hover { color: var(--text); }
 th[role="button"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; color: var(--text); }
 th[aria-sort]::after { content: "↕"; margin-left: 0.4em; opacity: 0.3; font-size: 0.9em; }
-th[aria-sort="ascending"]::after { content: "↑"; opacity: 1; color: var(--cyan); }
-th[aria-sort="descending"]::after { content: "↓"; opacity: 1; color: var(--cyan); }
+th[aria-sort="ascending"]::after { content: "↑"; opacity: 1; color: var(--cyan-text); }
+th[aria-sort="descending"]::after { content: "↓"; opacity: 1; color: var(--cyan-text); }
 td { padding: 0.62rem 0.85rem; border-bottom: 1px solid color-mix(in srgb, var(--edge) 60%, transparent); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: color-mix(in srgb, var(--raise) 55%, transparent); }
@@ -308,12 +319,18 @@ td.num, td .num { font-family: var(--mono); font-variant-numeric: tabular-nums; 
   font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase;
   border-radius: 4px; padding: 0.16rem 0.42rem; white-space: nowrap;
 }
-.tier-chip.violet { background: color-mix(in srgb, var(--violet) 16%, transparent); color: var(--violet); }
-.tier-chip.cyan { background: color-mix(in srgb, var(--cyan) 14%, transparent); color: var(--cyan); }
-.tier-chip.sky { background: color-mix(in srgb, var(--sky) 14%, transparent); color: var(--sky); }
+.tier-chip.violet { background: color-mix(in srgb, var(--violet) 16%, transparent); color: var(--violet-text); }
+.tier-chip.cyan { background: color-mix(in srgb, var(--cyan) 14%, transparent); color: var(--cyan-text); }
+.tier-chip.sky { background: color-mix(in srgb, var(--sky) 14%, transparent); color: var(--sky-text); }
 .tier-chip.dim { background: color-mix(in srgb, var(--dim) 14%, transparent); color: var(--dim); }
-.pick-cell { font-weight: 600; }
-.pick-cell em { font-style: normal; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin-left: 0.4rem; }
+/* A model's name in a table or a sentence: the name leads, the effort follows, the arrow says it
+   opens the model card. */
+.model-name { color: var(--text); text-decoration: none; white-space: nowrap; }
+.model-name b { font-weight: 600; }
+.model-name i { font-style: normal; font-size: 0.8em; color: var(--dim); margin-inline-start: 0.3em; }
+a.model-name:hover, a.model-name:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a.model-name:hover i, a.model-name:focus-visible i { color: var(--text); }
+tr.off .model-name { color: inherit; }
 
 /* ---- chart ---- */
 .chart-box { background: var(--raise); border: 1px solid var(--edge); border-radius: 14px; padding: 1rem; margin-top: 1.2rem; }
@@ -407,13 +424,12 @@ button.toggle[aria-pressed="true"] {
 }
 /* Opening the board to models we cannot run is a caveat, not a fit: amber, never cyan. */
 button.toggle.caveat[aria-pressed="true"] {
-  color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+  color: var(--amber-text); background: color-mix(in srgb, var(--amber) 14%, transparent); border-color: color-mix(in srgb, var(--amber) 50%, transparent);
 }
 
 footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--edge); color: var(--dim); font-size: 0.85rem; }
 footer a { color: var(--dim); }
 footer a:hover { color: var(--text); }
-.method { display: grid; gap: 0.4rem; margin: 1rem 0; }
 .byline { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; margin-top: 1.4rem; }
 
 @media (max-width: 620px) {
@@ -429,13 +445,6 @@ footer a:hover { color: var(--text); }
   margin-top: 0.9rem;
 }
 .lede { max-width: 66ch; margin: 0; }
-.key { border-left: 1px solid var(--edge); padding-left: 1.2rem; }
-.key p { margin: 0.45rem 0 0; font-size: 0.86rem; color: var(--dim); }
-.key p b { color: var(--text); font-weight: 600; }
-.swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 0.5rem; }
-.cyan-bg { background: var(--cyan); }
-.violet-bg { background: var(--violet); }
-.dim-bg { background: var(--dim); }
 
 /* ---- the name, glossed ---- */
 .title-row { position: relative; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
@@ -448,7 +457,6 @@ footer a:hover { color: var(--text); }
 .gloss-mark:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* The thresholds line is data, not prose — one line reads better than a ragged block. */
-#verdict-sub { max-width: 92ch; }
 .gloss-card {
   position: absolute;
   top: 100%;
@@ -468,10 +476,9 @@ footer a:hover { color: var(--text); }
   box-shadow: 0 18px 40px color-mix(in srgb, var(--shade) 55%, transparent);
 }
 .gloss-card b { color: var(--text); }
-.gloss-card i { display: block; margin-top: 0.5rem; color: var(--cyan); font-style: normal; }
+.gloss-card i { display: block; margin-top: 0.5rem; color: var(--cyan-text); font-style: normal; }
 @media (max-width: 900px) {
   .header-grid { grid-template-columns: 1fr; }
-  .key { border-left: none; border-top: 1px solid var(--edge); padding: 0.9rem 0 0; }
 }
 
 /* Each switch has one track. Weight and a short rule identify the selected segment. */
@@ -751,13 +758,14 @@ footer a:hover { color: var(--text); }
 #models td { white-space: nowrap; }
 /* The name, its card link, a role and the pin on one line; only a longer row wraps. */
 #models td:first-child { white-space: normal; min-width: 19.5rem; }
+/* On a phone this column stays in place while the numbers scroll, so it leaves them room. */
+@media (max-width: 700px) { #models td:first-child { min-width: 12rem; } }
 #models .meter { width: 44px; }
 @media (max-width: 90rem) {
   /* The bar and the minutes beside it already say it; the words go first when space is short. */
   #models .meter + .feel { display: none; }
 }
 #models tr.off td { color: var(--dim); }
-#models .edda-link { margin-inline-start: 0.45rem; }
 #models .row-focus td { background: color-mix(in srgb, var(--dim) 14%, var(--ink)); }
 
 /* ---- coding agents ---- */
@@ -767,22 +775,19 @@ footer a:hover { color: var(--text); }
   border-left: 2px dashed color-mix(in srgb, var(--dim) 55%, transparent); padding-left: 0.6rem;
 }
 .agent-run b { color: var(--text); font-family: var(--mono); font-weight: 500; }
-.agents-top { margin: 1rem 0 0; font-size: 0.95rem; max-width: 92ch; }
-.agents-top b { font-weight: 600; }
-.harness-line { margin: 0.9rem 0 0; font-size: 0.88rem; color: var(--dim); max-width: 92ch; }
+.harness-line { margin: 0.9rem 0 0; font-size: 0.88rem; color: var(--dim); }
 .harness-line a { color: var(--text); text-decoration-color: var(--cyan); text-underline-offset: 0.18em; }
 .harness-line a:hover { text-decoration-thickness: 2px; }
 .harness-line b { color: var(--text); font-weight: 600; }
 #agents-version-note { margin-top: 0.9rem; }
 #agents caption { caption-side: top; text-align: start; padding: 0.7rem 0.85rem; font-size: 0.8rem; color: var(--dim); }
-#agents td.pick-cell { white-space: nowrap; }
+#agents td:first-child { white-space: nowrap; }
 #agents td .reason { font-weight: 400; font-size: 0.8rem; }
 #agents tr.off td { color: var(--dim); }
 /* A second source beside the drift archive, stated as a fact. */
-.source-note { margin: 0.9rem 0 0; font-size: 0.88rem; max-width: 92ch; }
+.source-note { margin: 0.9rem 0 0; font-size: 0.85rem; max-width: 76rem; }
 .source-note a { color: inherit; text-decoration-color: var(--cyan); }
 td .feel { font-size: 0.76rem; margin-left: 0.5rem; white-space: nowrap; }
-#wait-filter { align-self: flex-end; }
 
 /* A switch re-answers the page as one cross-fade; kept short so it reads as a change of
    state, not as an effect. */
@@ -822,7 +827,7 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
 
 #scatter .quad-best { fill: color-mix(in srgb, var(--cyan) 7%, transparent); }
 #scatter .quad-worst { fill: color-mix(in srgb, var(--dim) 4.5%, transparent); }
-#scatter .quad-label { fill: var(--cyan); opacity: 0.75; font: 600 12px var(--sans); }
+#scatter .quad-label { fill: var(--cyan-text); font: 600 12px var(--sans); }
 #scatter .grid { stroke: var(--grid); stroke-width: 1; }
 #scatter .tick-label { fill: var(--dim); font: 12px var(--mono); }
 #scatter .axis-label { fill: var(--dim); font: 11px var(--mono); letter-spacing: 1.6px; }
@@ -869,7 +874,7 @@ section[data-panel="value"] ~ section[data-panel="value"] { margin-top: 3rem; }
    dialog itself has no padding, so a click on the dialog element can only be the backdrop. */
 .version-link, .text-link {
   font: inherit; background: none; border: 0; padding: 0; cursor: pointer;
-  color: var(--cyan); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cyan) 40%, transparent);
+  color: var(--cyan-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cyan) 40%, transparent);
   text-underline-offset: 3px;
 }
 .version-link { font-family: var(--mono); font-size: 0.78rem; margin-left: 0.4rem; white-space: nowrap; }
@@ -894,14 +899,14 @@ dialog.news::backdrop { background: color-mix(in srgb, var(--backdrop) 72%, tran
 .news-head h2 { margin-top: 0.3rem; }
 .news-body { overflow-y: auto; padding: 0.2rem 1.2rem 0.6rem; }
 .news-foot { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 0.8rem 1.2rem 1.1rem; border-top: 1px solid var(--edge); }
-button.toggle.primary { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, transparent); border-color: color-mix(in srgb, var(--cyan) 50%, transparent); }
+button.toggle.primary { color: var(--cyan-text); background: color-mix(in srgb, var(--cyan) 14%, transparent); border-color: color-mix(in srgb, var(--cyan) 50%, transparent); }
 .news-entry { border-bottom: 1px solid var(--edge); padding: 0.7rem 0; }
 .news-entry:last-child { border-bottom: 0; }
 .news-entry summary { cursor: pointer; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; list-style: none; }
 .news-entry summary::-webkit-details-marker { display: none; }
 .news-entry summary::before { content: "›"; color: var(--dim); transition: transform 0.15s; display: inline-block; }
 .news-entry[open] summary::before { transform: rotate(90deg); }
-.news-version { font-family: var(--mono); font-size: 0.72rem; color: var(--cyan); }
+.news-version { font-family: var(--mono); font-size: 0.72rem; color: var(--cyan-text); }
 .news-date { font-size: 0.8rem; margin-left: auto; }
 .news-entry ul { margin: 0.6rem 0 0; padding-left: 1.3rem; color: var(--dim); font-size: 0.9rem; }
 .news-entry li { margin: 0.45rem 0; max-width: 68ch; }
@@ -1019,12 +1024,8 @@ body::before {
 .freshness.all { margin: 0.7rem 0 0; }
 #ladder-fold { margin-top: 1.6rem; }
 .model-note .text-link { margin-left: 0.3rem; }
-.coding-alt { margin: 1rem 0 0; font-size: 0.88rem; max-width: 92ch; color: var(--text); }
-.coding-alt .eyebrow { display: inline; margin-right: 0.4rem; }
-.coding-alt b { font-weight: 600; }
 .archived-drift { margin-top: 2.6rem; padding-top: 1.4rem; border-top: 1px solid var(--edge); }
 .archived-drift h3 { margin: 0.3rem 0 0; }
-.archived-drift > p.dim { font-size: 0.92rem; }
 .archived-drift .note { margin-top: 0.8rem; }
 .card.empty .pick-name { font-size: 1.15rem; }
 @media (prefers-reduced-motion: reduce) {
@@ -1060,7 +1061,7 @@ body::before {
   cursor: pointer; vertical-align: middle;
 }
 .pin-btn:hover { border-color: var(--cyan); color: var(--text); }
-.pin-btn[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, transparent); }
+.pin-btn[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan-text); background: color-mix(in srgb, var(--cyan) 14%, transparent); }
 .pin-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .compare-box { container-type: inline-size; margin-top: 1rem; }
 .compare-table { width: 100%; border-collapse: collapse; margin-top: 0.9rem; font-size: 0.88rem; }
@@ -1074,7 +1075,7 @@ body::before {
 .cmp-name { display: inline-block; margin-right: 0.35rem; color: var(--text); }
 .cmp-tag {
   display: inline-block; margin-left: 0.35rem; padding: 0.1rem 0.38rem; border-radius: 999px;
-  border: 1px solid var(--cyan); color: var(--cyan); font-family: var(--mono);
+  border: 1px solid var(--cyan); color: var(--cyan-text); font-family: var(--mono);
   font-size: 0.62rem; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle;
 }
 .cmp-val { display: block; font-family: var(--mono); color: var(--text); }
@@ -1139,7 +1140,7 @@ button.toggle, .family-chip, .fold > summary, .pin-btn {
 .answer { font-size: clamp(1.35rem, 2.6vw, 1.95rem); line-height: 1.2; margin-top: 0.45rem; text-wrap: balance; }
 .section-head.tight > div:first-child { flex: 1 1 30rem; }
 .section-head .answer { max-width: none; }
-.section-head .changed { color: var(--text); font-size: 0.92rem; margin-top: 0.55rem; max-width: 100ch; min-height: 1.5em; }
+.section-head .changed { color: var(--text); font-size: 0.92rem; margin-top: 0.55rem; min-height: 1.5em; }
 .changed b { font-weight: 650; }
 .changed span { color: var(--dim); }
 .section-head #verdict-sub { font-size: 0.85rem; margin-top: 0.25rem; }
@@ -1159,7 +1160,7 @@ button.toggle, .family-chip, .fold > summary, .pin-btn {
   background: linear-gradient(90deg, var(--band) 50%, color-mix(in srgb, var(--sky) 10%, transparent) 50%);
 }
 .card.shared .role-half.subagent { padding-inline-start: 1rem; }
-.card.shared .role-half.subagent .role-mode { color: var(--sky); border: 1px dashed color-mix(in srgb, var(--sky) 50%, transparent); }
+.card.shared .role-half.subagent .role-mode { color: var(--sky-text); border: 1px dashed color-mix(in srgb, var(--sky) 50%, transparent); }
 .card.shared .metrics { grid-template-columns: repeat(4, 1fr); }
 .card .use-for + .use-for { margin-top: 0.4rem; }
 @media (min-width: 60rem) { .verdicts.two { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
@@ -1198,3 +1199,49 @@ footer .sources-fold { border-top: 0; padding-top: 0; margin-bottom: 1rem; }
     border-radius: 14px 14px 0 0; box-shadow: 0 -14px 34px color-mix(in srgb, var(--shade) 50%, transparent);
   }
 }
+
+/* ---- one page for every tab ----
+   Above a table: what it says and what stands out, side by side over the whole width. Under it:
+   what the columns mean, in short titled notes. A line of text never runs the width of the page. */
+.panel-intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 0.7rem 2.6rem; margin-top: 0.6rem; }
+.panel-intro p { margin: 0; font-size: 0.95rem; color: var(--dim); text-wrap: pretty; }
+.panel-intro p + p { margin-top: 0; }
+.panel-intro b { color: var(--text); font-weight: 600; }
+.panel-intro div > p + p { margin-top: 0.5rem; }
+.panel-intro .note { font-size: 0.85rem; }
+.panel-notes {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 2rem; margin-top: 1.2rem;
+}
+.panel-notes[hidden] { display: none; }
+.panel-notes p { margin: 0; font-size: 0.85rem; color: var(--dim); text-wrap: pretty; }
+.panel-notes p > b { display: block; color: var(--text); font-weight: 600; margin-bottom: 0.15rem; }
+.panel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 1.1rem; font-size: 0.85rem; color: var(--dim); }
+.panel-tools + .table-scroll { margin-top: 0.8rem; }
+.fold-text { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--dim); columns: 26rem; column-gap: 2.6rem; }
+
+/* ---- method ---- */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 1rem 1.6rem; margin: 1.3rem 0 0; }
+.facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; border-top: 1px solid var(--edge); padding-top: 0.5rem; }
+.facts dt { font-size: 0.8rem; color: var(--dim); }
+.facts dd { margin: 0; font-family: var(--mono); font-size: 1.15rem; }
+.method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+/* An open card grows alone: its neighbours keep their own height. */
+:is(.method-grid, .sub-grid):has(details[open]) { align-items: start; }
+.method-card { display: flex; flex-direction: column; margin: 0; background: var(--raise); border: 1px solid var(--edge); border-radius: 14px; padding: 1rem 1.15rem; }
+.method-card p, .method-card li { font-size: 0.9rem; color: var(--dim); text-wrap: pretty; }
+.method-card p { margin: 0.45rem 0 0; }
+.method-card ul { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+.method-card li b { color: var(--text); font-weight: 600; }
+.method-card > :not(.fold):has(+ .fold) { margin-bottom: 0.8rem; }
+.method-card .fold { margin-top: auto; padding-top: 0.6rem; }
+.method-card .fold > summary { color: var(--dim); }
+.method-card .fold p { font-size: 0.85rem; margin-top: 0.6rem; }
+/* A dot in its own gutter, so a second line starts under the text. */
+.method-card li, .colour-key li { position: relative; padding-inline-start: 1.1rem; }
+.method-card li i, .colour-key i { position: absolute; inset-inline-start: 0; top: 0.42em; width: 9px; height: 9px; border-radius: 50%; }
+.colour-title { margin-top: 2.2rem; }
+.colour-key { list-style: none; margin: 0.8rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 0.8rem 2.6rem; }
+.colour-key li { font-size: 0.85rem; color: var(--dim); text-wrap: pretty; }
+.colour-key b { color: var(--text); font-weight: 600; margin-inline-end: 0.25rem; }
+.sub-card .fold { margin-top: 0; }
+.sub-card .fold > summary { color: var(--dim); }

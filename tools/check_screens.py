@@ -310,6 +310,34 @@ CLICK_EVERY_POINT = """() => {
 }"""
 
 
+# Every accent used as text, against what is painted behind it: the page, a panel and its own tint.
+LOW_CONTRAST = """() => {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = colour => {
+    canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1);
+    const d = canvas.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const light = c => {
+    const [r, g, b] = c.slice(0, 3).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const low = new Set();
+  document.querySelectorAll('.tier-chip, .badge, .pick-effort, .role-mode, .note, .cyan, .violet, .sky, .text-link, .model-name, .panel-notes p, .method-card p')
+    .forEach(el => {
+      if (!el.getClientRects().length) return;
+      const layers = [];
+      for (let n = el; n; n = n.parentElement) layers.push(rgba(getComputedStyle(n).backgroundColor));
+      const ground = layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255, 1]);
+      const [a, b] = [light(over(rgba(getComputedStyle(el).color), ground)), light(ground)].sort((x, y) => y - x);
+      const ratio = (a + .05) / (b + .05);
+      if (ratio < 4.5) low.add(`${el.className} ${ratio.toFixed(2)}`);
+    });
+  return [...low];
+}"""
+
+
 def check_interactions(url: str) -> None:
     """What a still screen cannot show: motion, pointer, focus, scroll position and layout shift."""
     errors = []
@@ -416,6 +444,28 @@ def check_interactions(url: str) -> None:
             if chart["y"] < 0 or chart["y"] > 400:
                 report(f"The jump from a card leaves the chart at {chart['y']:.0f} px.")
             page.close()
+
+            for path in ("/", "/?lens=personal"):
+                page = open_page(path=path)
+                for theme in ("dark", "light"):
+                    page.emulate_media(color_scheme=theme)
+                    for panel in PANELS:
+                        page.locator(f'#section-tabs [data-panel="{panel}"]').click()
+                        low = page.evaluate(LOW_CONTRAST)
+                        if low:
+                            report(f"Text under 4.5:1 on {panel} at {path} in {theme}: {low}.")
+                # A model named in a table opens its card on Edda.
+                unnamed = page.evaluate(
+                    """() => ['#budget-table', '#subscriptions-roles', '#agents', '#models']
+                      .flatMap(id => [...document.querySelectorAll(`${id} tbody tr`)]
+                        .filter(row => !row.querySelector('.model-name') && !row.textContent.includes('No pick'))
+                        .map(row => `${id} ${row.cells[0].textContent.trim()}`))"""
+                )
+                if unnamed:
+                    report(f"Rows without a model name that links to its card at {path}: {unnamed[:4]}.")
+                if page.locator("#method .method-card").count() != 6:
+                    report(f"Method does not show its six rules at {path}.")
+                page.close()
 
             page = open_page(clock=True)
             dot = page.locator("#scatter g.pt:has(.pick) .hit").first

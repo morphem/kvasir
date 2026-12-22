@@ -125,6 +125,11 @@ export function roleChips(current, tiers, key, effort) {
     .join("");
 }
 
+/* The notes under a table: short titled paragraphs in columns. `items` are [title, HTML]; an item
+   without text is left out. */
+export const notesHtml = (items) =>
+  items.filter(([, html]) => html).map(([title, html]) => `<p><b>${escapeHtml(title)}</b> ${html}</p>`).join("");
+
 /* ---------- sortable tables ----------
 
    Cells carry `data-sort` with the raw value, because the rendered text is formatted for

@@ -126,3 +126,16 @@ export function renderBifrostLink(line, best) {
     document.createTextNode(" Organisation mode: what each harness lets an organisation control, beside the run above.")
   );
 }
+
+/* A variant's name where a table or a sentence prints it: the click opens the model's card on
+   Edda. Written one way everywhere — the model in bold, then its effort. Without a card on Edda
+   it is plain text. */
+export function modelName(view, key, label) {
+  const [name, ...effort] = String(label).split(" · ");
+  const text = `<b>${escapeHtml(name)}</b>${effort.length ? ` · ${escapeHtml(effort.join(" · "))}` : ""}`;
+  const card = eddaCard(view, key);
+  const href = card ? eddaHref(card.url) : null;
+  if (!href) return `<span class="model-name">${text}</span>`;
+  return `<a class="model-name" href="${escapeHtml(href)}" target="_blank" rel="noopener" title="Model card on Edda"
+    aria-label="${escapeHtml(`${label}: model card on Edda`)}">${text}<i aria-hidden="true">↗</i></a>`;
+}

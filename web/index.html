@@ -233,7 +233,10 @@
     <div id="budget-org">
     <div class="eyebrow">A day on this tier</div>
     <h2 id="budget-title"></h2>
-    <p class="dim" id="budget-verdict" style="margin:.5rem 0 0;max-width:80ch"></p>
+    <div class="panel-intro">
+      <p id="budget-verdict"></p>
+      <p id="budget-reference"></p>
+    </div>
     <div class="budget-bar" aria-hidden="true"><span id="budget-fill"></span></div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="A day on this tier">
       <table id="budget-table">
@@ -244,28 +247,22 @@
         <tbody></tbody>
       </table>
     </div>
-    <p class="dim" id="budget-assumptions" style="margin:1rem 0 0;font-size:.85rem"></p>
+    <div class="panel-notes" id="budget-assumptions"></div>
     </div>
   </section>
 
   <section data-panel="agents" hidden="until-found">
-    <div class="section-head">
+    <div class="eyebrow" id="agents-eyebrow">Artificial Analysis · Coding Agent Index</div>
+    <h2>Delegated runs in a real harness</h2>
+    <div class="panel-intro">
+      <p>A model inside a coding agent — Codex, Claude Code, Antigravity CLI, Copilot CLI — works a whole task
+        alone. Context only: no pick on this page is made from this table.</p>
       <div>
-        <div class="eyebrow" id="agents-eyebrow">Artificial Analysis · Coding Agent Index</div>
-        <h2>Delegated runs in a real harness</h2>
-        <p class="dim" style="margin:.5rem 0 0;max-width:80ch">
-          A model inside a coding agent — Codex, Claude Code, Antigravity CLI, Copilot CLI — working a
-          whole task alone on three agentic evaluations, equal weight. A row is harness + model +
-          effort. Credits and minutes are for one run, measured in the same runs as the score. The
-          minutes are wall time: a longer clock than the loop the patience setting uses, so the two are
-          never compared. Context only — no pick on this page is made from this table.
-        </p>
+        <p id="agents-top"></p>
+        <p class="harness-line" id="agents-compare" hidden></p>
       </div>
     </div>
-    <p class="agents-top" id="agents-top"></p>
-    <p class="harness-line" id="agents-compare" hidden></p>
     <p class="note" id="agents-version-note" hidden></p>
-    <p class="harness-line" id="agents-harness" hidden></p>
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="agents-caption">
       <table id="agents">
         <caption id="agents-caption"></caption>
@@ -284,23 +281,25 @@
         <tbody></tbody>
       </table>
     </div>
-    <p class="dim" id="agents-unidentified" style="margin:1rem 0 0;font-size:.85rem" hidden></p>
+    <div class="panel-notes" id="agents-notes"></div>
+    <details class="fold" id="agents-unidentified" hidden>
+      <summary id="agents-unidentified-title">Rows not shown</summary>
+      <p class="fold-text" id="agents-unidentified-list"></p>
+    </details>
   </section>
 
   <section data-panel="models" hidden="until-found">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">Every model we can start</div>
-        <h2>Score, price and time, per effort</h2>
-        <p class="dim" style="margin:.5rem 0 0;max-width:74ch">
-          <span id="models-lead">The same model is a different tool at a different effort.</span> You iterate with the worker, so
-          the length of one loop is the length of the job. Filter by the minutes per task you will
-          accept, or sort any column.
-        </p>
-      </div>
-      <div class="controls" id="wait-filter" role="group" aria-label="Longest time per task"></div>
+    <div class="eyebrow">Every model we can start</div>
+    <h2>Score, price and time, per effort</h2>
+    <div class="panel-intro">
+      <p><span id="models-lead">The same model is a different tool at a different effort.</span> You iterate with the
+        worker, so the length of one loop is the length of the job.</p>
+      <p id="coding-alt" hidden></p>
     </div>
-    <p class="coding-alt" id="coding-alt" hidden></p>
+    <div class="panel-tools">
+      <span id="wait-filter-label">Longest time per task</span>
+      <div class="controls" id="wait-filter" role="group" aria-labelledby="wait-filter-label"></div>
+    </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Every model we can start">
       <table id="models">
         <thead><tr>
@@ -318,30 +317,36 @@
         <tbody></tbody>
       </table>
     </div>
-    <p class="dim" id="models-note" style="margin:1rem 0 0;font-size:.85rem"></p>
+    <div class="panel-notes" id="models-note"></div>
   </section>
 
   <section data-panel="method" hidden="until-found">
     <div class="eyebrow">How the verdict is computed</div>
     <h2>Method, and what the colours mean</h2>
-    <div class="key" style="margin:1.2rem 0 0;border:0;padding:0">
-      <p><i class="swatch cyan-bg"></i><b>Cyan</b> — the numbers line up. Take it.</p>
-      <p><i class="swatch violet-bg"></i><b>Violet</b> — a gap. You are paying a lot for a little.</p>
-      <p><i class="swatch dim-bg"></i><b>Effort</b> — always named on the model, never implied.</p>
-    </div>
-    <div class="method" id="method"></div>
+    <div id="method"></div>
+    <h3 class="colour-title">What the colours mean</h3>
+    <ul class="colour-key">
+      <li><i style="background:var(--violet)"></i><b>Violet</b> The architect. Elsewhere a gap: a time past the limit, a variant that a cheaper one beats, a score that falls.</li>
+      <li><i style="background:var(--cyan)"></i><b>Cyan</b> The worker. Elsewhere a fit: a time inside the limit, a variant on the value frontier, spare credits, a harness Copilot runs.</li>
+      <li><i style="background:var(--sky)"></i><b>Sky blue</b> The subagent: work the architect hands off and does not watch.</li>
+      <li><i style="background:var(--amber)"></i><b>Amber</b> A caveat. Read it before you use the number beside it.</li>
+      <li><i style="background:var(--dot)"></i><b>Grey</b> Context: a variant that fills no role at this setting.</li>
+      <li><i style="background:linear-gradient(90deg,var(--line-1) 33%,var(--line-2) 33% 66%,var(--line-3) 66%)"></i><b>Three line colours</b> Only on the Map. They tell the variant lines apart and mean nothing more.</li>
+    </ul>
     <div class="archived-drift">
       <div class="eyebrow">AI Stupid Level · archived</div>
       <h3 id="archived-drift">Archived drift</h3>
-      <p class="dim" style="margin:.5rem 0 0;max-width:70ch">
-        The same model under the same name can simply get worse. The sparkline shows individual
-        benchmark runs from the last 7 days of readings — thin line raw, thick line smoothed. Single runs swing
-        hard, so Δ7d compares the average of the first fifth of the window with the average of the
-        last fifth. Effort is not published here — these runs use each provider's default setting.
-        The run history and the dashboard score are separate series and are never drawn as one line.
-        <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span>
-      </p>
-      <p class="note" id="drift-stale" hidden></p>
+      <div class="panel-intro">
+        <p>The same model under the same name can simply get worse. The sparkline shows individual benchmark runs from
+          the last 7 days of readings: thin line raw, thick line smoothed. Single runs swing hard, so Δ7d compares the
+          average of the first fifth of the window with the average of the last fifth.
+          <span id="drift-refreshed" class="mono" style="font-size:.78rem"></span></p>
+        <div>
+          <p>Effort is not published here: these runs use each provider's default setting. The run history and the
+            dashboard score are separate series and are never drawn as one line.</p>
+          <p class="note" id="drift-stale" hidden></p>
+        </div>
+      </div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Archived model drift" id="drift-region">
         <table id="drift">
           <thead><tr>

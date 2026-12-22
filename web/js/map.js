@@ -370,6 +370,7 @@ export function renderMap(snap) {
   const efforts = {};
   view.candidates.forEach((c) => (efforts[c.key] = (efforts[c.key] || 0) + 1));
   const colour = { architect: "var(--violet)", worker: "var(--cyan)", subagent: "var(--sky)" };
+  const ink = { architect: "var(--violet-text)", worker: "var(--cyan-text)", subagent: "var(--sky-text)" };
 
   // Labels: role picks always, Pareto points when there is room. Placed greedily so they do
   // not print over each other; a dot without a label still answers to hover. Dots are
@@ -439,7 +440,7 @@ export function renderMap(snap) {
     let label = "";
     if (role) {
       const t = labelFor(p, p.c.label, true);
-      if (t) label = `<text x="${t.dx}" y="${t.dy}" text-anchor="${t.anchor}" class="pt-label pick" style="fill:${colour[role]}">${escapeHtml(p.c.label)}</text>`;
+      if (t) label = `<text x="${t.dx}" y="${t.dy}" text-anchor="${t.anchor}" class="pt-label pick" style="fill:${ink[role]}">${escapeHtml(p.c.label)}</text>`;
     } else if (!p.ghost && (onFront.has(p.id) || hue)) {
       // A chip's dots read by effort alone, the chip giving the model — except a model with one
       // effort, whose lone "High" beside another model's line read as that model's.

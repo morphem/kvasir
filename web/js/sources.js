@@ -8,6 +8,7 @@
 
 import { ago, ceilingText, dayMonth, frontierCodeLabel, isPersonal, num, terminalBenchLabel, until } from "./format.js";
 import { $, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
+import { modelName } from "./links.js";
 
 /* AI Stupid Level is retired (its data API became paid-only on 2026-11-26). Its last reading
    stays on the page, always with its date, and never reads as current. */
@@ -232,7 +233,7 @@ export function renderDrift(snap) {
       .join(" ");
     body.append(
       tag(`<tr>
-        <td data-sort="${escapeHtml(row.label)}">${escapeHtml(row.label)}${roleChips(snap.current, view.tiers, row.key)}
+        <td data-sort="${escapeHtml(row.label)}">${modelName(view, row.key, row.label)}${roleChips(snap.current, view.tiers, row.key)}
           ${marks ? `<span class="dim mono" style="font-size:.68rem"> ${escapeHtml(marks)}</span>` : ""}</td>
         <td class="num" data-sort="${row.score ?? ""}"><b>${row.score === null ? "—" : Math.round(row.score)}</b></td>
         <td data-nosort>${sparkline(row.points, row.delta_7d)}</td>
@@ -275,97 +276,170 @@ export function renderLiveNerf(snap) {
 
 /* ---------- Method, and the archive line in the footer ---------- */
 
+/* One rule per card: what it decides in a sentence, and the whole rule in its fold. The numbers a
+   rule turns on stand once, in the strip above. */
+function methodCard(id, title, lead, more) {
+  return `<section class="method-card">
+    <h3>${title}</h3>
+    ${lead}
+    <details class="fold" data-keep="${id}"><summary>The whole rule</summary>${more.filter(Boolean).map((p) => `<p>${p}</p>`).join("")}</details>
+  </section>`;
+}
+
+const rolePoint = (accent, name, text) =>
+  `<li><i style="background:var(--${accent})"></i><b>${name}</b> ${text}</li>`;
+
 export function renderMethod(snap) {
   const { view } = snap;
-  const archived = driftArchive(view);
   const method = $("#method");
-  const thresholds = view.thresholds;
-  const assumptions = view.assumptions;
-  const disabled = (view.disabled_by_config || []).join(", ");
-  const levels = (view.patience || [])
-    .map((p) =>
-      p.worker === null ? `${p.label} (no limit)` : `${p.label} (${ceilingText(p.worker)})`
-    )
-    .join(", ");
+  const archived = driftArchive(view);
   const personal = isPersonal(view);
-  const rolesText = personal
-    ? `Three roles without monthly credit shares. The architect takes the highest Intelligence Index
-      among eligible included variants, the worker climbs the value ladder within patience while a
-      point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)} and never scores or costs more
-      than the architect, and a quicker effort of the worker's model is named for mechanical work.
-      Pause any plan in the Subscriptions switch to recompute every role without it; this browser remembers the choice.`
-    : `Three roles. The architect and the worker are sized on a small base day inside the tier,
-      split ${Math.round(assumptions.budget_shares.architect * 100)}/${Math.round(assumptions.budget_shares.worker * 100)}:
-      the architect takes the best model its share affords, the worker climbs the value ladder while
-      a point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}, and never scores or costs more
-      than the architect. For mechanical work the worker's card names a quicker effort of the same
-      model — one that takes half the time or less. The rest of the tier's daily credits is shown as
-      throughput: more runs, not dearer models.`;
-  const availText = personal
-    ? `Personal eligibility comes from public documentation for each plan's native client
-      (ChatGPT Plus · Codex CLI, Claude Pro · Claude Code, Paid Google AI Pro · Antigravity CLI).
-      Only variants with confirmed plan inclusion and a client-documented effort take a role;
-      unconfirmed efforts show as Check effort and pay-as-you-go extras (such as Fable on Pro) show
-      as Extra charge. Verified evidence stays valid for ${num(view.grace_hours)} hours after a
-      successful check.`
-    : `The board is limited to models we can actually start: a model has to appear on GitHub's
-      Copilot pricing page, and not be one this organisation has switched off
-      (${escapeHtml(disabled || "none")}). A model Artificial Analysis has scored but not yet priced is
-      shown but never planned. Anything else is collected and archived, but never recommended — the
-      switch above the verdict opens the full board so the cost of that restriction stays visible.`;
-  const moneyText = personal
-    ? `Benchmark costs: Personal shows Artificial Analysis's pay-per-token USD per Intelligence Index
-      task and per coding agent run separately. Neither is converted into Copilot credits and neither
-      measures remaining subscription quota.`
-    : `Credits: 1 AI credit = $${view.credit_usd.toFixed(2)}, ${
-        view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
-      } GitHub's pricing page${
-        view.credit_usd_quote ? `: <i class="dim">“${escapeHtml(view.credit_usd_quote)}”</i>` : ""
-      }`;
+  const { thresholds, assumptions } = view;
+  const point = `$${thresholds.fair_usd_per_pp.toFixed(2)}`;
+  const bar = `${Math.round(assumptions.subagent_bar * 100)}%`;
+  // Personal has no monthly credit shares, so it has no split to name.
+  const shares = personal
+    ? null
+    : ["architect", "worker"].map((id) => Math.round(assumptions.budget_shares[id] * 100)).join("/");
+  const limits = (view.patience || []).filter((p) => p.worker !== null);
+  const disabled = (view.disabled_by_config || []).join(", ");
+
+  const facts = [
+    [`v${view.benchmark_version || "?"}`, "Intelligence Index behind every score"],
+    ...(shares === null ? [] : [[shares, "the base day, architect and worker"]]),
+    [point, "the most one more point may cost"],
+    [bar, "of the agentic leader: the subagent's bar"],
+    [limits.map((p) => ceilingText(p.worker)).join(" / "), `a task: ${limits.map((p) => p.label).join(" and ")}`],
+    personal
+      ? [`${num(view.grace_hours)} h`, "a plan's evidence stays valid"]
+      : [`$${view.credit_usd.toFixed(2)}`, view.credit_usd_verified ? "one AI credit, read today" : "one AI credit, assumed today"],
+  ];
+
+  const drift = view.drift_live
+    ? `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a model on the way
+       down loses to a comparable model that is holding steady.`
+    : `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a comparable model that held
+       steady. The veto is off — no drift score moves a pick.${
+         archived
+           ? ` AI Stupid Level stopped on ${escapeHtml(archived.retired_on)}, when ${escapeHtml(archived.retired_reason)};
+              Archived drift, below, keeps its last reading with its date.`
+           : " This archive holds no reading of it."
+       }`;
+
+  const open = [...method.querySelectorAll("details[open]")].map((fold) => fold.dataset.keep);
   method.innerHTML = `
-    <div>Quality, cost and time come from Artificial Analysis — Intelligence Index
-      v${escapeHtml(view.benchmark_version || "?")}, the cost of one index task, and the time one task
-      takes — always for the effort level named on the card, and all from the same runs.
-      ${
-        view.drift_live
-          ? `Drift comes from AI Stupid Level and acts as a veto rather than another number in an average: a
-      model on the way down loses to a comparable model that is holding steady.`
-          : `Drift came from AI Stupid Level and acted as a veto: a model on the way down lost to a
-      comparable model that held steady. The veto is off — no drift score moves a pick.${
-        archived
-          ? ` AI Stupid Level stopped on ${escapeHtml(archived.retired_on)}, when
-      ${escapeHtml(archived.retired_reason)}; Archived drift, below, keeps its last reading with its date.`
-          : " This archive holds no reading of it."
-      }`
-      }</div>
-    <div>${rolesText}</div>
-    <div>The subagent is what the architect hands a sub-task to and does not watch. It is chosen on
-      Artificial Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench
-      (multi-step work across tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal),
-      averaged. It starts at the cheapest model that reaches
-      ${Math.round(assumptions.subagent_bar * 100)}% of the agentic leader and climbs while an agentic
-      point costs at most $${thresholds.fair_usd_per_pp.toFixed(2)}. Both evaluations run in
-      Artificial Analysis's own agent harness, and cost and time per task still come from the
-      Intelligence Index runs.</div>
-    <div>${escapeHtml(frontierCodeLabel(view))} — Artificial Analysis's coding evaluation of changes a
-      maintainer would merge — is shown on every card and in the Models table as coding context, at
-      the same effort as the other numbers. No role is chosen on it, and it changes no pick; "not
-      run" means the variant has no score at that effort.</div>
-    <div>Patience sets the longest the worker and the subagent may take over one task — Artificial
-      Analysis's time per index task, reasoning included: ${escapeHtml(levels)}. They are the loops,
-      so one slow loop makes the whole session slow; the architect plans once and is never on this
-      clock. A variant nobody has timed cannot take a loop role while a limit is set — nothing says
-      it keeps to it — and the card names it; at Any pace it competes. An untimed effort is held to
-      the time of a lower effort of the same model when that one was timed.</div>
-    <div>${availText}</div>
-    <div>Coding agents: Artificial Analysis's Coding Agent Index runs a model inside a real coding
-      agent — Codex, Claude Code, Antigravity CLI, Copilot CLI and others — on three agentic
-      evaluations, and publishes one row per harness, model and effort. Each card names its pick's
-      run, or the nearest effort of the same model that was run, with its harness; nothing is
-      estimated, and no pick is made from it. Its minutes are the wall time of a whole run, a longer
-      clock than the loop patience is set on. Claude Code rows ran with its default fallback: a share
-      of attempts refused for safety was finished by another model, shown as Fallback.</div>
-    <div>${moneyText}</div>`;
+    <div class="panel-intro">
+      <p>Each role takes the best measured variant that its rule allows. Every number belongs to a model
+        <b>at a named effort</b>.</p>
+      <p>A source that cannot be read keeps its last good reading, with its age. A time nobody measured
+        shows as a lower bound, marked “≥”, or not at all.</p>
+    </div>
+    <dl class="facts">${facts.map(([value, what]) => `<div><dt>${escapeHtml(what)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
+    <div class="method-grid">
+      ${methodCard(
+        "roles",
+        "How a role is picked",
+        `<ul>
+          ${rolePoint("violet", "Architect", personal ? "The highest Intelligence among the included variants." : "The best model its share of the day affords.")}
+          ${rolePoint("cyan", "Worker", "Climbs the value ladder while the next point is worth its price.")}
+          ${rolePoint("sky", "Subagent", "The cheapest variant over the agentic bar, then up by the same price rule.")}
+        </ul>`,
+        [
+          personal
+            ? `There are no monthly credit shares. The worker climbs within patience while a point costs at most ${point},
+               and never scores or costs more than the architect. Pause any plan in the Subscriptions switch to
+               recompute every role without it; this browser remembers the choice.`
+            : `The architect and the worker are sized on a small base day inside the tier, split ${shares}. The worker
+               climbs while a point costs at most ${point}, and never scores or costs more than the architect. The rest of
+               the tier's daily credits is shown as throughput: more runs, not dearer models.`,
+          `For mechanical work the worker's card names a quicker effort of the same model — one that takes half the time
+           or less.`,
+          `The subagent is what the architect hands a sub-task to and does not watch, so it is chosen on Artificial
+           Analysis's agentic evaluations rather than the Intelligence Index: AutomationBench (multi-step work across
+           tools and APIs) and ${escapeHtml(terminalBenchLabel(view))} (agentic coding in a terminal), averaged. It
+           starts at the cheapest model that reaches ${bar} of the agentic leader and climbs while an agentic point
+           costs at most ${point}. Both evaluations run in Artificial Analysis's own agent harness.`,
+        ]
+      )}
+      ${methodCard(
+        "patience",
+        "How long a task may take",
+        `<p>The limit holds for the worker and the subagent. They are the loops, so one slow loop makes the whole session
+          slow. The architect plans once and is never on this clock.</p>`,
+        [
+          `The time is Artificial Analysis's time per index task, reasoning included:
+           ${escapeHtml((view.patience || []).map((p) => (p.worker === null ? `${p.label} (no limit)` : `${p.label} (${ceilingText(p.worker)})`)).join(", "))}.`,
+          `A variant nobody has timed cannot take a loop role while a limit is set — nothing says it keeps to it — and
+           the card names it; at Any pace it competes. An untimed effort is held to the time of a lower effort of the
+           same model when that one was timed.`,
+        ]
+      )}
+      ${methodCard(
+        "board",
+        "Which models are on the board",
+        personal
+          ? `<p>Only a variant that a plan includes, at an effort its own client documents.</p>`
+          : `<p>Only models we can start: sold on GitHub's Copilot pricing page, and not switched off by this
+             organisation.</p>`,
+        personal
+          ? [
+              `Eligibility comes from public documentation for each plan's native client (ChatGPT Plus · Codex CLI, Claude
+               Pro · Claude Code, Paid Google AI Pro · Antigravity CLI). Unconfirmed efforts show as Check effort and
+               pay-as-you-go extras (such as Fable on Pro) show as Extra charge. Verified evidence stays valid for
+               ${num(view.grace_hours)} hours after a successful check.`,
+            ]
+          : [
+              `Switched off here: ${escapeHtml(disabled || "none")}.`,
+              `A model Artificial Analysis has scored but not yet priced is shown but never planned. Anything else is
+               collected and archived, but never recommended — the switch above the verdict opens the full board so the
+               cost of that restriction stays visible.`,
+            ]
+      )}
+      ${methodCard(
+        "sources",
+        "Where the numbers come from",
+        `<p>Intelligence, cost and time per task come from Artificial Analysis, all from the same runs, at the effort named
+          on the card.</p>`,
+        [
+          `${escapeHtml(frontierCodeLabel(view))} — Artificial Analysis's coding evaluation of changes a maintainer would
+           merge — is shown on every card and in All models as coding context, at the same effort as the other numbers.
+           No role is chosen on it, and it changes no pick; “not run” means the variant has no score at that effort.`,
+          drift,
+        ]
+      )}
+      ${methodCard(
+        "cost",
+        "What a task costs",
+        personal
+          ? `<p>Artificial Analysis's pay-per-token USD: a benchmark cost, not what a subscription bills.</p>`
+          : `<p>Artificial Analysis's cost of one index task, converted into AI credits at GitHub's own rate.</p>`,
+        personal
+          ? [
+              `The cost per Intelligence Index task and per coding agent run are shown separately. Neither is converted
+               into Copilot credits and neither measures remaining subscription quota.`,
+            ]
+          : [
+              `1 AI credit = $${view.credit_usd.toFixed(2)}, ${
+                view.credit_usd_verified ? "read today from" : "assumed — not readable today in"
+              } GitHub's pricing page${view.credit_usd_quote ? `: <i>“${escapeHtml(view.credit_usd_quote)}”</i>` : "."}`,
+            ]
+      )}
+      ${methodCard(
+        "agents",
+        "What Coding agents adds",
+        `<p>The same models inside a real coding agent, one row per harness, model and effort. Context: no pick is made
+          from it.</p>`,
+        [
+          `Artificial Analysis's Coding Agent Index runs a model inside Codex, Claude Code, Antigravity CLI, Copilot CLI
+           and others, on three agentic evaluations. Each card names its pick's run, or the nearest effort of the same
+           model that was run, with its harness; nothing is estimated.`,
+          `Its minutes are the wall time of a whole run, a longer clock than the loop patience is set on. Claude Code rows
+           ran with its default fallback: a share of attempts refused for safety was finished by another model, shown as
+           Fallback.`,
+        ]
+      )}
+    </div>`;
+  open.forEach((id) => method.querySelector(`[data-keep="${CSS.escape(id)}"]`)?.setAttribute("open", ""));
 
   const archive = view.archive;
   $("#archive").innerHTML = `<p class="mono" style="font-size:.75rem;letter-spacing:.1em">
