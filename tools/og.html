@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kvasir social card</title>
+<link rel="stylesheet" href="../web/style.css">
+<style>
+  html, body { margin: 0; background: var(--ink); scrollbar-gutter: auto; }
+  .og { position: relative; box-sizing: border-box; width: 1200px; height: 630px; padding: 64px 72px;
+          overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+          color: var(--text); font-family: var(--sans); }
+  .mark { font-size: 34px; letter-spacing: -.03em; color: var(--dim); font-weight: 300; }
+  .mark b { color: var(--text); font-weight: 700; }
+  h1 { margin: 0 0 18px; font-size: 118px; line-height: 1; letter-spacing: -.045em; }
+  p { margin: 0; font-size: 38px; line-height: 1.28; max-width: 12em; color: var(--dim); }
+  .foot { font: 24px var(--mono); color: var(--cyan); }
+  .og > * { position: relative; }
+  .og svg { position: absolute; right: 0; top: 0; width: 640px; height: 630px; max-width: none; }
+</style>
+<div class="og">
+  <!-- A drawing, not data: the axes carry no numbers on purpose. -->
+  <svg width="640" height="630" viewBox="0 0 640 630" fill="none" aria-hidden="true">
+    <g stroke="var(--grid)" stroke-width="1.5">
+      <path d="M80 0V630M200 0V630M320 0V630M440 0V630M560 0V630M0 95H640M0 205H640M0 315H640M0 425H640M0 535H640"/>
+    </g>
+    <path d="M196 556C215 400 260 300 350 235S500 150 590 128" stroke="var(--cyan)" stroke-width="5" stroke-linecap="round"/>
+    <g fill="var(--dot)">
+      <circle cx="300" cy="420" r="9"/><circle cx="365" cy="355" r="9"/><circle cx="430" cy="455" r="9"/>
+      <circle cx="470" cy="300" r="9"/><circle cx="545" cy="375" r="9"/><circle cx="520" cy="240" r="9"/>
+      <circle cx="395" cy="530" r="9"/><circle cx="585" cy="495" r="9"/>
+    </g>
+    <g stroke="var(--ink)" stroke-width="6">
+      <circle cx="223" cy="418" r="19" fill="var(--violet)"/>
+      <circle cx="350" cy="235" r="19" fill="var(--sky)"/>
+      <circle cx="590" cy="128" r="19" fill="var(--cyan)"/>
+    </g>
+  </svg>
+  <span class="mark">blink<b>neuron</b></span>
+  <div><h1>Kvasir</h1><p>Compare AI coding models by cost, time and effort</p></div>
+  <span class="foot">kvasir.blinkneuron.eu</span>
+</div>
