@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.37",
+        "date": "2026-12-22",
+        "title": "Keep Claude Opus 5.5 and Sonnet 5.5 available alongside 5.6",
+        "items": [
+            {
+                "text": "Claude Pro in Personal mode keeps the previous generation (Claude Opus 5.5 and Claude Sonnet 5.5, still selectable by full model ID) on the board alongside 5.6, even after Artificial Analysis marks them deprecated.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.36",
         "date": "2026-12-22",
         "title": "Edda model cards for Claude Opus 5.6 and Sonnet 5.6",

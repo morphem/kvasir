@@ -296,15 +296,25 @@ def test_claude_pro_reads_account_type_table_and_later_effort_ranges():
 | Fable models | `low`, `medium`, `high`, `xhigh`, `max` |
 | Opus 4.7 and later, Sonnet 5 and later, and Haiku 5.5 | `low`, `medium`, `high`, `xhigh`, `max` |
 | Opus 4.6 and Sonnet 4.6 | `low`, `medium`, `high`, `max` |
+
+## Version history
+
+| Version | Change |
+| :- | :- |
+| v2.1.354 | `opus` resolves to Opus 5.6 and `sonnet` to Sonnet 5.6. |
+| v2.1.284 | `sonnet` resolves to Sonnet 5.5 on the Anthropic API |
+| v2.1.280 | `opus` resolves to Opus 5.5 on the Anthropic API, Claude Platform on AWS |
 """
     rows, meta = claude(config=config)
     by_key = {row["model_key"]: row for row in rows}
     ladder = ["low", "medium", "high", "xhigh", "max"]
     assert meta["default_model"] == "opus-5.6"
-    for key in ("opus-5.6", "sonnet-5.6", "haiku-5.5"):
+    for key in ("opus-5.6", "sonnet-5.6", "opus-5.5", "sonnet-5.5", "haiku-5.5"):
         assert by_key[key]["status"] == "included"
         assert by_key[key]["efforts"] == ladder
     assert by_key["opus-5.6"]["conditions"] == "the Pro default"
+    assert "previous alias" in by_key["opus-5.5"]["conditions"]
+    assert "previous alias" in by_key["sonnet-5.5"]["conditions"]
     assert by_key["opus-4.6"]["status"] == "unknown"
     assert by_key["opus-4.6"]["efforts"] == ["low", "medium", "high", "max"]
     assert "later" not in by_key
@@ -509,7 +519,7 @@ ASTRA_SLOW = ("GPT-6.3 Astra · Max", "GPT-6.3 Astra · Extra High", "GPT-6.3 As
 
 def test_option_c_matches_the_strict_evidence_gate():
     view = personal.build(board(), states())
-    assert view["eligible_count"] == 43
+    assert view["eligible_count"] == 44  # includes AA-deprecated models when a plan still offers them
     assert roles(view, "fast") == ASTRA_FAST
     assert roles(view, "balanced") == ASTRA_SLOW and roles(view, "any") == ASTRA_SLOW
     assert view["plans_by_patience"]["fast"]["roles"]["worker"]["quick"]["label"] == "GPT-6.3 Astra · Low"

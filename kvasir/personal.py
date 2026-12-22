@@ -20,9 +20,10 @@ Every candidate gets one of five statuses, and only the first can hold a role:
     unavailable   none of the three plans offers the model
     unknown       the plan's evidence is not verified: no successful check in GRACE_HOURS
 
-AA-deprecated models keep their status and get the reason "deprecated on AA"; they never hold a
-role. A plan read never, or not for GRACE_HOURS, is *unknown*, never "removed": a failed read
-says nothing about the plan.
+AA-deprecated models stay eligible when an active plan still includes them (matching
+Organisation Copilot, where AA archives a previous generation while the provider still offers
+it); non-included deprecated models keep the reason "deprecated on AA". A plan read never, or
+not for GRACE_HOURS, is *unknown*, never "removed": a failed read says nothing about the plan.
 """
 
 from __future__ import annotations
@@ -171,11 +172,11 @@ def classify(candidate: dict, states: dict[str, dict], paused: frozenset[str] = 
             status="check_effort",
             reason=f"{plan['client']} documents no {effort} effort for it",
         )
-    if out["deprecated"]:
-        out["reason"] = DEPRECATED if out["reason"] is None else f"{out['reason']}; {DEPRECATED}"
-    elif out["paused"] and out["status"] == "included":
+    if out["paused"] and out["status"] == "included":
         out["reason"] = f"{plan['name']} paused"
-    out["eligible"] = out["status"] == "included" and not out["deprecated"] and not out["paused"]
+    elif out["deprecated"] and out["status"] != "included":
+        out["reason"] = DEPRECATED if out["reason"] is None else f"{out['reason']}; {DEPRECATED}"
+    out["eligible"] = out["status"] == "included" and not out["paused"]
     return out
 
 

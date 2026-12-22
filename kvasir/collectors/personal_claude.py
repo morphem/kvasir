@@ -46,6 +46,9 @@ _FABLE_ON_PRO = re.compile(
 _DEFAULT_ON_PRO = re.compile(r"^\*\s+\*\*Pro\b[^*]*\*\*:\s*defaults to (?P<model>[A-Z][\w .]+?)\s*$", re.M)
 _AND_LATER = re.compile(r"^(?P<base>.+?)\s+and\s+later$", re.I)
 _FAMILY_VERSION = re.compile(r"^(?P<family>[a-z]+)-(?P<version>\d+(?:\.\d+)*)$")
+_HISTORY_ALIAS = re.compile(
+    r"`(?P<alias>opus|sonnet)`\s+resolves to\s+(?P<model>[A-Z][\w .]+?)(?:\s+on\b|,|\.(?!\d)|$)"
+)
 
 
 def _names(cell: str) -> list[str]:
@@ -131,6 +134,36 @@ def _aliases(markdown: str) -> dict[str, str]:
     raise ValueError("claude-pro: the alias table has no Anthropic API row — page changed")
 
 
+def _previous_aliases(markdown: str, current: dict[str, str]) -> dict[str, str]:
+    """Immediate previous Anthropic API target for opus/sonnet from Version history.
+
+    Claude Code still lets Pro users pin the previous generation by full model ID
+    (for example `claude-opus-5-5` or `claude-sonnet-5-5`), and the Pro weekly limit covers
+    all non-Fable models. Reading one generation back keeps them on the board during rollout.
+    """
+    try:
+        body = plans.section(markdown, "Version history")
+    except ValueError:
+        return {}
+    header, rows = plans.markdown_table(body.splitlines(), "Version")
+    if not header or len(header) < 2:
+        return {}
+    previous: dict[str, str] = {}
+    for cells in rows:
+        if len(cells) < 2 or "Anthropic API" not in cells[1]:
+            continue
+        for match in _HISTORY_ALIAS.finditer(cells[1]):
+            alias = match["alias"].lower()
+            if alias in previous:
+                continue
+            key = model_key(match["model"])
+            if key and key != current.get(alias):
+                previous[alias] = key
+        if len(previous) == 2:
+            break
+    return previous
+
+
 def _article(raw: str) -> str:
     return " ".join(text_lines(raw))
 
@@ -171,6 +204,24 @@ def parse(config_md: str, pro_html: str, fable_html: str) -> tuple[list[dict], d
         )
     if len(included) < MIN_INCLUDED:
         raise ValueError(f"claude-pro: {len(included)} included models — page changed")
+    for alias, key in sorted(_previous_aliases(config_md, aliases).items(), key=lambda item: item[1]):
+        if key in included or key.startswith("fable"):
+            continue
+        levels = _efforts_for(key, efforts, effort_ranges)
+        if not levels:
+            continue
+        included.add(key)
+        rows.append(
+            plans.row(
+                PLAN, CLIENT, key, "included",
+                efforts=levels,
+                efforts_basis="Effort-level table, model configuration",
+                source_name=f"previous `{alias}` alias on the Anthropic API",
+                source_url=SITE_URL,
+                section_name="Version history · Adjust effort level",
+                conditions="previous alias version; selectable by full model ID",
+            )
+        )
     rows.append(
         plans.row(
             PLAN, CLIENT, "fable", "extra_charge",
