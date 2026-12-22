@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.36",
+        "date": "2026-12-22",
+        "title": "Edda model cards for Claude Opus 5.6 and Sonnet 5.6",
+        "items": [
+            {
+                "text": "Added Edda model card links for Claude Opus 5.6 and Claude Sonnet 5.6 (33 cards in total).",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.35",
         "date": "2026-12-22",
         "title": "Claude Opus 5.6 and Sonnet 5.6 on Claude Pro",

@@ -218,6 +218,20 @@
       "url": "https://edda.blinkneuron.eu/models/glm-5-3-flash/",
       "releaseDate": "2026-08-26",
       "cardDate": "2026-08-26"
+    },
+    "opus-5.6": {
+      "id": "claude-opus-5-6",
+      "name": "Claude Opus 5.6",
+      "url": "https://edda.blinkneuron.eu/models/claude-opus-5-6/",
+      "releaseDate": "2026-12-21",
+      "cardDate": "2026-12-21"
+    },
+    "sonnet-5.6": {
+      "id": "claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6",
+      "url": "https://edda.blinkneuron.eu/models/claude-sonnet-5-6/",
+      "releaseDate": "2026-12-21",
+      "cardDate": "2026-12-21"
     }
   }
 }
