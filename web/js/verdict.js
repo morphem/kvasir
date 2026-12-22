@@ -249,7 +249,7 @@ function personalMetrics(pick, slot, view) {
     <div class="metric" title="${escapeHtml(
       run && !run.exact && run.run ? `Nearest measured effort: ${run.effort_label}` : "One Coding Agent Index run"
     )}"><b>${runText}</b><span>${runUnit(view)}${run && !run.exact && run.run ? " ≈" : ""}</span></div>
-    <div class="metric"><b class="plan-name">${escapeHtml((route.plan_label || "").split(" · ")[1] || "—")}</b><span>${escapeHtml(
+    <div class="metric route"><b class="plan-name">${escapeHtml((route.plan_label || "").split(" · ")[1] || "—")}</b><span>${escapeHtml(
       (route.plan_label || "").split(" · ")[0] || "plan"
     )}</span></div>`;
 }

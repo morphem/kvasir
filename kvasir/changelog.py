@@ -17,6 +17,33 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.39",
+        "date": "2026-12-22",
+        "title": "A steadier map, tabs and tables",
+        "items": [
+            {
+                "text": "The points on the Map travel to their new place when you change the chart. A click opens the nearest point, and the page scrolls just enough to show its detail with the point still in view.",
+                "where": {"panel": "map", "map": "time"},
+            },
+            {
+                "text": "When one variant fills two roles, its point carries both colours. The legend names models that are not available to us only when they are drawn.",
+                "where": {"panel": "map", "map": "cost"},
+            },
+            {
+                "text": "On a phone the chart opens on today's picks instead of on the cheap end of the axis.",
+                "where": {"panel": "map"},
+            },
+            {
+                "text": "A new tab always opens at its top. The background refresh leaves your place, the open tooltip and the keyboard focus alone when nothing on the board moved.",
+                "where": {"panel": "method"},
+            },
+            {
+                "text": "All models shows every column on a laptop screen, and its example of what effort does to time now comes from today's readings.",
+                "where": {"panel": "models"},
+            },
+        ],
+    },
+    {
         "version": "2.38",
         "date": "2026-12-22",
         "title": "Keep available previous-generation models on the chart lines",

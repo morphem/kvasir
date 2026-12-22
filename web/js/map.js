@@ -123,14 +123,15 @@ export function missingOn(chartId, c) {
 
 let actions = {};
 let lastSnap = null;
+const drawnHtml = new WeakMap(); // g.pt -> the markup it holds
 
 /* Bound once to the stable roots; the contents are redrawn, the listeners stay. */
 export function initMap(callbacks) {
   actions = callbacks;
   const scatter = $("#scatter");
   scatter.addEventListener("click", (event) => {
-    const hit = event.target.closest("[data-id]");
-    if (hit) actions.toggleVariant(hit.getAttribute("data-id"));
+    const hit = nearestHit(event);
+    if (hit && hit.hasAttribute("data-id")) actions.toggleVariant(hit.getAttribute("data-id"));
   });
   scatter.addEventListener("keydown", (event) => {
     const hit = event.target.closest("[data-id]");
@@ -139,9 +140,10 @@ export function initMap(callbacks) {
       actions.toggleVariant(hit.getAttribute("data-id"));
     }
   });
-  scatter.addEventListener("pointerover", (event) => {
-    const hit = event.target.closest("circle.hit");
+  scatter.addEventListener("pointermove", (event) => {
+    const hit = nearestHit(event);
     if (hit) showTip(hit);
+    else hideTip();
   });
   scatter.addEventListener("focusin", (event) => {
     const hit = event.target.closest("circle.hit");
@@ -149,6 +151,10 @@ export function initMap(callbacks) {
   });
   scatter.addEventListener("pointerleave", hideTip);
   scatter.addEventListener("focusout", hideTip);
+
+  // The panel can be drawn while it is hidden, when the frame has no width: centre the picks
+  // when it first gets one.
+  new ResizeObserver(() => centrePicks()).observe($(".scatter-wrap"));
 
   $("#toggle-market").addEventListener("click", () => actions.toggleMarket());
   $("#family-picker").addEventListener("click", (event) => {
@@ -206,11 +212,11 @@ export function renderFamilyPicker(snap) {
         const active = snap.families.includes(family.key);
         const blocked = !active && full;
         const hue = familyHue(snap.families, family.key);
-        return `<button type="button" class="family-chip" data-key="${escapeHtml(family.key)}"
+        const levels = `${family.variants.length} effort ${family.variants.length === 1 ? "level" : "levels"}`;
+        return `<button type="button" class="family-chip" data-key="${escapeHtml(family.key)}" title="${levels}"
             aria-pressed="${active}" ${blocked ? "disabled" : ""}
             ${active && hue ? `style="border-color:${hue};color:${hue}"` : ""}>
           <i style="background:${hue || "var(--dot)"}"></i>${escapeHtml(family.name)}
-          <b class="dim" style="font-weight:400">${family.variants.length}</b>
         </button>`;
       })
       .join("");
@@ -285,7 +291,6 @@ export function renderMap(snap) {
   const qy = sy(ySplit);
   parts.push(`<rect class="quad-best" x="${pad.l}" y="${pad.t}" width="${qx - pad.l}" height="${qy - pad.t}"/>`);
   parts.push(`<rect class="quad-worst" x="${qx}" y="${qy}" width="${W - pad.r - qx}" height="${H - pad.b - qy}"/>`);
-  parts.push(`<text x="${pad.l + 10}" y="${pad.t + 18}" class="quad-label">${escapeHtml(map.corner)}</text>`);
 
   // Grid and ticks — per half, since each half has its own scale.
   const ticks = map.log
@@ -311,6 +316,8 @@ export function renderMap(snap) {
     parts.push(`<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" class="grid"/>`);
     parts.push(`<text x="${pad.l - 12}" y="${yy + 4}" class="tick-label" text-anchor="end">${score}</text>`);
   }
+  // After the grid, so no grid line crosses the words.
+  parts.push(`<text x="${pad.l + 10}" y="${pad.t + 18}" class="quad-label">${escapeHtml(map.corner)}</text>`);
   // The splits, named where they meet the axis.
   parts.push(`<line x1="${qx}" y1="${pad.t}" x2="${qx}" y2="${H - pad.b}" class="split"/>`);
   parts.push(`<line x1="${pad.l}" y1="${qy}" x2="${W - pad.r}" y2="${qy}" class="split"/>`);
@@ -333,7 +340,7 @@ export function renderMap(snap) {
       .map((v) => ({ x: map.x(v), y: y(v) }))
       .filter((p) => present(p.x) && present(p.y))
       .map((p) => `${sx(p.x)},${sy(p.y)}`);
-    if (path.length > 1) parts.push(`<polyline points="${path.join(" ")}" fill="none" style="stroke:${hue}" stroke-width="2" opacity=".85"/>`);
+    if (path.length > 1) parts.push(`<polyline class="family-line" points="${path.join(" ")}" fill="none" style="stroke:${hue}" stroke-width="2" opacity=".85"/>`);
   });
   svg.querySelectorAll(":scope > :not(g.pts)").forEach((el) => el.remove());
   svg.insertAdjacentHTML("afterbegin", parts.join(""));
@@ -343,11 +350,14 @@ export function renderMap(snap) {
   if (!layer) {
     layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
     layer.setAttribute("class", "pts");
+    // Appended once and never again: re-inserting a node cancels its CSS transitions, and the
+    // points would jump. The frame is drawn before the layer, so the points stay on top.
+    svg.append(layer);
   }
-  svg.append(layer); // keep it on top of the freshly drawn frame
+  // Every role a variant fills: two roles on one variant are one dot with a ring for the second.
   const picks = {};
   Object.entries((snap.current && snap.current.roles) || {}).forEach(([role, slot]) => {
-    if (slot.pick && !(candidateId(slot.pick) in picks)) picks[candidateId(slot.pick)] = role;
+    if (slot.pick) (picks[candidateId(slot.pick)] ||= []).push(role);
   });
   const onFront = new Set(front.map((p) => p.id));
   const efforts = {};
@@ -402,7 +412,8 @@ export function renderMap(snap) {
   const marked = new Set([snap.pinned, snap.against].filter(Boolean));
   order.forEach((p) => {
     seen.add(p.id);
-    const role = p.ghost ? null : picks[p.id];
+    const roles = (!p.ghost && picks[p.id]) || [];
+    const role = roles[0];
     const hue = p.ghost ? null : familyHue(snap.families, p.c.key);
     const selected = snap.selected === p.id;
     let g = layer.querySelector(`g.pt[data-id="${CSS.escape(p.id)}"]`);
@@ -415,6 +426,7 @@ export function renderMap(snap) {
     }
     const fill = p.ghost ? "none" : hue || (role ? colour[role] : "var(--dot)");
     const radius = role ? 7 : p.ghost ? 4 : hue ? 6 : 4.5;
+    const edge = radius + 4 * Math.max(0, roles.length - 1); // where the role rings end
     const floor = !p.ghost && floored(p);
     let label = "";
     if (role) {
@@ -427,16 +439,25 @@ export function renderMap(snap) {
       const t = labelFor(p, text, false);
       if (t) label = `<text x="${t.dx}" y="${t.dy}" text-anchor="${t.anchor}" class="pt-label" ${hue ? `style="fill:${hue}"` : ""}>${escapeHtml(text)}</text>`;
     }
-    g.innerHTML = `
+    const html = `
       <circle r="${radius}" style="fill:${floor ? "none" : fill}${
         floor ? `;stroke:${hue || (role ? colour[role] : "var(--dim)")}` : ""
       }" class="${p.ghost ? "ghost" : role || hue ? "ring" : "dot"}"
         ${floor ? `stroke-width="2" stroke-dasharray="2 2"` : ""}/>
-      ${selected ? `<circle r="${radius + 3.5}" fill="none" style="stroke:var(--text)" stroke-width="1.8" pointer-events="none"/>` : ""}
-      ${!selected && marked.has(p.id) ? `<circle r="${radius + 3.5}" fill="none" style="stroke:var(--text)" stroke-width="1.2" stroke-dasharray="3 2" pointer-events="none"/>` : ""}
+      ${roles
+        .slice(1)
+        .map((id, i) => `<circle r="${radius + 4 * (i + 1) - 1}" fill="none" style="stroke:${colour[id]}" stroke-width="2.5" pointer-events="none"/>`)
+        .join("")}
+      ${selected ? `<circle r="${edge + 3.5}" fill="none" style="stroke:var(--text)" stroke-width="1.8" pointer-events="none"/>` : ""}
+      ${!selected && marked.has(p.id) ? `<circle r="${edge + 3.5}" fill="none" style="stroke:var(--text)" stroke-width="1.2" stroke-dasharray="3 2" pointer-events="none"/>` : ""}
       ${label}
       <circle class="hit" r="11" fill="transparent" ${p.ghost ? "" : `data-id="${escapeHtml(p.id)}" tabindex="0" role="button"`}
         aria-label="${escapeHtml(`${p.c.label}: ${idx(p.score)}, ${map.fmt(p.x)}`)}"/>`;
+    // An unchanged dot keeps its nodes, and with them the keyboard focus.
+    if (drawnHtml.get(g) !== html) {
+      g.innerHTML = html;
+      drawnHtml.set(g, html);
+    }
     g.dataset.x = sx(p.x);
     g.dataset.y = sy(p.score);
     g.dataset.ghost = p.ghost ? "1" : "";
@@ -459,13 +480,58 @@ export function renderMap(snap) {
       <line id="cross-x" class="cross"/><line id="cross-y" class="cross"/>
     </g>`
   );
+  // The lines are drawn at their new place at once, so they fade in while the points travel.
+  svg.classList.toggle("switched", Boolean(svg.dataset.chart) && svg.dataset.chart !== chart);
+  if (svg.dataset.chart !== chart) centredOn = null;
+  svg.dataset.chart = chart;
+  centrePicks();
   svg.dataset.padL = pad.l;
   svg.dataset.baseY = H - pad.b;
   const keyMarket = $("#key-market");
   if (keyMarket) keyMarket.hidden = !market.length;
 }
 
+/* ---------- the phone's frame ----------
+   On a phone the chart is wider than its frame and scrolls sideways. It opens on today's picks,
+   not on the cheap end of the axis; after that the reader's own scroll position is kept, until
+   the chart changes. */
+
+let centredOn = null; // the chart the frame was last centred for
+
+function centrePicks() {
+  const wrap = $(".scatter-wrap");
+  const svg = $("#scatter");
+  if (!wrap || !wrap.clientWidth || !svg.dataset.chart || centredOn === svg.dataset.chart) return;
+  centredOn = svg.dataset.chart;
+  if (wrap.scrollWidth <= wrap.clientWidth) return;
+  const xs = [...svg.querySelectorAll("g.pt:has(.pick)")].map((g) => Number(g.dataset.x));
+  if (!xs.length) return;
+  const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+  wrap.scrollLeft = (middle * wrap.scrollWidth) / 1000 - wrap.clientWidth / 2;
+}
+
 /* ---------- map hover: one tooltip, one crosshair ---------- */
+
+/* The dot a pointer means: the nearest centre within reach, not the topmost of two overlapping
+   hit areas. The reach is at least 14 CSS pixels, so a small chart on a phone stays tappable. */
+function nearestHit(event) {
+  const svg = $("#scatter");
+  const rect = svg.getBoundingClientRect();
+  const scale = rect.width / 1000;
+  if (!scale) return null;
+  const x = (event.clientX - rect.left) / scale;
+  const y = (event.clientY - rect.top) / scale;
+  let best = null;
+  let reach = Math.max(11, 14 / scale);
+  svg.querySelectorAll("g.pt").forEach((g) => {
+    const distance = Math.hypot(Number(g.dataset.x) - x, Number(g.dataset.y) - y);
+    if (distance <= reach) {
+      best = g;
+      reach = distance;
+    }
+  });
+  return best ? best.querySelector("circle.hit") : null;
+}
 
 function showTip(hit) {
   const snap = lastSnap;
@@ -894,4 +960,30 @@ export function renderLadder(snap) {
 
 export function scrollToChart() {
   $("#scatter").scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+}
+
+/* A selected dot opens its detail under the chart, often below the fold, where the click looked
+   like it did nothing. Scroll only as far as the head of the detail needs, and never so far that
+   the dot itself leaves the screen. `fromChart` first brings the chart under the tab strip, for a
+   jump from a card or a table. */
+export function revealDetail({ fromChart = false } = {}) {
+  const box = $("#chart-detail");
+  if (!box || box.hidden) return;
+  const strip = $("#section-tabs").offsetHeight + 12;
+  const detail = box.getBoundingClientRect();
+  const chart = $("#scatter").getBoundingClientRect();
+  const dot = $(`#scatter g.pt[data-id="${CSS.escape(lastSnap?.selected || "")}"]`);
+  const dotY = dot ? chart.top + (Number(dot.dataset.y) * chart.width) / 1000 : chart.top;
+  const start = fromChart ? chart.top - strip : 0;
+  const needed = detail.top + Math.min(detail.height, 220) - innerHeight;
+  const limit = Math.max(start, dotY - strip - 24);
+  const by = Math.min(Math.max(start, needed), limit);
+  if (fromChart || by > 0) scrollBy({ top: by, behavior: scrollBehavior() });
+  const wrap = $(".scatter-wrap");
+  if (dot && wrap.scrollWidth > wrap.clientWidth) {
+    const x = (Number(dot.dataset.x) * wrap.scrollWidth) / 1000;
+    if (x < wrap.scrollLeft + 24 || x > wrap.scrollLeft + wrap.clientWidth - 24) {
+      wrap.scrollTo({ left: x - wrap.clientWidth / 2, behavior: scrollBehavior() });
+    }
+  }
 }

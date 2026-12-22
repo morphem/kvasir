@@ -469,3 +469,12 @@ def test_families_keep_available_aa_deprecated_models_on_chart_lines():
         "process.stdout.write(JSON.stringify(families(view).map((f) => f.key)));"
     )
     assert json.loads(out) == ["opus-5.5", "opus-5.6"]
+
+
+def test_every_style_token_is_defined():
+    sources = "\n".join(
+        [HTML, ALL_JS, *(p.read_text(encoding="utf-8") for p in sorted(WEB.glob("*.css")))]
+    )
+    used = set(re.findall(r"var\((--[a-z-]+)", sources))
+    defined = set(re.findall(r"(--[a-z-]+)\s*:", sources))
+    assert used <= defined, sorted(used - defined)

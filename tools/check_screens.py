@@ -290,6 +290,150 @@ def check_cold_start(browser, url: str, output: Path, report) -> None:
         page.close()
 
 
+# Clicks the centre of every point and lists those that opened another variant.
+CLICK_EVERY_POINT = """() => {
+  const wrong = [];
+  document.querySelector('#scatter').scrollIntoView({ block: 'center' });
+  const ids = [...document.querySelectorAll('#scatter g.pt')].map(g => g.dataset.id);
+  for (const id of ids) {
+    const find = () => document.querySelector(`#scatter g.pt[data-id="${CSS.escape(id)}"] .hit`);
+    const box = find().getBoundingClientRect();
+    const [clientX, clientY] = [box.x + box.width / 2, box.y + box.height / 2];
+    // What the browser would hit there, which can be a neighbour drawn on top.
+    document.elementFromPoint(clientX, clientY)?.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientX, clientY }));
+    const open = document.querySelector('#chart-detail #detail-pin')?.dataset.id;
+    if (open !== id) wrong.push(`${id} opened ${open}`);
+  }
+  return wrong;
+}"""
+
+
+def check_interactions(url: str) -> None:
+    """What a still screen cannot show: motion, pointer, focus, scroll position and layout shift."""
+    errors = []
+
+    def report(message):
+        errors.append(message)
+        print(message, file=sys.stderr)
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+
+        def open_page(width=1280, height=800, clock=False, path="/"):
+            page = browser.new_page(viewport={"width": width, "height": height})
+            page.set_default_timeout(15_000)
+            page.on("pageerror", lambda error: report(f"Page error. {error}"))
+            if clock:
+                page.clock.install()
+            page.goto(f"{url}{path}")
+            page.locator("#version-link").wait_for()
+            return page
+
+        try:
+            page = open_page()
+            shift = page.evaluate(
+                """() => new Promise(done => {
+                  let sum = 0;
+                  new PerformanceObserver(list => list.getEntries().forEach(e => {
+                    if (!e.hadRecentInput) sum += e.value;
+                  })).observe({ type: 'layout-shift', buffered: true });
+                  setTimeout(() => done(sum), 400);
+                })"""
+            )
+            if shift > 0.1:
+                report(f"The board pushes the page down while it loads: layout shift {shift:.3f}.")
+            if page.locator("#key-market").is_visible():
+                report("The legend names the rest of the market while it is not drawn.")
+            travelling = page.evaluate(
+                """() => {
+                  const points = () => [...document.querySelectorAll('#scatter g.pt')];
+                  const before = new Map(points().map(g => [g.dataset.id, g.dataset.x]));
+                  document.querySelector('#map-tabs input[value=time]').click();
+                  document.querySelector('#scatter').getBoundingClientRect();
+                  const moved = points().filter(
+                    g => before.has(g.dataset.id) && before.get(g.dataset.id) !== g.dataset.x);
+                  const travelling = moved.filter(g => g.getAnimations().length);
+                  return [travelling.length, moved.length];
+                }"""
+            )
+            if not travelling[1] or travelling[0] < travelling[1]:
+                report(f"{travelling[0]} of {travelling[1]} points travel when the chart changes.")
+            page.evaluate("document.querySelector('#map-tabs input[value=cost]').click()")
+            wrong = page.evaluate(CLICK_EVERY_POINT)
+            if wrong:
+                report(f"A click opens a neighbour: {wrong}.")
+
+            page.reload()
+            page.locator("#version-link").wait_for()
+            page.locator("#scatter").evaluate("el => el.scrollIntoView({ block: 'center' })")
+            dot = page.locator("#scatter g.pt:has(.pick) .hit").first
+            dot.hover()
+            page.locator("#scatter-tip").wait_for()
+            frame = page.locator("#scatter").bounding_box()
+            page.mouse.move(frame["x"] + 2, frame["y"] + 2)
+            if page.locator("#scatter-tip").is_visible():
+                report("The tooltip stays after the pointer leaves the point.")
+            dot.focus()
+            page.keyboard.press("Enter")
+            if not page.evaluate("document.activeElement.matches('#scatter .hit')"):
+                report("Enter on a point loses the keyboard focus.")
+            page.wait_for_timeout(700)
+            if page.locator("#detail-title").bounding_box()["y"] > 800:
+                report("The detail of a clicked point opens below the screen.")
+
+            page.locator('#section-tabs [data-panel="models"]').click()
+            wide = page.locator("#models").evaluate("t => t.scrollWidth - t.parentElement.clientWidth")
+            if wide > 0:
+                report(f"All models is {wide} px too wide for a 1280 px screen.")
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            page.locator('#section-tabs [data-panel="method"]').click()
+            gap = page.evaluate(
+                """() => document.querySelector('section[data-panel=method]').getBoundingClientRect().top
+                       - document.querySelector('#section-tabs').getBoundingClientRect().bottom"""
+            )
+            if gap < 0:
+                report(f"A tab opened {-gap:.0f} px below its top.")
+            page.evaluate("window.scrollTo(0, 0)")
+            page.locator("#verdicts .pick-jump").first.click()
+            page.wait_for_timeout(900)
+            chart = page.locator("#scatter").bounding_box()
+            if chart["y"] < 0 or chart["y"] > 400:
+                report(f"The jump from a card leaves the chart at {chart['y']:.0f} px.")
+            page.close()
+
+            page = open_page(clock=True)
+            dot = page.locator("#scatter g.pt:has(.pick) .hit").first
+            dot.focus()
+            with page.expect_response(lambda response: "/api/view" in response.url):
+                page.clock.run_for(5 * 60 * 1000 + 100)
+            page.wait_for_timeout(300)
+            if not page.locator("#scatter-tip").is_visible() or not page.evaluate(
+                "document.activeElement.matches('#scatter .hit')"
+            ):
+                report("A refresh with nothing new takes the focus or the tooltip away.")
+            page.close()
+
+            page = open_page(390, 844)
+            hidden = page.evaluate(
+                """() => {
+                  const frame = document.querySelector('.scatter-wrap').getBoundingClientRect();
+                  return [...document.querySelectorAll('#scatter g.pt:has(.pick) .hit')].filter(hit => {
+                    const x = hit.getBoundingClientRect().x;
+                    return x < frame.left || x > frame.right;
+                  }).length;
+                }"""
+            )
+            if hidden:
+                report(f"The phone chart opens with {hidden} picks outside its frame.")
+            page.close()
+        finally:
+            browser.close()
+    if errors:
+        raise SystemExit(f"The interaction check found {len(errors)} errors.")
+    print("Interactions: all contracts hold.")
+
+
 def capture_tabs(page: Page, output: Path, suffix: str) -> None:
     # The version button appears after the board and changelog load.
     page.locator("#version-link").wait_for()
@@ -320,7 +464,7 @@ def capture_tabs(page: Page, output: Path, suffix: str) -> None:
         print(path.name)
 
 
-def capture(url: str, output: Path, cold_url: str | None = None) -> None:
+def capture(url: str, output: Path, cold_url: str | None = None, themes=("light", "dark")) -> None:
     errors = []
 
     def report(message):
@@ -344,7 +488,7 @@ def capture(url: str, output: Path, cold_url: str | None = None) -> None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            for (width, height), theme in product(VIEWPORTS, ("light", "dark")):
+            for (width, height), theme in product(VIEWPORTS, themes):
                 page = browser.new_page(
                     viewport={"width": width, "height": height},
                     color_scheme=theme,
@@ -380,8 +524,19 @@ def capture(url: str, output: Path, cold_url: str | None = None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path, help="Directory for PNG files")
-    output = parser.parse_args().output
+    parser.add_argument("output", type=Path, nargs="?", help="Directory for PNG files")
+    parser.add_argument("--interactions", action="store_true", help="Check motion, pointer and focus instead")
+    parser.add_argument("--theme", choices=("light", "dark"), help="One theme only; both by default")
+    args = parser.parse_args()
+    if args.interactions:
+        with tempfile.TemporaryDirectory(prefix="kvasir-interactions-") as data_dir:
+            seed_archive(str(Path(data_dir) / "kvasir.db"))
+            with serve(data_dir) as url:
+                check_interactions(url)
+        return
+    if not args.output:
+        parser.error("output is required")
+    output = args.output
     output.mkdir(parents=True, exist_ok=True)
     with (
         tempfile.TemporaryDirectory(prefix="kvasir-screens-") as data_dir,
@@ -390,7 +545,7 @@ def main() -> None:
         seed_archive(str(Path(data_dir) / "kvasir.db"))
         seed_archive(str(Path(cold_dir) / "kvasir.db"), cold=True)
         with serve(data_dir) as url, serve(cold_dir) as cold_url:
-            capture(url, output, cold_url)
+            capture(url, output, cold_url, (args.theme,) if args.theme else ("light", "dark"))
 
 
 if __name__ == "__main__":

@@ -607,3 +607,10 @@ def test_cors_allows_edda_and_blocks_other_origins():
     denied = api.get("/api/view", headers={"Origin": "https://example.invalid"})
     assert denied.status_code == 200
     assert "access-control-allow-origin" not in denied.headers
+
+
+def test_the_board_travels_compressed():
+    response = client().get("/api/view", headers={"Accept-Encoding": "gzip"})
+    assert response.headers["content-encoding"] == "gzip"
+    assert "Accept-Encoding" in response.headers["vary"]
+    assert response.json()["candidates"]

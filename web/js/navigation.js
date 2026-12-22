@@ -142,11 +142,14 @@ export function showPanel(id, { scroll = false } = {}) {
     }
   });
 
-  // Only pull the page up when the tab strip has scrolled out of sight — switching while
-  // the verdict is on screen should not move anything.
+  // Only pull the page up when the new panel starts above the tab strip: switching while the
+  // verdict is on screen should not move anything. The strip is sticky, so its own position never
+  // says how far down the reader was; the panel's does. No smooth scroll: the content is new.
   const tabs = document.querySelector("#section-tabs");
-  if (scroll && tabs && tabs.getBoundingClientRect().top < 0) {
-    tabs.scrollIntoView({ behavior: motion(), block: "start" });
+  const section = document.querySelector(`section[data-panel="${known}"]`);
+  if (scroll && tabs && section) {
+    const hidden = section.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom;
+    if (hidden < 0) window.scrollBy({ top: hidden - 16, behavior: "instant" });
   }
   if (legacy) revealLegacy(legacy);
   return known;

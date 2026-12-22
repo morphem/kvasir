@@ -17,9 +17,9 @@
 <meta name="theme-color" content="#0b0e14">
 <!-- Applied before the first paint, so a stored theme never flashes the other one. Same key and
      same rule as blinkneuron.eu: an explicit choice wins, otherwise the system setting does. -->
-<script>try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
+<script>document.documentElement.dataset.loading='';try{var t=localStorage.getItem('bn.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0e14'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' fill='%23e8ecf1' text-anchor='middle'>n</text></svg>">
-<link rel="stylesheet" href="/style.css?v=2.38">
+<link rel="stylesheet" href="/style.css?v=2.39">
 <link rel="stylesheet" href="/usage.css?r=20261215">
 <script type="module" src="/usage.js?r=20261215"></script>
 </head>
@@ -293,8 +293,7 @@
         <div class="eyebrow">Every model we can start</div>
         <h2>Score, price and time, per effort</h2>
         <p class="dim" style="margin:.5rem 0 0;max-width:74ch">
-          The same model is a different tool at a different effort: Opus 5.5 finishes a task in
-          about a minute at low and seven and a half at extra high. You iterate with the worker, so
+          <span id="models-lead">The same model is a different tool at a different effort.</span> You iterate with the worker, so
           the length of one loop is the length of the job. Filter by the minutes per task you will
           accept, or sort any column.
         </p>
@@ -386,6 +385,6 @@
     <button class="toggle primary" id="news-ok" type="button">Got it</button>
   </div>
 </dialog>
-<script type="module" src="/app.js?v=2.38"></script>
+<script type="module" src="/app.js?v=2.39"></script>
 </body>
 </html>

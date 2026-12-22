@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import agents, cadence, changelog, db, edda, personal, recommend, scheduler
@@ -87,6 +88,11 @@ app.add_middleware(
     allow_headers=[],
     allow_credentials=False,
 )
+
+
+# The board is about 200 KB of JSON and is read again every five minutes; the proxy in front
+# does not compress it.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 def _next_run(source: str, entry: dict | None) -> str | None:

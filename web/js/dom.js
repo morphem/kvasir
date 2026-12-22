@@ -30,6 +30,26 @@ export function focusRegion(el, { scroll = true } = {}) {
   if (scroll) el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
 }
 
+/* Run a re-render and give the keyboard its place back. A redraw replaces the focused control
+   with an equal one, and the browser then drops focus to the page. The control is found again by
+   its id or its data attributes, inside the nearest container with an id. */
+export function keepFocus(render) {
+  const was = document.activeElement;
+  const selector = was && was !== document.body ? focusPath(was) : null;
+  render();
+  if (!selector || (document.activeElement && document.activeElement !== document.body)) return;
+  document.querySelector(selector)?.focus({ preventScroll: true });
+}
+
+function focusPath(el) {
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const root = el.parentElement && el.parentElement.closest("[id]");
+  const data = [...el.attributes].filter((a) => a.name.startsWith("data-"));
+  if (!root || !data.length) return null;
+  const attributes = data.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
+  return `#${CSS.escape(root.id)} ${el.localName}${attributes}`;
+}
+
 /* Numbers that change on a switch count to their new value instead of snapping, so the eye
    can tell what moved. Remembered by key across re-renders; the first render just sets. */
 const COUNTED = new Map();

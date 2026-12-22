@@ -6,7 +6,7 @@
    vocabulary. */
 
 import {
-  EFFORT_NAMES, agentic, clockTicks, clockX, credits, firstAnswer, frontierCodeLabel, idx, isPersonal, loopMinutes,
+  EFFORT_NAMES, EFFORT_RANK, agentic, clockTicks, clockX, credits, firstAnswer, frontierCodeLabel, idx, isPersonal, loopMinutes,
   secs, taskCost, terminalBenchLabel, timeText, timing, usd,
 } from "./format.js";
 import { $, bar, escapeHtml, makeSortable, roleChips, tag } from "./dom.js";
@@ -61,10 +61,29 @@ function pinButton(snap, candidate, pinned) {
     aria-label="${escapeHtml(`Compare ${candidate.label} with ${pinned.label}`)}">Compare</button>`;
 }
 
+/* The effort sentence, from today's numbers: the worker's model at its lowest and highest timed
+   effort. A lower bound is not a measurement, so it is never quoted here. */
+function renderEffortLead(snap) {
+  const box = $("#models-lead");
+  if (!box) return;
+  const { view } = snap;
+  const pick = snap.current?.roles?.worker?.pick;
+  const timed = view.candidates
+    .filter((c) => pick && c.key === pick.key && loopMinutes(c) && !timing(c).floor)
+    .sort((a, b) => EFFORT_RANK[a.effort] - EFFORT_RANK[b.effort]);
+  const [low, high] = [timed[0], timed.at(-1)];
+  box.textContent =
+    timed.length > 1
+      ? `The same model is a different tool at a different effort: ${pick.label.split(" · ")[0]} takes ` +
+        `${timeText(low, snap.ceilings)} a task at ${low.effort_label} and ${timeText(high, snap.ceilings)} at ${high.effort_label}.`
+      : "The same model is a different tool at a different effort.";
+}
+
 export function renderModels(snap) {
   const { view } = snap;
   const body = $("#models tbody");
   if (!body) return;
+  renderEffortLead(snap);
   body.innerHTML = "";
   const ceilings = snap.ceilings;
   const personal = isPersonal(view);

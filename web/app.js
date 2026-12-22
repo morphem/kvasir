@@ -4,7 +4,7 @@
    Each panel under js/ gets a read-only snapshot of that state and named callbacks; no panel
    imports this file or another panel. Native ES modules, loaded as they are — no build step. */
 
-import { $, focusRegion, reducedMotion, scrollBehavior } from "./js/dom.js";
+import { $, focusRegion, keepFocus, reducedMotion, scrollBehavior } from "./js/dom.js";
 import { ceilingsOf } from "./js/format.js";
 import { MAX_FAMILIES, candidateId, findCandidate, plan } from "./js/view.js";
 import {
@@ -16,7 +16,7 @@ import { initVerdicts, renderLensTabs, renderPatienceTabs, renderTierTabs, rende
 import { initBudget, renderBudget } from "./js/budget.js";
 import {
   hideTip, initMap, renderChartDetail, renderCompare, renderFamilyPicker, renderLadder, renderMap, renderMapTabs,
-  scrollToChart,
+  revealDetail, scrollToChart,
 } from "./js/map.js";
 import { initModels, renderModels, renderWaitFilter } from "./js/models.js";
 import { renderAgents } from "./js/agents.js";
@@ -97,6 +97,10 @@ function rerender() {
 }
 
 function renderMapPanel(snap = snapshot()) {
+  keepFocus(() => drawMapPanel(snap));
+}
+
+function drawMapPanel(snap) {
   renderMapTabs(snap);
   renderMap(snap);
   renderFamilyPicker(snap);
@@ -106,8 +110,11 @@ function renderMapPanel(snap = snapshot()) {
   renderChartDetail(snap);
 }
 
-function renderAll({ animate = false } = {}) {
-  if (!state.view) return;
+function renderAll(options) {
+  if (state.view) keepFocus(() => drawAll(options));
+}
+
+function drawAll({ animate = false } = {}) {
   renderTabs();
   relabelTabs(state.lens);
   const snap = snapshot();
@@ -118,7 +125,7 @@ function renderAll({ animate = false } = {}) {
   renderVerdicts(snap, animate);
   renderBudget(snap, animate);
   hideTip();
-  renderMapPanel(snap);
+  drawMapPanel(snap);
   renderAgents(snap);
   renderDrift(snap);
   renderLiveNerf(snap);
@@ -236,11 +243,13 @@ const actions = {
     window.bnMeasure?.("recommendation_opened");
     showPanel("map");
     selectVariant(id);
-    focusRegion($("#chart-detail"));
+    focusRegion($("#chart-detail"), { scroll: false });
+    revealDetail({ fromChart: true });
   },
   selectVariant,
   toggleVariant(id) {
     selectVariant(state.selected === id ? null : id);
+    revealDetail();
   },
   selectFromLadder(id) {
     if (state.map !== "cost") setChart("cost");
@@ -258,8 +267,10 @@ const actions = {
     if (index !== -1) state.families.splice(index, 1);
     else if (state.families.length < MAX_FAMILIES) state.families.push(key);
     const snap = snapshot();
-    renderFamilyPicker(snap);
-    renderMap(snap);
+    keepFocus(() => {
+      renderFamilyPicker(snap);
+      renderMap(snap);
+    });
   },
   toggleMarket() {
     state.market = !state.market;
@@ -366,6 +377,13 @@ function dropLostComparison(view) {
   );
 }
 
+/* What the page draws from, without the fields that move on every poll. The sources and the
+   plans' evidence print their age, so those two are redrawn even when nothing else moved. */
+function boardOf(view) {
+  const { generated_at, drift_age_hours, sources, archive, subscriptions, ...board } = view;
+  return JSON.stringify(board);
+}
+
 let viewRequest = 0;
 
 async function load({
@@ -374,6 +392,7 @@ async function load({
   lens = state.lens,
   paused = requestedPaused || state.paused,
   refocusPause = null,
+  background = false,
 } = {}) {
   const request = ++viewRequest;
   const switching = lens !== state.lens;
@@ -385,6 +404,10 @@ async function load({
     if (request === viewRequest) {
       requestedPaused = null;
       if (state.view) renderAll();
+      else {
+        $("#verdict-sub").textContent = "The board could not be read. This page tries again every 5 minutes.";
+        loaded();
+      }
     }
     return;
   }
@@ -417,7 +440,17 @@ async function load({
     state.focusKey = false;
   }
   dropLostComparison(view);
+  const quiet = background && state.view && boardOf(view) === boardOf(state.view);
   state.view = view;
+  if (quiet) {
+    // Nothing on the board moved: leave the chart, the tooltip and the focus alone.
+    const snap = snapshot();
+    keepFocus(() => {
+      renderFreshness(snap);
+      renderBudget(snap, false);
+    });
+    return;
+  }
 
   const plans = view.plans || {};
   if (view.lens !== "personal" && !plans[state.tier]) {
@@ -445,10 +478,17 @@ async function load({
   syncUrl();
 
   renderAll({ animate: animate && !reducedMotion() });
+  loaded();
   if (refocusPause) $(`#subscriptions [data-pause="${CSS.escape(refocusPause)}"]`)?.focus();
   if (initial && requestedKey && currentPanel() === "models") {
     $("#models tbody .row-focus")?.scrollIntoView({ block: "center", inline: "nearest" });
   }
+}
+
+/* Until the first answer the page below the switches is not painted (see data-loading in the
+   stylesheet), so the board arrives in place instead of pushing the sections down. */
+function loaded() {
+  delete document.documentElement.dataset.loading;
 }
 
 /* ---------- boot ---------- */
@@ -485,4 +525,4 @@ initNews({
 // The one orchestrated moment is the first paint: the three waits run against each other.
 // The five-minute refresh redraws quietly.
 load({ animate: true, initial: true }).then(loadNews);
-setInterval(load, 5 * 60 * 1000);
+setInterval(() => load({ background: true }), 5 * 60 * 1000);
