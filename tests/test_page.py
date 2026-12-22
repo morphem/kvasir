@@ -455,3 +455,17 @@ def test_zero_selected_subscriptions_say_so():
     assert json.loads(out) == ["Select at least one subscription", True, False, False, False]
     for panel in ("verdict.js", "budget.js"):
         assert "NONE_SELECTED" in (JS_DIR / panel).read_text(encoding="utf-8"), panel
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_families_keep_available_aa_deprecated_models_on_chart_lines():
+    out = _node(
+        'import { families } from "./view.js";\n'
+        "const view = { candidates: [\n"
+        "  { key: 'opus-5.6', effort: 'high', label: 'Opus 5.6 · High', available: true, deprecated: false },\n"
+        "  { key: 'opus-5.5', effort: 'high', label: 'Opus 5.5 · High', available: true, deprecated: true },\n"
+        "  { key: 'old-retired', effort: 'high', label: 'Old Retired · High', available: false, deprecated: true },\n"
+        "] };\n"
+        "process.stdout.write(JSON.stringify(families(view).map((f) => f.key)));"
+    )
+    assert json.loads(out) == ["opus-5.5", "opus-5.6"]

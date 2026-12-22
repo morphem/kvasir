@@ -108,7 +108,7 @@ export function renderModels(snap) {
     const feel = !minutes ? "" : minutes < 2 ? "stay in the flow" : minutes <= 6 ? "a coffee" : "come back later";
     const marks = [
       candidate.available === false ? candidate.unavailable_reason : "",
-      candidate.deprecated ? "retired by its vendor" : "",
+      candidate.deprecated ? "deprecated on AA" : "",
     ].filter(Boolean);
     const pin = onBoard.has(candidateId(candidate)) ? pinButton(snap, candidate, pinned) : "";
     body.append(

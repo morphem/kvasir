@@ -17,6 +17,17 @@ from __future__ import annotations
 
 CHANGELOG: list[dict] = [
     {
+        "version": "2.38",
+        "date": "2026-12-22",
+        "title": "Keep available previous-generation models on the chart lines",
+        "items": [
+            {
+                "text": "Variant lines on the Map now include models that are still available on your plan (such as Claude Opus 5.5 and Sonnet 5.5), even after Artificial Analysis marks them deprecated.",
+                "where": {"panel": "map"},
+            },
+        ],
+    },
+    {
         "version": "2.37",
         "date": "2026-12-22",
         "title": "Keep Claude Opus 5.5 and Sonnet 5.5 available alongside 5.6",

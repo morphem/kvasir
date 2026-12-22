@@ -50,12 +50,12 @@ export function dominatorOf(view, candidate) {
 
 export const familyName = (candidates) => candidates[0].label.split(" · ")[0];
 
-/* Every current model, as a chip that colours its dots. With two or more efforts it also draws
-   a line, low to max. A model the source ran at one effort only still gets its chip.
+/* Every available or current model, as a chip that colours its dots. With two or more efforts it
+   also draws a line, low to max. A model the source ran at one effort only still gets its chip.
    Alphabetical, so the list never reshuffles when scores move. */
 export function families(view, requestedKey = null) {
   const groups = new Map();
-  view.candidates.filter((c) => !c.deprecated || c.key === requestedKey).forEach((c) => {
+  view.candidates.filter((c) => c.available || !c.deprecated || c.key === requestedKey).forEach((c) => {
     if (!groups.has(c.key)) groups.set(c.key, []);
     groups.get(c.key).push(c);
   });
